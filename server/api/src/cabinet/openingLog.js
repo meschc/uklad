@@ -28,13 +28,14 @@ async function checkOpening(c, log, items) {
   const events = items.filter((i) => i.d === "receivingEvents" && isObject(i.data));
   if (events.length === 0) return true;
   const { rows } = await c.query(
-    `SELECT warehouse_ref AS w, ref, (data->>'opening') = 'true' AS opening
+    `SELECT warehouse_ref AS w, ref, coalesce(data->>'opening' = 'true', false) AS opening
      FROM uklad.cabinet_records
      WHERE org_id = uklad.current_org() AND domain = 'receivingEvents'
        AND ref = ANY($1::text[])`,
     [events.map((i) => i.ref)],
   );
-  const was = new Map(rows.map((r) => [`${r.w}\u0000${r.ref}`, r.opening]));
+  // Нет поля — NULL в SQL; сравниваем как «не ввод», а не как «другая отметка».
+  const was = new Map(rows.map((r) => [`${r.w}\u0000${r.ref}`, r.opening === true]));
   const fresh = new Map();
   for (const i of events) {
     const key = `${i.w}\u0000${i.ref}`;

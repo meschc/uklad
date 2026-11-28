@@ -77,3 +77,8 @@ test("два одинаковых ввода подряд — две строк�
     ["e1", "e2"],
   );
 });
+
+test("старая приёмка без поля opening (NULL из базы) — не повод для отказа", async () => {
+  const { c } = db([{ w: "wh1", ref: "e1", opening: null }]);
+  assert.equal(await checkOpening(c, log, [ev("e1", { productId: "p1", qty: 5 })]), true);
+});
