@@ -89,9 +89,11 @@ export function StaffRow({
       {roleName !== undefined && (
         <Td data-label={t("team.role")}>
           {roleName ?? (
-            <span className="rounded-full bg-warning-fill px-2 py-0.5 text-xs font-medium text-warning-foreground">
-              {t("team.deskNone")}
-            </span>
+            // Роли нет — ссылка «Назначить», как «Задать» у ставки (Кирилл
+            // 28.11): тот же путь, правка строки, без жёлтой плашки.
+            <button onClick={onEdit} className="tap-target text-xs text-primary hover:underline">
+              {t("team.deskAssign")}
+            </button>
           )}
         </Td>
       )}

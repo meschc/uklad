@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Scale } from "lucide-react";
 import { useEditor } from "@/lib/store";
 import { selectRole } from "@/lib/store/session.slice";
@@ -17,7 +18,6 @@ import type { Dispute, DisputeKind, DisputeResolution } from "@/lib/types";
 import { kindKey, fmtAt as fmt } from "./disputeLabels";
 import { DisputesDone } from "./DisputesDone";
 import { useT, type MsgKey } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { EmptyState, ScreenShell } from "@/components/fulfillment/ScreenShell";
@@ -370,16 +370,9 @@ function Line({
         )}
       </Td>
       <Td data-label={t("disputes.col.kind")}>
-        <span
-          className={cn(
-            "whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-semibold",
-            d.kind === "shortage" || isInventoryDispute(d)
-              ? "bg-warning-fill text-warning-foreground"
-              : "bg-destructive text-destructive-foreground",
-          )}
-        >
+        <Badge tone={d.kind === "shortage" || isInventoryDispute(d) ? "warning" : "destructive"}>
           {t(kindKey(d))}
-        </span>
+        </Badge>
       </Td>
       <Td num data-label={t("disputes.col.qty")}>
         {d.qty}

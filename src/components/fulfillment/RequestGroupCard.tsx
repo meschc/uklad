@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { CalendarClock, FileText, MapPin, Play, Printer, ScanLine, Truck, X } from "lucide-react";
 import { useEditor } from "@/lib/store";
 import { requestsRepository } from "@/lib/data";
@@ -39,19 +40,20 @@ export function StatusBadge({
   partial?: boolean;
   t: TFunc;
 }) {
-  const tone: Record<RequestStatus, string> = {
-    new: "bg-warning-fill text-warning-foreground",
-    in_progress: "bg-primary/10 text-primary",
-    done: "bg-success/15 text-success",
-    // Отгружено — финал пути: спокойный синий, чтобы отличать от «собрано».
-    shipped: "bg-primary/15 text-primary",
-    cancelled: "bg-muted text-muted-foreground",
+  // Новая — синим тоном, не жёлтой заливкой: заявка ждёт очереди, а не
+  // тревоги (Кирилл 28.11). Отгружено — финал пути, зелёным, как «собрано».
+  const tone: Record<RequestStatus, "neutral" | "primary" | "success"> = {
+    new: "primary",
+    in_progress: "neutral",
+    done: "success",
+    shipped: "success",
+    cancelled: "neutral",
   };
   return (
-    <span className={cn("inline-block rounded px-1.5 py-0.5 text-2xs font-semibold", tone[status])}>
+    <Badge tone={tone[status]} size="sm">
       {t(`req.status.${status}`)}
       {status === "done" && partial ? ` · ${t("req.partial")}` : ""}
-    </span>
+    </Badge>
   );
 }
 
@@ -190,9 +192,9 @@ export function RequestGroupCard({ target, closed }: { target: string | null; cl
                 {r.by === "seller" && <span>{t("req.bySeller")}</span>}
                 {/* Бронь под поставку: заявку нельзя читать как обычную — товара ещё нет. */}
                 {r.reservedShipmentId && (
-                  <span className="rounded bg-warning-fill px-1 py-0.5 text-2xs font-semibold text-warning-foreground">
+                  <Badge tone="warning" size="sm">
                     {t("req.reservedBadge")}
-                  </span>
+                  </Badge>
                 )}
               </div>
               <div className="flex flex-wrap gap-1.5">

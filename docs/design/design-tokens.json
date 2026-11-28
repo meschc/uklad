@@ -336,7 +336,7 @@
       },
       "primary-text": {
         "$type": "color",
-        "$value": "#5996F7",
+        "$value": "#4294FF",
         "$description": "CSS: hsl(var(--primary-text))"
       },
       "primary-foreground": {
@@ -381,7 +381,7 @@
       },
       "destructive-text": {
         "$type": "color",
-        "$value": "#E07676",
+        "$value": "#FF4D4F",
         "$description": "CSS: hsl(var(--destructive-text))"
       },
       "destructive-foreground": {

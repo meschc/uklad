@@ -123,31 +123,36 @@ export function DevicesScreen() {
                     {new Date(d.createdAt).toLocaleDateString(t.lang)}
                   </Td>
                   <Td align="right">
-                    <Button variant="ghost" size="sm" onClick={() => setJournalOf(d)}>
-                      <History />
-                      {t("devices.journal")}
-                    </Button>
-                    {d.revokedAt ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        title={t("devices.forgetHint")}
-                        onClick={() => void forget(d.id)}
-                      >
-                        <Trash2 />
-                        {t("devices.forget")}
+                    <div className="flex justify-end gap-2">
+                      <Button variant="ghost" size="sm" onClick={() => setJournalOf(d)}>
+                        <History />
+                        {t("devices.journal")}
                       </Button>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        tone="destructive"
-                        onClick={() => setRevoking(d)}
-                      >
-                        <Power />
-                        {t("devices.revoke")}
-                      </Button>
-                    )}
+                      {d.revokedAt ? (
+                        // Убрать из списка — удаление записи (журнал остаётся),
+                        // поэтому красная (Кирилл 28.11).
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          tone="destructive"
+                          title={t("devices.forgetHint")}
+                          onClick={() => void forget(d.id)}
+                        >
+                          <Trash2 />
+                          {t("devices.forget")}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          tone="destructive"
+                          onClick={() => setRevoking(d)}
+                        >
+                          <Power />
+                          {t("devices.revoke")}
+                        </Button>
+                      )}
+                    </div>
                   </Td>
                 </Tr>
               ))}
