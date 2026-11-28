@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, X } from "lucide-react";
 import type { ServiceKind, ServiceUnit } from "@/lib/types";
-import { allServices, isServiceOn } from "@/lib/operations";
+import { allServices, customUnitLocked, isServiceOn } from "@/lib/operations";
 import { formatPrice, parsePrice } from "@/lib/priceText";
 import { digitsFor } from "@/lib/numberLimits";
 import { Select } from "@/components/ui/select";
@@ -39,6 +39,10 @@ export function ServiceEditPanel({ kind, onClose }: { kind: ServiceKind; onClose
   const [unit, setUnit] = useState<ServiceUnit>(svc?.unit ?? "unit");
   const [price, setPriceText] = useState(showPrice(settings.prices?.[kind]));
   const custom = kind.startsWith("custom:");
+  const tasks = useEditor((s) => s.tasks);
+  // По своей услуге уже есть задания — единица закреплена, как у встроенной.
+  const unitLocked = customUnitLocked(tasks, kind);
+  const unitEditable = custom && !unitLocked;
   const fallback = custom ? "" : t(`ops.svc.${kind}` as MsgKey);
   const [name, setName] = useState(
     custom
@@ -56,7 +60,7 @@ export function ServiceEditPanel({ kind, onClose }: { kind: ServiceKind; onClose
         onSubmit={(e) => {
           e.preventDefault();
           if (!ok) return;
-          update(kind, { name, note, ...(custom ? { unit } : {}) });
+          update(kind, { name, note, ...(unitEditable ? { unit } : {}) });
           const next = parsePrice(price);
           if (next !== (settings.prices?.[kind] ?? null)) {
             setPrice(kind, next);
@@ -104,7 +108,7 @@ export function ServiceEditPanel({ kind, onClose }: { kind: ServiceKind; onClose
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="svc-edit-unit">{t("ops.services.col.unit")}</Label>
-              {custom ? (
+              {unitEditable ? (
                 <Select
                   id="svc-edit-unit"
                   value={unit}
@@ -126,8 +130,10 @@ export function ServiceEditPanel({ kind, onClose }: { kind: ServiceKind; onClose
               )}
             </div>
           </div>
-          {!custom && (
-            <p className="-mt-2 text-xs text-muted-foreground">{t("ops.edit.unitFixed")}</p>
+          {!unitEditable && (
+            <p className="-mt-2 text-xs text-muted-foreground">
+              {t(unitLocked ? "ops.edit.unitUsed" : "ops.edit.unitFixed")}
+            </p>
           )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="svc-edit-note">{t("ops.edit.note")}</Label>

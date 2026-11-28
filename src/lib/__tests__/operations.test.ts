@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   customServiceName,
+  customUnitLocked,
   isServiceOn,
   myStaffId,
   operationLog,
@@ -345,5 +346,17 @@ describe("myStaffId", () => {
     expect(myStaffId(staff, { email: "panov@uklad.ru" })).toBe("s1");
     expect(myStaffId(staff, { email: "x@y.ru", name: "Анна Фролова" })).toBe("s2");
     expect(myStaffId(staff, { email: "x@y.ru" })).toBeUndefined();
+  });
+});
+
+describe("customUnitLocked", () => {
+  it("своя услуга без заданий — единицу можно сменить", () => {
+    expect(customUnitLocked([{ kind: "picking" }], "custom:x")).toBe(false);
+  });
+  it("по своей услуге есть задание — единица закреплена", () => {
+    expect(customUnitLocked([{ kind: "custom:x" }], "custom:x")).toBe(true);
+  });
+  it("встроенная услуга сюда не относится", () => {
+    expect(customUnitLocked([{ kind: "picking" }], "picking")).toBe(false);
   });
 });

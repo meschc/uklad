@@ -109,6 +109,8 @@ export const ru = {
   "ops.edit.note": "Описание",
   "ops.edit.price": "Цена, ₽",
   "ops.edit.unitFixed": "Встроенная услуга считается в этой единице: так её считает отчёт.",
+  "ops.edit.unitUsed":
+    "По услуге уже есть задания: единицу не сменить, иначе прошлые акты покажут другую. Нужна другая — заведите новую услугу.",
   "ops.edit.notePlaceholder": "Что входит в услугу и как она считается",
   "ops.svcNote.storage_pallet":
     "Сутки с размещения на место до ухода с полки. Паллето-место — ячейка с отметкой «паллетное место» на плане.",
@@ -248,6 +250,8 @@ export const en: Record<keyof typeof ru, string> = {
   "ops.edit.price": "Price, ₽",
   "ops.edit.unitFixed":
     "A built-in service is counted in this unit: that is how the report counts it.",
+  "ops.edit.unitUsed":
+    "This service already has tasks, so its unit is fixed: past statements would show a different one. Need another unit? Add a new service.",
   "ops.edit.notePlaceholder": "What the service includes and how it is counted",
   "ops.svcNote.storage_pallet":
     "Per day from putaway until it leaves the shelf. A pallet place is a cell marked as a pallet place on the plan.",

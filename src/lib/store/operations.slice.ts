@@ -1,6 +1,7 @@
 import { nowMs, uid } from "../utils";
 import { LIMITS } from "@/lib/numberLimits";
 import { withPrice } from "../servicePrices";
+import { customUnitLocked } from "../operations";
 import type { WarehouseTask } from "../types";
 import type { OperationsSlice, SliceCreator } from "./state";
 
@@ -117,7 +118,11 @@ export const createOperationsSlice: SliceCreator<OperationsSlice> = (set) => ({
             // в своей единице (хранение — сутки места), и отчёт разъехался бы.
             custom: (cur.custom ?? []).map((c) =>
               c.kind === kind
-                ? { ...c, ...(nm ? { name: nm } : {}), ...(unit ? { unit } : {}) }
+                ? {
+                    ...c,
+                    ...(nm ? { name: nm } : {}),
+                    ...(unit && !customUnitLocked(s.tasks, kind) ? { unit } : {}),
+                  }
                 : c,
             ),
           },
