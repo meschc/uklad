@@ -1672,7 +1672,25 @@ test(
         data: withPrices({ picking: 12 }, { picking: [{ from: monthAgo, price: 12 }] }),
       },
     });
-    assert.equal(first.status, 200);
+    // Первая настройка не назначает цену прошлому.
+    assert.equal(first.status, 409);
+    assert.equal(first.json.error, "prices_past");
+    const fresh = await call("/api/cabinet/snapshot", {
+      ...a,
+      body: {
+        version: 0,
+        format: 8,
+        data: withPrices({ picking: 12 }, { picking: [{ from: now, price: 12 }] }),
+      },
+    });
+    assert.equal(fresh.status, 200);
+    // Цена стоит месяц: сдвигаем записанное в базе, как будто прошло время.
+    await db.root.query(
+      `UPDATE uklad.cabinet_records
+       SET data = jsonb_set(data, '{value,priceLog,picking}', $2::jsonb)
+       WHERE org_id = $1 AND domain = 'warehouseSettings' AND ref = 'serviceSettings'`,
+      [a.org, JSON.stringify([{ from: monthAgo, price: 12 }])],
+    );
 
     // Подняли цену с этой минуты — принято, в журнале действий строка.
     const raised = await call("/api/cabinet/snapshot", {
@@ -1694,12 +1712,15 @@ test(
     assert.equal(raised.status, 200);
     const { rows } = await db.root.query(
       `SELECT target AS t, details FROM uklad.audit_events
-       WHERE org_id = $1 AND action = 'service.price'`,
+       WHERE org_id = $1 AND action = 'service.price' ORDER BY id`,
       [a.org],
     );
     assert.deepEqual(
       rows.map((r) => [r.t, r.details.was, r.details.is]),
-      [["picking", 12, 15]],
+      [
+        ["picking", null, 12],
+        ["picking", 12, 15],
+      ],
     );
 
     // Прошлый месяц по 20 — отказ, в базе осталось как было.
@@ -1719,6 +1740,34 @@ test(
       body: { version: 2, format: 8, data: withPrices({ picking: 15 }) },
     });
     assert.equal(wiped.json.error, "prices_past");
+    // Запись целиком без настройки услуг — не стирает её (иначе прошлое «—»).
+    const noSettings = data("цены");
+    const dropped = await call("/api/cabinet/snapshot", {
+      ...a,
+      body: { version: 2, format: 8, data: { ...noSettings, devices: [] } },
+    });
+    assert.equal(dropped.json.error, "prices_past");
+    // Правка строкой удаления — тоже: настройка услуг уходит, устройства остаются.
+    const { splitRecords } = require("../src/cabinet/records.js");
+    const before = splitRecords(
+      withPrices({ picking: 12 }, { picking: [{ from: monthAgo, price: 12 }] }),
+    );
+    const after = splitRecords({ ...data("цены"), devices: [] });
+    const removed = await call("/api/cabinet/snapshot/changes", {
+      ...a,
+      body: {
+        version: 2,
+        format: 8,
+        doc: Object.fromEntries(Object.entries(after.doc).filter(([k]) => k !== "products")),
+        slots: after.slots,
+        upsert: after.items,
+        remove: before.items
+          .filter((r) => r.ref === "serviceSettings")
+          .map(({ w, d, ref }) => ({ w, d, ref })),
+      },
+    });
+    assert.equal(removed.status, 409);
+    assert.equal(removed.json.error, "prices_past");
     const read = await call("/api/cabinet/snapshot", a);
     assert.equal(read.json.snapshot.version, 2);
     assert.deepEqual(read.json.snapshot.data.serviceSettings.priceLog.picking, [

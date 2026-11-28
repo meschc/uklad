@@ -52,7 +52,7 @@ const {
 } = require("./managerScope");
 const { logAction } = require("./audit");
 const { checkOpening } = require("./openingLog");
-const { checkPrices } = require("./servicePrices");
+const { checkPrices, settingsRemoved, removedIn, missingIn } = require("./servicePrices");
 const { recordMoves, invalidWork } = require("./moves");
 const { recordStorage, loadStorage, parsePeriod } = require("./storage");
 const { loadInventoryLog, parseLogPeriod } = require("./inventoryLog");
@@ -611,7 +611,10 @@ function createSnapshot({ auth, send, log, limits = null }) {
         // Ввод начальных остатков — в журнал; отметку записанного не трогают.
         if (!(await checkOpening(c, log, split.items))) return FORBIDDEN;
         // Прошлые цены услуг не переписываются: счёт за прошлый месяц — по ним.
-        if (!(await checkPrices(c, log, split.items))) {
+        if (
+          (await settingsRemoved(c, missingIn(split.items, split.slots))) ||
+          !(await checkPrices(c, log, split.items))
+        ) {
           return { conflict: true, error: "prices_past" };
         }
         // Список, лежавший строками, пропал вовсе (ключа нет, не список) —
@@ -773,7 +776,12 @@ function createSnapshot({ auth, send, log, limits = null }) {
         if (await archivedChanged(c, b.upsert)) return { conflict: true };
         if (await decisionsForbidden(c, ctx, b.upsert)) return FORBIDDEN;
         if (!(await checkOpening(c, log, b.upsert))) return FORBIDDEN;
-        if (!(await checkPrices(c, log, b.upsert))) return { conflict: true, error: "prices_past" };
+        if (
+          (await settingsRemoved(c, removedIn(b.remove))) ||
+          !(await checkPrices(c, log, b.upsert))
+        ) {
+          return { conflict: true, error: "prices_past" };
+        }
         const before = await loadRecords(c, cur.data, MOVE_LISTS);
         await c.query(`SAVEPOINT changes`);
         await upsertRecords(c, b.upsert);

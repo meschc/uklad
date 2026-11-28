@@ -22,7 +22,9 @@
  *
  * Сравнение — с записью в базе, включая удалённую: удалить настройку и
  * прислать её заново с другим прошлым тоже нельзя. Первая настройка склада
- * ложится как есть (проверяется только форма): прошлого на сервере ещё нет.
+ * сверяется с пустой: цены в ней — только с последних `FIX_MS`. Удалить
+ * записанную настройку тоже нельзя (`settingsRemoved`): без неё прошлые
+ * услуги стали бы «—», и счёт за прошлый месяц тихо обнулился бы.
  */
 /* global module, require */
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -137,14 +139,9 @@ async function checkPrices(c, log, items, now = Date.now()) {
   );
   const logged = [];
   for (const i of sent) {
-    // Первая настройка склада: переписывать нечего — история ложится как
-    // есть (кабинет из браузера переезжает на сервер со своим прошлым).
-    // Удалённая тоже считается записанной: стереть и прислать заново нельзя.
-    if (!was.has(i.w)) {
-      if (!shapeOk(settingsOf(i.data), now)) return false;
-      continue;
-    }
-    const { ok, changed } = comparePrices(was.get(i.w), settingsOf(i.data), now);
+    // Первая настройка склада сверяется с пустой («Безопасность» 28.11): иначе
+    // склад, работавший без цен, первой записью назначил бы их прошлому.
+    const { ok, changed } = comparePrices(was.get(i.w) ?? {}, settingsOf(i.data), now);
     if (!ok) return false;
     for (const ch of changed) logged.push({ w: i.w, ...ch });
   }
@@ -185,6 +182,31 @@ function restoredPrices(prev, fromFile, now = Date.now()) {
   return { ...f, prices, priceLog };
 }
 
+/**
+ * Запись уносит в корзину живую настройку услуг склада? `removed` — строки
+ * удаления (`{ w, d, ref }`) или склады, чей список настроек прислан без неё.
+ */
+async function settingsRemoved(c, warehouses) {
+  if (warehouses.length === 0) return false;
+  const { rows } = await c.query(
+    `SELECT 1 FROM uklad.cabinet_records
+     WHERE org_id = uklad.current_org() AND domain = 'warehouseSettings'
+       AND ref = 'serviceSettings' AND deleted_at IS NULL
+       AND warehouse_ref = ANY($1::text[]) LIMIT 1`,
+    [warehouses],
+  );
+  return rows.length > 0;
+}
+
+/** Склады, у которых запись уносит настройку услуг: правка — строкой удаления. */
+const removedIn = (remove) => remove.filter(isSettings).map((r) => r.w);
+
+/** Запись целиком: список настроек склада прислан, а настройки услуг в нём нет. */
+function missingIn(items, slots) {
+  const has = new Set(items.filter(isSettings).map((i) => i.w));
+  return slots.filter((s) => s.d === "warehouseSettings" && !has.has(s.w)).map((s) => s.w);
+}
+
 /** Строки копии → те же строки, где у настроек услуг прошлое цен из базы. */
 async function restorePrices(c, items, now = Date.now()) {
   const sent = items.filter(isSettings);
@@ -200,4 +222,13 @@ async function restorePrices(c, items, now = Date.now()) {
   });
 }
 
-module.exports = { checkPrices, comparePrices, restoredPrices, restorePrices, FIX_MS };
+module.exports = {
+  checkPrices,
+  comparePrices,
+  restoredPrices,
+  restorePrices,
+  settingsRemoved,
+  removedIn,
+  missingIn,
+  FIX_MS,
+};

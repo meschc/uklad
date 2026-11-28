@@ -675,7 +675,12 @@ test("кладовщик с почтой смотрит кабинет без с
     },
     // Справочники лежат строками, а не в документе: права смотрящего — те же.
     account: { type: "company", name: "Кирилл", org: "ООО Склад", inn: "7700000000" },
-    serviceSettings: { enabled: { pick: true }, prices: { pick: 15 }, twoStageReceiving: true },
+    serviceSettings: {
+      enabled: { pick: true },
+      prices: { pick: 15 },
+      twoStageReceiving: true,
+      priceLog: { pick: [{ from: Date.now(), price: 15 }] },
+    },
     breakPolicy: { mode: "x" },
     boxSeq: 7,
   };
@@ -741,7 +746,11 @@ test(
     const r = await roles(boss);
     const data = {
       boxSeq: 1,
-      serviceSettings: { enabled: { pack: true }, prices: { pack: 25 } },
+      serviceSettings: {
+        enabled: { pack: true },
+        prices: { pack: 25 },
+        priceLog: { pack: [{ from: Date.now(), price: 25 }] },
+      },
       warehouse: {
         id: "w1",
         name: "Склад",
@@ -828,7 +837,11 @@ const WORK = {
   outboundBoxes: [{ id: "ob1" }],
   shipments: [{ id: "sh1" }],
   disputes: [{ id: "d1" }],
-  serviceSettings: { enabled: { pack: true }, prices: { pack: 25 } },
+  serviceSettings: {
+    enabled: { pack: true },
+    prices: { pack: 25 },
+    priceLog: { pack: [{ from: Date.now(), price: 25 }] },
+  },
   warehouse: {
     id: "w1",
     name: "Склад",

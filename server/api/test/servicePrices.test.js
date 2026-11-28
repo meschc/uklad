@@ -211,8 +211,33 @@ test("загрузка копии подставляет прошлое из б�
   assert.deepEqual(out.data.value.priceLog.picking, was.priceLog.picking);
 });
 
-test("первая настройка склада ложится как есть, но битая форма — отказ", async () => {
-  assert.equal(await checkPrices(db(null).c, log, [row(was)], NOW), true);
+test("первая настройка склада: цены только с этой минуты, прошлому не назначить", async () => {
+  // Склад работал без цен — первой записью нельзя выставить счёт прошлому.
+  assert.equal(await checkPrices(db(null).c, log, [row(was)], NOW), false);
+  const fresh = {
+    enabled: {},
+    prices: { picking: 12 },
+    priceLog: { picking: [{ from: NOW, price: 12 }] },
+  };
+  assert.equal(await checkPrices(db(null).c, log, [row(fresh)], NOW), true);
+  assert.equal(await checkPrices(db(null).c, log, [row({ enabled: {}, prices: {} })], NOW), true);
   const broken = { ...was, priceLog: { picking: [{ from: "вчера", price: 1 }] } };
   assert.equal(await checkPrices(db(null).c, log, [row(broken)], NOW), false);
+});
+
+test("удаление настройки услуг: строкой удаления и списком без неё", () => {
+  const { removedIn, missingIn } = require("../src/cabinet/servicePrices");
+  assert.deepEqual(
+    removedIn([
+      { w: "wh1", d: "warehouseSettings", ref: "serviceSettings" },
+      { w: "wh1", d: "tasks", ref: "t" },
+    ]),
+    ["wh1"],
+  );
+  const slots = [
+    { w: "wh1", d: "warehouseSettings" },
+    { w: "wh2", d: "warehouseSettings" },
+    { w: "wh1", d: "tasks" },
+  ];
+  assert.deepEqual(missingIn([row(was)], slots), ["wh2"]);
 });
