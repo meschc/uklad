@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
 import type { WorkstationKind } from "@/lib/types";
 import {
   ArrowLeft,
@@ -204,11 +205,7 @@ export function WorkstationScreen() {
               <Button variant="ghost" size="sm" onClick={() => setPanel("disputes")}>
                 <Gavel />
                 <span className="hidden lg:inline">{t("ws.senior.button")}</span>
-                {openDisputes > 0 && (
-                  <span className="rounded-full bg-warning-fill px-1.5 text-xs font-semibold text-warning-foreground tabular-nums">
-                    {openDisputes}
-                  </span>
-                )}
+                {openDisputes > 0 && <Badge tone="warning">{openDisputes}</Badge>}
               </Button>
             )}
             <Button

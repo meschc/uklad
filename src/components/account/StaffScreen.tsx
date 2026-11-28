@@ -239,7 +239,7 @@ export function StaffScreen() {
                   />
                 </div>
                 {team.state && staff.some((m) => !team.state?.deskRoles[m.id]) && (
-                  <p className="w-fit rounded-full bg-warning-fill px-2.5 py-0.5 text-xs font-medium text-warning-foreground">
+                  <p className="text-xs warn-chip">
                     {t("team.deskMissing", {
                       n: staff.filter((m) => !team.state?.deskRoles[m.id]).length,
                     })}
