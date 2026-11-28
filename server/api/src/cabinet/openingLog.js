@@ -43,7 +43,7 @@ async function checkOpening(c, log, items) {
       continue;
     }
     if (!isOpening(i.data)) continue;
-    const at = fresh.get(i.w) ?? { lines: 0, qty: 0, ids: new Set() };
+    const at = fresh.get(i.w) ?? { first: i.ref, lines: 0, qty: 0, ids: new Set() };
     at.lines += 1;
     at.qty += Number.isInteger(i.data.qty) ? i.data.qty : 0;
     if (typeof i.data.productId === "string") at.ids.add(i.data.productId);
@@ -54,6 +54,9 @@ async function checkOpening(c, log, items) {
     await logAction(c, log, {
       action: "stock.opening",
       warehouse: w,
+      // Цель — первое новое событие ввода: два одинаковых ввода подряд — две
+      // строки журнала, а не одна склеенная (`REPEAT_SECONDS` в `audit.js`).
+      target: at.first,
       details: {
         lines: at.lines,
         qty: at.qty,

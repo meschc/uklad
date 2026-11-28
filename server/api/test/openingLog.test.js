@@ -66,3 +66,14 @@ test("и снять у записанного ввода — тоже", async ()
   const { c } = db([{ w: "wh1", ref: "e1", opening: true }]);
   assert.equal(await checkOpening(c, log, [ev("e1", { productId: "p1", qty: 5 })]), false);
 });
+
+test("два одинаковых ввода подряд — две строки журнала, а не одна склеенная", async () => {
+  const { c, audit } = db();
+  await checkOpening(c, log, [ev("e1", { productId: "p1", qty: 5, opening: true })]);
+  await checkOpening(c, log, [ev("e2", { productId: "p1", qty: 5, opening: true })]);
+  assert.equal(audit.length, 2);
+  assert.deepEqual(
+    audit.map((a) => a[2]),
+    ["e1", "e2"],
+  );
+});
