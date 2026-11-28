@@ -15,6 +15,7 @@ const DOCS: [slug: string, title: string][] = [
   ["privacy", "Политика в отношении обработки персональных данных"],
   ["consent", "Согласие на обработку персональных данных"],
   ["cookies", "Политика использования файлов cookie"],
+  ["staff-consent", "Образец согласия работника склада на обработку персональных данных"],
   ["recommendations", "Правила применения рекомендательных технологий"],
 ];
 
@@ -39,7 +40,7 @@ test.describe("Правовая информация", () => {
     });
   }
 
-  test("указатель перечисляет все семь документов и ведёт в каждый", async ({ page }) => {
+  test("указатель перечисляет все документы и ведёт в каждый", async ({ page }) => {
     await page.goto("/legal/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Правовая информация");
     await expect(page.getByRole("heading", { level: 2 })).toHaveCount(DOCS.length);
