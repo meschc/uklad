@@ -127,8 +127,12 @@ export function ImportPreview({
               <Td>
                 <Status row={r} t={t} />
               </Td>
-              <Td className="tabular-nums text-muted-foreground">{r.line}</Td>
-              <Td className="font-mono text-muted-foreground">{r.sku || "—"}</Td>
+              <Td num muted align="left">
+                {r.line}
+              </Td>
+              <Td mono muted>
+                {r.sku || "—"}
+              </Td>
               <Td>{r.name || "—"}</Td>
               <Td>
                 {!r.category
@@ -137,11 +141,11 @@ export function ImportPreview({
                     ? t("import.newCategory", { cat: r.category })
                     : catLabel(t, r.category)}
               </Td>
-              <Td className="whitespace-nowrap tabular-nums text-muted-foreground">
+              <Td num muted align="left">
                 {dimsText(r) ?? "—"}
               </Td>
               {stock && (
-                <Td className="whitespace-nowrap tabular-nums text-muted-foreground">
+                <Td num muted align="left">
                   {!r.qty
                     ? "—"
                     : r.cellText

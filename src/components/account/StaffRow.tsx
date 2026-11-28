@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { AtSign, Pencil, Phone, QrCode, Trash2 } from "lucide-react";
 import type { StaffMember } from "@/lib/types";
 import { useEditor } from "@/lib/store";
@@ -44,7 +45,7 @@ export function StaffRow({
   const [badgeOpen, setBadgeOpen] = useState(false);
 
   return (
-    <Tr className="group" onOpen={onEdit}>
+    <Tr onOpen={onEdit}>
       <Td>
         <button onClick={onEdit} className="flex min-w-0 items-center gap-3 text-left">
           {/* shrink-0: фото не сжимается, когда соседний текст длинный
@@ -71,12 +72,12 @@ export function StaffRow({
           </span>
         </button>
       </Td>
-      <Td className="text-muted-foreground" data-label={t("staff.col.role")}>
+      <Td muted data-label={t("staff.col.role")}>
         {m.role || "—"}
       </Td>
       {/* Ставка видна прямо в списке: пустая клетка зовёт её задать, а
           задаётся она той же правкой строки, что имя и телефон. */}
-      <Td className="text-right tabular-nums" data-label={t("staff.rate")}>
+      <Td num data-label={t("staff.rate")}>
         {m.hourlyRate ? (
           t("staff.rateValue", { r: m.hourlyRate })
         ) : (
@@ -94,27 +95,33 @@ export function StaffRow({
           )}
         </Td>
       )}
-      <Td className="stack-head">
+      <Td stack="head">
         <div className="flex items-center gap-1">
-          <button
+          {/* Кнопка с одной иконкой — круглая, общий Button (Кирилл 28.11). */}
+          <Button
+            size="icon-sm"
+            variant="ghost"
             onClick={() => setBadgeOpen(true)}
             title={t("staff.badge")}
             aria-label={t("staff.badge")}
-            className="flex size-11 items-center md:size-7 justify-center rounded text-muted-foreground transition hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
           >
-            <QrCode className="size-3.5" />
-          </button>
+            <QrCode />
+          </Button>
           {badgeOpen && <BadgePanel member={m} onClose={() => setBadgeOpen(false)} t={t} />}
           {/* Правка — отдельной кнопкой: нажатие на имя неочевидно (Кирилл 13.11). */}
-          <button
+          <Button
+            size="icon-sm"
+            variant="ghost"
             onClick={onEdit}
             title={t("staff.edit")}
             aria-label={t("staff.edit")}
-            className="flex size-11 items-center md:size-7 justify-center rounded text-muted-foreground transition hover:text-foreground"
           >
-            <Pencil className="size-3.5" />
-          </button>
-          <button
+            <Pencil />
+          </Button>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            tone="destructive"
             onClick={async () => {
               // Класс `undoable`: убираем сразу, вернуть можно из тоста.
               // Бейдж при удалении гаснет — после отмены его выпускают заново.
@@ -132,10 +139,10 @@ export function StaffRow({
             disabled={remove.pending}
             title={t("staff.remove")}
             aria-label={t("staff.remove")}
-            className="flex size-11 items-center md:size-7 justify-center rounded text-muted-foreground transition hover:text-destructive disabled:pointer-events-none disabled:opacity-30 md:opacity-0 md:focus-visible:opacity-100 md:group-hover:opacity-100"
+            className="md:opacity-0 md:focus-visible:opacity-100 md:group-hover/row:opacity-100"
           >
-            <Trash2 className="size-3.5" />
-          </button>
+            <Trash2 />
+          </Button>
         </div>
       </Td>
     </Tr>

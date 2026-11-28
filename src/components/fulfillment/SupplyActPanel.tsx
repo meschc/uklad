@@ -134,19 +134,15 @@ function ActTable({
         </TableHeader>
         <tbody>
           {lines.map((l) => (
-            <Tr key={l.lineId} className="align-top">
+            <Tr key={l.lineId} top>
               <Td>{name(l)}</Td>
-              <Td align="right" className="tabular-nums" data-label={t("supply.act.expected")}>
+              <Td num data-label={t("supply.act.expected")}>
                 {l.expected}
               </Td>
-              <Td align="right" className="tabular-nums" data-label={t("supply.act.received")}>
+              <Td num data-label={t("supply.act.received")}>
                 {l.received}
               </Td>
-              <Td
-                align="right"
-                className="font-medium tabular-nums"
-                data-label={t("supply.act.diff")}
-              >
+              <Td strong num data-label={t("supply.act.diff")}>
                 {diff(l)}
               </Td>
             </Tr>

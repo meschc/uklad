@@ -199,14 +199,11 @@ function RequestsTab({ t }: { t: TFunc }) {
                         <div className="font-medium">{p?.name ?? "—"}</div>
                         <div className="font-mono text-2xs text-muted-foreground">{p?.sku}</div>
                       </Td>
-                      <Td className="text-right tabular-nums" data-label={t("tasks.col.qty")}>
+                      <Td num data-label={t("tasks.col.qty")}>
                         {r.pickedQty ? `${r.pickedQty}/` : ""}
                         {r.qty}
                       </Td>
-                      <Td
-                        className="text-xs text-muted-foreground"
-                        data-label={t("seller.col.shipDate")}
-                      >
+                      <Td muted data-label={t("seller.col.shipDate")}>
                         {r.truckDate ? new Date(r.truckDate).toLocaleDateString() : "—"}
                       </Td>
                       <Td data-label={t("tasks.col.status")}>
@@ -382,9 +379,11 @@ function BulkRequestDialog({ onClose, t }: { onClose: () => void; t: TFunc }) {
                       <span className="text-destructive">×</span>
                     )}
                   </Td>
-                  <Td className="font-mono text-muted-foreground">{r.code}</Td>
+                  <Td mono muted>
+                    {r.code}
+                  </Td>
                   <Td>{r.product?.name ?? t("seller.unknownSku")}</Td>
-                  <Td className="text-right tabular-nums">{r.qty}</Td>
+                  <Td num>{r.qty}</Td>
                 </Tr>
               ))}
             </tbody>

@@ -321,9 +321,11 @@ function Row({ e, text }: { e: ActivityEntry; text: ReturnType<typeof useEntryTe
       second: "2-digit",
     });
   return (
-    <Tr className="align-top">
+    <Tr top>
       <Td
-        className="whitespace-nowrap tabular-nums text-muted-foreground"
+        num
+        align="left"
+        muted
         title={t("journal.timeHint", { device: stamp(e.at), server: stamp(e.receivedAt) })}
       >
         {stamp(e.at)}
@@ -355,10 +357,10 @@ function Row({ e, text }: { e: ActivityEntry; text: ReturnType<typeof useEntryTe
       </Td>
       {/* «С чем» — длинный список кодов: ширину держим, текст переносится
           (разбор 27.11: «здесь ширину тоже ограничить надо»). */}
-      <Td max="md" className="text-muted-foreground" data-label={t("journal.col.what")}>
+      <Td max="md" muted data-label={t("journal.col.what")}>
         {text.what(e)}
       </Td>
-      <Td className="whitespace-nowrap text-muted-foreground" data-label={t("journal.col.where")}>
+      <Td nowrap muted data-label={t("journal.col.where")}>
         {text.where(e)}
       </Td>
     </Tr>

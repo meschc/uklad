@@ -374,18 +374,18 @@ function Row({
           {late ? ` · ${t("tasks.overdue")}` : ""}
         </p>
       </Td>
-      <Td className="text-muted-foreground" data-label={t("tasks.col.process")}>
+      <Td muted data-label={t("tasks.col.process")}>
         {t(`queue.process.${row.process}` as MsgKey)}
       </Td>
-      <Td className="text-right tabular-nums" data-label={t("tasks.col.qty")}>
+      <Td num data-label={t("tasks.col.qty")}>
         {row.units > 0 ? row.units : "—"}
       </Td>
-      <Td className="text-muted-foreground" data-label={t("tasks.col.when")}>
+      <Td muted data-label={t("tasks.col.when")}>
         {row.due != null
           ? new Date(row.due).toLocaleDateString()
           : new Date(row.since).toLocaleDateString()}
       </Td>
-      <Td className="text-muted-foreground" data-label={t("tasks.assignee")}>
+      <Td muted data-label={t("tasks.assignee")}>
         {who ?? "—"}
       </Td>
     </Tr>

@@ -1,9 +1,10 @@
 import { useWarehouseProducts } from "@/lib/warehouseProducts";
 import { useState } from "react";
-import { ChevronRight, Plus, Store } from "lucide-react";
+import { Plus, Store } from "lucide-react";
 import { useEditor } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+import { Table, TableHeader, Td, Th, Tr } from "@/components/ui/table";
 import { PartnerCard } from "./PartnerCard";
 import { FloatingAction } from "@/components/ui/floating-action";
 
@@ -47,42 +48,43 @@ export function PartnersSection({ readOnly = false }: { readOnly?: boolean }) {
       {list.length === 0 ? (
         <p className="text-xs text-muted-foreground">{t("partners.empty")}</p>
       ) : (
-        <div className="-mx-2 flex flex-col divide-y divide-border/60">
-          {/* Строки — для чтения, правка в карточке партнёра (Кирилл 12 ноя).
-              Без полей и рамок в строке: контакт и телефон рядом — «кому
-              звонить» читается одним взглядом. */}
-          {list.map((p) => {
-            const n = products.filter((x) => x.partnerId === p.id).length;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setOpenId(p.id)}
-                // На телефоне — карточкой: имя и число товаров сверху, контакты
-                // под ними. В шесть колонок на 390 px от имени оставалось «О…».
-                className="grid grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-3 gap-y-0.5 rounded-md px-2 py-3 text-left text-sm transition-colors duration-fast hover:bg-muted/60 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_9rem_6rem_1rem] md:gap-3 md:py-2"
-              >
-                <span className="truncate font-medium">{p.name}</span>
-                <span className="col-start-2 row-start-1 text-right text-xs text-muted-foreground md:col-start-5">
-                  {t("partners.goods", { n })}
-                </span>
-                <ChevronRight className="col-start-3 row-start-1 size-4 text-muted-foreground md:col-start-6" />
-                <span className="col-span-3 truncate text-xs text-muted-foreground md:hidden">
-                  {[p.person, p.phone, p.contact].filter(Boolean).join(" · ") || "—"}
-                </span>
-                <span className="hidden truncate text-muted-foreground md:col-start-2 md:row-start-1 md:block">
+        // Таблица ДС, как на остальных экранах (Кирилл 28.11: «снова элемент
+        // таблицы не тот»): была сетка из кнопок, похожая на таблицу. Строки —
+        // для чтения, правка в карточке партнёра (Кирилл 12 ноя).
+        <Table>
+          <TableHeader>
+            <Th>{t("partners.col.name")}</Th>
+            <Th>{t("partners.col.contact")}</Th>
+            <Th>{t("partners.col.person")}</Th>
+            <Th>{t("partners.phone")}</Th>
+            <Th num>{t("partners.col.goods")}</Th>
+          </TableHeader>
+          <tbody>
+            {list.map((p) => (
+              <Tr key={p.id} onOpen={() => setOpenId(p.id)}>
+                <Td stack="title" strong>
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(p.id)}
+                    className="tap-target text-left"
+                  >
+                    {p.name}
+                  </button>
+                </Td>
+                <Td muted max="md" data-label={t("partners.col.contact")}>
                   {p.contact || "—"}
-                </span>
-                <span className="hidden truncate md:col-start-3 md:row-start-1 md:block">
-                  {p.person || "—"}
-                </span>
-                <span className="hidden truncate tabular-nums md:col-start-4 md:row-start-1 md:block">
+                </Td>
+                <Td data-label={t("partners.col.person")}>{p.person || "—"}</Td>
+                <Td num align="left" data-label={t("partners.phone")}>
                   {p.phone || "—"}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                </Td>
+                <Td num data-label={t("partners.col.goods")}>
+                  {products.filter((x) => x.partnerId === p.id).length}
+                </Td>
+              </Tr>
+            ))}
+          </tbody>
+        </Table>
       )}
       {(open || openId === "") && (
         <PartnerCard key={openId} partner={open ?? undefined} onClose={() => setOpenId(null)} />

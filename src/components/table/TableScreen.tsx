@@ -127,6 +127,7 @@ export function TableScreen() {
             allPicked={pick.allVisiblePicked}
             somePicked={pick.someVisiblePicked}
             onToggleAll={pick.toggleAllVisible}
+            sort={sort}
             onSort={toggleSort}
             hidePartner={readOnly}
             order={columns.cols}

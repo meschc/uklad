@@ -165,7 +165,7 @@ function MemberRow({
         {mine && <span className="ml-2 text-xs text-muted-foreground">{t("team.you")}</span>}
       </Td>
       <Td data-label={t("team.col.email")}>{m.name ? m.email : null}</Td>
-      <Td className="text-muted-foreground" data-label={t("team.col.status")}>
+      <Td muted data-label={t("team.col.status")}>
         {[
           t(STATUS_KEYS[m.status]),
           pending && until ? t("team.invitedUntil", { date: until }) : null,
