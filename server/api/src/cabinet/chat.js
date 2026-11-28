@@ -112,17 +112,19 @@ function createChat({ auth, realtime, send, log }) {
          ORDER BY coalesce(last.created_at, v.created_at) DESC`,
         [ctx.memberId, ctx.orgId],
       );
-      // Диалоги моей компании, где меня ещё нет: например, склад завёл чат по
-      // договору, а людей селлера туда добавляет сам селлер. Только название —
-      // переписку RLS покажет после входа.
+      // Диалоги, где от моей компании ещё никого нет: склад завёл чат по
+      // договору, а первого человека селлера туда добавляет сам селлер. Только
+      // название — переписку RLS покажет после входа. В диалог, где моя
+      // компания уже есть, себя не добавить (миграция 073): туда зовёт тот,
+      // кто уже внутри, и названия чужих разговоров здесь не видны.
       const open = await c.query(
         `SELECT v.id, v.title, v.contract_id FROM uklad.conversations v
-         WHERE $2 = ANY (v.org_ids) AND v.deleted_at IS NULL
+         WHERE $1 = ANY (v.org_ids) AND v.deleted_at IS NULL
            AND NOT EXISTS (SELECT 1 FROM uklad.conversation_members cm
-                           WHERE cm.conversation_id = v.id AND cm.org_id = $2
-                             AND cm.member_id = $1 AND cm.left_at IS NULL)
+                           WHERE cm.conversation_id = v.id AND cm.org_id = $1
+                             AND cm.left_at IS NULL)
          ORDER BY v.created_at DESC LIMIT 100`,
-        [ctx.memberId, ctx.orgId],
+        [ctx.orgId],
       );
       return {
         status: 200,

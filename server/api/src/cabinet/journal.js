@@ -235,6 +235,11 @@ function createJournal({ auth, send, log }) {
     try {
       await route(req, res, url);
     } catch (err) {
+      // Отказ продавцу на чужой маршрут (`SellerForbidden`) — 403, а не сбой.
+      if (err?.httpStatus === 403) {
+        if (!res.headersSent) send(res, 403, { ok: false });
+        return true;
+      }
       log.error("[uklad] сбой журнала действий:", err.message);
       if (!res.headersSent) send(res, 500, { ok: false });
     }

@@ -67,10 +67,21 @@ function teamError(err) {
   return m && TEAM_STATUS[m[1]] ? { status: TEAM_STATUS[m[1]], error: m[1] } : null;
 }
 
-function createTeam({ auth, cfg, send, log, limits = null }) {
+/**
+ * `inviteRate` — частота приглашений на компанию; сквозной тест ролей
+ * (`roleMatrix.pg.test.mjs`) зовёт людей десятками и поднимает её.
+ */
+function createTeam({
+  auth,
+  cfg,
+  send,
+  log,
+  limits = null,
+  inviteRate = { capacity: 10, refillPerMinute: 5 },
+}) {
   const { withSession, readJson, tx } = auth;
   const mayUse = (ctx) => Boolean(ctx.accountId) && ctx.can("staff.manage");
-  const inviteLimiter = createRateLimit({ capacity: 10, refillPerMinute: 5 });
+  const inviteLimiter = createRateLimit(inviteRate);
   const acceptLimiter = createRateLimit({ capacity: 20, refillPerMinute: 10 });
 
   /** Выполнить действие руководителя; отказы базы — в ответ, а не в 500. */
