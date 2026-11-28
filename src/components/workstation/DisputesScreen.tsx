@@ -19,9 +19,9 @@ import { DisputesDone } from "./DisputesDone";
 import { useT, type MsgKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { EmptyState, ScreenShell } from "@/components/fulfillment/ScreenShell";
+import { CellInput } from "@/components/ui/table-cells";
 import { formatAddress } from "@/lib/address";
 import { useNow } from "./useNow";
 import { FormError } from "@/components/ui/field";
@@ -169,7 +169,7 @@ export function DisputesScreen({
           <TableHeader>
             <Th>{t("disputes.col.product")}</Th>
             <Th>{t("disputes.col.kind")}</Th>
-            <Th className="text-right">{t("disputes.col.qty")}</Th>
+            <Th align="right">{t("disputes.col.qty")}</Th>
             <Th>{t("disputes.found")}</Th>
             <Th />
           </TableHeader>
@@ -217,7 +217,12 @@ export function DisputesScreen({
                         <Button type="submit" disabled={!writing.to}>
                           {t("disputes.confirmMove")}
                         </Button>
-                        <Button type="button" variant="ghost" onClick={() => setWriting(null)}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setWriting(null)}
+                        >
                           {t("disputes.cancel")}
                         </Button>
                       </form>
@@ -235,15 +240,15 @@ export function DisputesScreen({
                           }
                         }}
                       >
-                        <Input
+                        <CellInput
                           ref={focusOnMount}
-                          className="h-9 w-64"
                           value={reason}
                           placeholder={t("disputes.reason")}
                           onChange={(e) => setReason(e.target.value)}
                         />
                         <Button
                           type="submit"
+                          size="sm"
                           variant={writing.resolution === "written_off" ? "destructive" : "default"}
                           disabled={!reason.trim()}
                         >
@@ -376,10 +381,10 @@ function Line({
           {t(kindKey(d))}
         </span>
       </Td>
-      <Td className="text-right tabular-nums" data-label={t("disputes.col.qty")}>
+      <Td num data-label={t("disputes.col.qty")}>
         {d.qty}
       </Td>
-      <Td className="text-muted-foreground" data-label={t("disputes.found")}>
+      <Td muted data-label={t("disputes.found")}>
         {d.toteCode && (
           <span>
             <CodeTail code={d.toteCode} /> ·{" "}

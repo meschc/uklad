@@ -19,8 +19,9 @@ describe("TableScroll", () => {
     const scroller = screen.getByTestId("table-scroll");
     expect(scroller.className).toContain("overflow-x-auto");
     expect(container.firstElementChild?.className).not.toContain("border");
-    // Тень у края видна, только если есть куда прокручивать: в jsdom ширин нет.
-    expect(container.querySelector("[data-edge=left]")?.className).toContain("opacity-0");
-    expect(container.querySelector("[data-edge=right]")?.className).toContain("opacity-0");
+    // Край растворяется, только если есть куда прокручивать: в jsdom ширин нет.
+    expect(scroller.dataset.fadeLeft).toBeUndefined();
+    expect(scroller.dataset.fadeRight).toBeUndefined();
+    expect(scroller.style.maskImage).toBe("");
   });
 });

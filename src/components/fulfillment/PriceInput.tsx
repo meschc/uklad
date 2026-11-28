@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Input } from "@/components/ui/input";
+import { CellInput } from "@/components/ui/table-cells";
 import { digitsFor } from "@/lib/numberLimits";
 import { formatPrice, parsePrice } from "@/lib/priceText";
 
@@ -21,7 +21,8 @@ export function PriceInput({
 }) {
   const [text, setText] = useState(show(value));
   return (
-    <Input
+    <CellInput
+      num
       inputMode="decimal"
       // «99 999,99»: цифры предела, запятая и пробел между тысячами.
       maxLength={digitsFor("price") + 1}
@@ -30,7 +31,6 @@ export function PriceInput({
       value={text}
       onChange={(e) => setText(formatPrice(e.target.value))}
       onBlur={() => onCommit(parsePrice(text))}
-      className="w-28 text-right tabular-nums"
     />
   );
 }

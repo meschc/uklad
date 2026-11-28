@@ -5,7 +5,6 @@ import { useEditor } from "@/lib/store";
 import { isSessionLive } from "@/lib/workstation";
 import type { Device } from "@/lib/types";
 import { useT, type MsgKey } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { SortTh, TableFilters, TableSearch, useDataTable } from "@/components/ui/data-table";
 import { EmptyState, ScreenShell } from "@/components/fulfillment/ScreenShell";
@@ -101,7 +100,7 @@ export function DevicesScreen() {
             </TableHeader>
             <tbody>
               {devTable.rows.map((d) => (
-                <Tr key={d.id} className={cn(d.revokedAt && "opacity-50")}>
+                <Tr key={d.id} dim={!!d.revokedAt}>
                   <Td>
                     <span className="font-medium">{d.name}</span>
                     {d.id === thisId && !d.revokedAt && (
@@ -113,20 +112,17 @@ export function DevicesScreen() {
                   <Td data-label={t("devices.col.station")}>
                     {t(`ws.station.${d.station}` as MsgKey)}
                   </Td>
-                  <Td className="text-muted-foreground" data-label={t("devices.col.who")}>
+                  <Td muted data-label={t("devices.col.who")}>
                     {d.revokedAt
                       ? t("devices.revoked", {
                           d: new Date(d.revokedAt).toLocaleDateString(t.lang),
                         })
                       : (who(d.id) ?? t("devices.nobody"))}
                   </Td>
-                  <Td
-                    className="tabular-nums text-muted-foreground"
-                    data-label={t("devices.col.since")}
-                  >
+                  <Td num muted align="left" data-label={t("devices.col.since")}>
                     {new Date(d.createdAt).toLocaleDateString(t.lang)}
                   </Td>
-                  <Td className="text-right">
+                  <Td align="right">
                     <Button variant="ghost" size="sm" onClick={() => setJournalOf(d)}>
                       <History />
                       {t("devices.journal")}

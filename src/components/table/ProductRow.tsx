@@ -1,10 +1,11 @@
 import { Barcode, ExternalLink, MapPin, Pencil, Truck } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cm, dimsText } from "@/lib/address";
 import { catLabel, useT } from "@/lib/i18n";
 import type { Product } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { asciiAvatar } from "@/lib/asciiAvatar";
-import { RowCheck } from "./RowCheck";
+import { CellCheck } from "@/components/ui/table-cells";
 import type { TableRow } from "./tableRows";
 import type { ColId } from "./columns";
 import { cloneElement, Fragment, type ReactElement } from "react";
@@ -94,13 +95,17 @@ export function ProductRow({
   const url = safeUrl(p.url);
   const cells: Record<ColId, ReactElement<{ "data-label"?: string }>> = {
     photo: (
-      <Td className="stack-lead py-1.5">
+      <Td stack="lead">
         <ProductThumb product={p} />
       </Td>
     ),
-    sku: <Td className="py-1.5 font-mono text-xs text-muted-foreground">{p.sku}</Td>,
+    sku: (
+      <Td mono muted>
+        {p.sku}
+      </Td>
+    ),
     name: (
-      <Td className="stack-title py-1.5 font-medium">
+      <Td stack="title" strong>
         <span className="inline-flex items-center gap-1.5">
           {p.name}
           {url && (
@@ -119,7 +124,7 @@ export function ProductRow({
       </Td>
     ),
     barcode: (
-      <Td nowrap className="py-1.5 font-mono text-xs text-muted-foreground max-md:!hidden">
+      <Td nowrap mono muted desktop>
         <button
           type="button"
           onClick={onBarcode}
@@ -132,28 +137,28 @@ export function ProductRow({
       </Td>
     ),
     category: (
-      <Td className="py-1.5 max-md:!hidden">
+      <Td desktop>
         <span className="rounded bg-muted px-1.5 py-0.5 text-xs">{catLabel(t, p.category)}</span>
       </Td>
     ),
-    partner: <Td className="py-1.5 text-xs text-muted-foreground">{partner || "—"}</Td>,
+    partner: <Td muted>{partner || "—"}</Td>,
     dims: (
-      <Td className="whitespace-nowrap py-1.5 tabular-nums text-muted-foreground max-md:!hidden">
+      <Td num muted desktop>
         {dimsText(p) ?? "—"}
       </Td>
     ),
     weight: (
-      <Td className="py-1.5 tabular-nums text-muted-foreground max-md:!hidden">
+      <Td num muted desktop>
         {p.weightKg != null ? cm(p.weightKg) : "—"}
       </Td>
     ),
     qty: (
-      <Td className={cn("py-1.5 tabular-nums", qty > 0 ? "font-medium" : "text-muted-foreground")}>
+      <Td num strong={qty > 0} muted={qty <= 0}>
         {qty}
       </Td>
     ),
     place: (
-      <Td className="py-1.5">
+      <Td>
         {readOnly ? (
           place ? (
             /* Продавцу адрес нужен не как текст, а как место: клик открывает
@@ -200,9 +205,9 @@ export function ProductRow({
   };
 
   return (
-    <Tr onOpen={onEdit} className={cn("group/row", picked && "bg-primary/5")}>
-      <Td className="stack-lead py-1.5">
-        <RowCheck
+    <Tr onOpen={onEdit} picked={picked}>
+      <Td stack="lead">
+        <CellCheck
           checked={picked}
           onChange={onPick}
           label={p.name}
@@ -222,26 +227,30 @@ export function ProductRow({
               : cloneElement(cells[c], { "data-label": t(COLS[c].label) })}
           </Fragment>
         ))}
-      <Td className="stack-head px-2 py-1.5">
+      <Td stack="head">
         <div className="flex items-center justify-end gap-1">
           {/* Продавцу из таблицы нужна ровно одна операция — набрать заявку
               на отгрузку (п.3). */}
           {readOnly && (
-            <button
+            <Button
+              size="icon-sm"
+              variant="ghost"
               onClick={onRequest}
               title={t("seller.request")}
-              className="flex size-7 items-center justify-center rounded-md max-md:min-h-11 max-md:min-w-11 text-muted-foreground transition-colors hover:bg-accent hover:text-primary group-hover/row:text-muted-foreground"
+              aria-label={t("seller.request")}
             >
-              <Truck className="size-3.5" />
-            </button>
+              <Truck />
+            </Button>
           )}
-          <button
+          <Button
+            size="icon-sm"
+            variant="ghost"
             onClick={onEdit}
             title={t("table.editProduct")}
-            className="flex size-7 items-center justify-center rounded-md max-md:min-h-11 max-md:min-w-11 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground group-hover/row:text-muted-foreground"
+            aria-label={t("table.editProduct")}
           >
-            <Pencil className="size-3.5" />
-          </button>
+            <Pencil />
+          </Button>
         </div>
       </Td>
     </Tr>
