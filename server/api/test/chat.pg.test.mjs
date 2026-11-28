@@ -304,12 +304,15 @@ test(
     await travel("2 minutes");
     assert.equal(await notifier.tickTelegram(), 1);
     assert.equal(tg[0].chatId, "777");
-    assert.match(tg[0].text, /wh@chat\.ru — Поставки/);
-    assert.match(tg[0].text, /Машина в 14:00/);
+    // Телеграм за рубежом: ни имени, ни текста, ни названия диалога.
+    assert.match(tg[0].text, /^Новое сообщение в Укладе/);
+    for (const leak of ["wh@chat.ru", "Поставки", "Машина"]) {
+      assert.equal(tg[0].text.includes(leak), false, leak);
+    }
     // Повторно о том же не говорим.
     assert.equal(await notifier.tickTelegram(), 0);
 
-    // Показ текста выключен — в Телеграм уходит только «кто».
+    // Показ текста выключен — тем более ничего лишнего.
     await post("/api/chat/settings", { notifyPreview: false }, seller);
     await post("/api/chat/messages", { conversationId: convId, body: "Код ворот 4512" }, wh);
     await travel("2 minutes");
@@ -352,7 +355,11 @@ test(
     );
     assert.equal(await notifier.tickEmail(), 1);
     assert.equal(letters[0].to, "seller@chat.ru");
-    assert.match(letters[0].text, /wh@chat\.ru — Поставки/);
+    // В письме — диалог и число непрочитанных, без имени автора и текста.
+    assert.match(letters[0].text, /Поставки — непрочитанных: \d+/);
+    for (const leak of ["wh@chat.ru", "Акт подписали"]) {
+      assert.equal(letters[0].text.includes(leak), false, leak);
+    }
 
     await post("/api/chat/messages", { conversationId: convId, body: "Ау" }, wh);
     await travel("2 hours");
