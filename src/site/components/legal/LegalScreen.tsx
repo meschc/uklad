@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   ArrowLeft,
   BadgeCheck,
+  ClipboardSignature,
   Cookie,
   Download,
   FileSignature,
@@ -16,7 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { LEGAL_BY_SLUG, LEGAL_DOCS } from "../../data/legal";
 import type { LegalDoc } from "../../data/legal/types";
-import { LEGAL_UPDATED } from "../../data/org";
+import { LEGAL_FIRST_EDITION, LEGAL_UPDATED } from "../../data/org";
 import { c, fill, useT } from "../../lib/copy";
 import { searchDoc } from "../../lib/legalSearch";
 import { href } from "../../lib/route";
@@ -43,6 +44,7 @@ const ICONS: Record<string, LucideIcon> = {
   offer: FileSignature,
   privacy: ShieldCheck,
   consent: UserCheck,
+  "staff-consent": ClipboardSignature,
   cookies: Cookie,
   recommendations: ListOrdered,
 };
@@ -74,8 +76,8 @@ const T = {
   inDoc: c("В документе", "In this document"),
   indexTitle: c("Правовая информация", "Legal information"),
   indexLead: c(
-    "Семь документов, которые описывают Уклад с юридической стороны: кто владеет сервисом, на каких условиях им пользуются, что происходит с данными и по каким правилам сортируется витрина. Все редакции — от {date}.",
-    "Seven documents describing Uklad from the legal side: who owns the service, on what terms it is used, what happens to data and how the catalogue is ordered. All of them are in Russian, version of {date}.",
+    "Документы, которые описывают Уклад с юридической стороны: кто владеет сервисом, на каких условиях им пользуются, что происходит с данными и по каким правилам сортируется витрина, — и образец согласия для сотрудников склада. Последняя правка — от {date}.",
+    "Documents describing Uklad from the legal side: who owns the service, on what terms it is used, what happens to data and how the catalogue is ordered, plus a consent template for warehouse staff. All of them are in Russian, last changed on {date}.",
   ),
 };
 
@@ -181,7 +183,7 @@ function LegalDocView({ doc }: { doc: LegalDoc }) {
               недоперевод. Английскому читателю ту же дату сообщает список
               документов и врезка ниже. */}
             <p className="border-l-2 border-border pl-4 text-sm leading-relaxed text-muted-foreground">
-              {doc.basis}. {fill(VERSION_LINE, { date: LEGAL_UPDATED.ru })}
+              {doc.basis}. {fill(VERSION_LINE, { date: (doc.updated ?? LEGAL_FIRST_EDITION).ru })}
             </p>
 
             {t.lang === "en" && (
@@ -297,7 +299,9 @@ function Editions({ doc }: { doc: LegalDoc }) {
   return (
     <aside data-print="hide" className="mt-16 rounded-[22px] bg-[var(--wh-soft)] p-6 sm:p-7">
       <h2 className="text-[22px] font-medium tracking-tight">{t(T.editions)}</h2>
-      <p className="mt-4 text-sm font-medium">{t(T.current, { date: t(LEGAL_UPDATED) })}</p>
+      <p className="mt-4 text-sm font-medium">
+        {t(T.current, { date: t(doc.updated ?? LEGAL_FIRST_EDITION) })}
+      </p>
       {past.length === 0 ? (
         <p className="mt-2 text-sm leading-relaxed text-[var(--wh-muted)]">{t(T.noPast)}</p>
       ) : (

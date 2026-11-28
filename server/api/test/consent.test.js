@@ -23,10 +23,10 @@ const MONTHS = [
   "декабря",
 ];
 
-test("редакция согласия — та же, что LEGAL_UPDATED на сайте", () => {
-  const org = readFileSync(join(__dirname, "../../../src/site/data/org.ts"), "utf8");
-  const m = /LEGAL_UPDATED = c\("([^"]+)"/.exec(org);
-  assert.ok(m, "не нашёл LEGAL_UPDATED в src/site/data/org.ts");
+test("редакция согласия — та же, что печатает сайт под «Согласием»", () => {
+  const doc = readFileSync(join(__dirname, "../../../src/site/data/legal/consent.ts"), "utf8");
+  const m = /updated: c\("([^"]+)"/.exec(doc);
+  assert.ok(m, "не нашёл updated в src/site/data/legal/consent.ts");
   assert.equal(
     m[1],
     CONSENT_EDITION.label,

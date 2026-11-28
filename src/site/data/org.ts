@@ -82,14 +82,18 @@ export const ORG: Org = {
 export const SITE_ORIGIN = `https://${ORG.site}`;
 
 /**
- * Дата последней редакции юридических документов.
+ * Дата первой редакции юридических документов — её показывает документ, у
+ * которого нет своей `updated` (`LegalDoc`): он с тех пор не менялся.
+ * `LEGAL_UPDATED` — последняя правка в правовом разделе, для списка
+ * документов.
  *
  * Двуязычна по той же причине, что и `hours`: сама дата — не реквизит из
  * реестра, а подпись под документом на странице, и печатается она в обвязке
  * правового раздела, а не внутри текста документов. Тексты остаются русскими.
  *
- * Сервер пишет эту редакцию в каждое согласие (`CONSENT_EDITION` в
- * `server/api/src/cabinet/consent.js`): меняете дату — меняйте и там, иначе
- * упадёт `server/api/test/consent.test.js`.
+ * Сервер пишет редакцию «Согласия» (`updated` в `legal/consent.ts`) в каждое
+ * согласие (`CONSENT_EDITION` в `server/api/src/cabinet/consent.js`):
+ * меняете её — меняйте и там, иначе упадёт `server/api/test/consent.test.js`.
  */
-export const LEGAL_UPDATED = c("1 ноября 2026 года", "1 November 2026");
+export const LEGAL_FIRST_EDITION = c("1 ноября 2026 года", "1 November 2026");
+export const LEGAL_UPDATED = c("28 ноября 2026 года", "28 November 2026");
