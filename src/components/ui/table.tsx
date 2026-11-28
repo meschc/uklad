@@ -1,4 +1,5 @@
 import { createContext, useContext, type ComponentProps, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TABLE_HEAD, TABLE_HEAD_ROW, TABLE_ROW, TableScroll } from "./table-scroll";
 
@@ -19,7 +20,8 @@ import { TABLE_HEAD, TABLE_HEAD_ROW, TABLE_ROW, TableScroll } from "./table-scro
  *   прокручивается сама).
  *
  * Ширина колонки: `Td`/`Th` с `max` ограничивают текст и переносят его по
- * словам (журнал, «С чем»), `nowrap` держит число или время в одну строку.
+ * словам (журнал, «С чем»); `max="text"` — строка описания 60 знаков (правило
+ * 50–70, Кирилл 27.11), `nowrap` держит число или время в одну строку.
  */
 type Size = "md" | "sm";
 
@@ -28,7 +30,7 @@ const SizeCtx = createContext<Size>("md");
 const CELL: Record<Size, string> = { md: "px-3 py-2", sm: "px-2 py-1.5" };
 
 /** Ограничения ширины ячейки: длинный текст переносится, а не растягивает таблицу. */
-const MAX = { sm: "max-w-40", md: "max-w-64", lg: "max-w-96" } as const;
+const MAX = { sm: "max-w-40", md: "max-w-64", lg: "max-w-96", text: "max-w-[52ch]" } as const;
 type Max = keyof typeof MAX;
 
 export function Table({
@@ -86,36 +88,115 @@ const ALIGN: Record<Align, string> = {
   center: "text-center",
 };
 
-type CellOpts = { align?: Align; max?: Max; nowrap?: boolean };
+/** Ширина колонки: флажок, иконка, кнопки строки и нижние границы текста. */
+const WIDTH = {
+  check: "w-9",
+  icon: "w-12",
+  actions: "w-20",
+  xs: "min-w-24",
+  sm: "min-w-36",
+  md: "min-w-40",
+  lg: "min-w-44",
+  xl: "min-w-64",
+} as const;
 
-function cellClass(size: Size, { align, max, nowrap }: CellOpts, className?: string) {
+/**
+ * Настройки ячейки — вместо своих классов на экране (Кирилл 28.11: «почему у
+ * нас для таблицы разные классы»). Экран говорит, ЧТО в ячейке (число, код,
+ * второстепенное), а как это выглядит, решает таблица. Свой `className` у
+ * `Td`/`Th`/`Tr` ловит линтер.
+ */
+type CellOpts = {
+  align?: Align;
+  max?: Max;
+  nowrap?: boolean;
+  /** Число: цифры одной ширины, в одну строку, по правому краю. */
+  num?: boolean;
+  /** Второстепенное: серым. */
+  muted?: boolean;
+  /** Код, артикул, номер тары — моноширинным. */
+  mono?: boolean;
+  /** Главное в строке — полужирным. */
+  strong?: boolean;
+  /** На телефоне ячейки нет (в карточке строки она лишняя). */
+  desktop?: boolean;
+  /** Место в карточке строки на телефоне: значок, заголовок, кнопки. */
+  stack?: "lead" | "title" | "head";
+  width?: keyof typeof WIDTH;
+};
+
+function cellClass(
+  size: Size,
+  { align, max, nowrap, num, muted, mono, strong, desktop, stack, width }: CellOpts,
+  className?: string,
+) {
   return cn(
     CELL[size],
-    align && ALIGN[align],
+    ALIGN[align ?? (num ? "right" : "left")],
     max && [MAX[max], "break-words"],
-    nowrap && "whitespace-nowrap",
+    (nowrap || num) && "whitespace-nowrap",
+    num && "tabular-nums",
+    muted && "text-muted-foreground",
+    mono && "font-mono",
+    strong && "font-medium",
+    desktop && "max-md:!hidden",
+    stack && `stack-${stack}`,
+    width && WIDTH[width],
     className,
   );
 }
 
-export function Th({ align, max, nowrap, className, ...props }: ComponentProps<"th"> & CellOpts) {
-  const size = useContext(SizeCtx);
-  return (
-    <th
-      {...props}
-      className={cellClass(size, { align, max, nowrap }, cn("font-medium", className))}
-    />
-  );
+function splitCell<P extends CellOpts>(props: P) {
+  const { align, max, nowrap, num, muted, mono, strong, desktop, stack, width, ...rest } = props;
+  return [{ align, max, nowrap, num, muted, mono, strong, desktop, stack, width }, rest] as const;
 }
 
+/** Сортировка колонки: направление и переключатель. */
+export type ThSort = { dir: "asc" | "desc" | false; onToggle: () => void };
+
 /**
- * Неон при наведении (Кирилл 27.11): полупрозрачная заливка primary и тонкая
- * внутренняя обводка — тот же вид, что у активного пункта меню и адреса
- * ячейки. Обводка — тенью внутрь, строка не меняет размер. Только с `md`:
- * на телефоне наведения нет, и после касания подсветка залипала.
+ * Заголовок колонки. `sort` — колонка сортируется: заголовок становится
+ * кнопкой со стрелкой (одна на все таблицы, и товары тоже).
  */
-const NEON_HOVER =
-  "transition-colors md:hover:bg-primary/5 md:hover:shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.3)]";
+export function Th({
+  className,
+  sort,
+  children,
+  ...props
+}: ComponentProps<"th"> & CellOpts & { sort?: ThSort }) {
+  const size = useContext(SizeCtx);
+  const [opts, rest] = splitCell(props);
+  const dir = sort?.dir;
+  const Icon = dir === "asc" ? ArrowUp : dir === "desc" ? ArrowDown : ChevronsUpDown;
+  return (
+    <th
+      {...rest}
+      aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined}
+      className={cellClass(
+        size,
+        { ...opts, num: false, align: opts.align ?? (opts.num ? "right" : undefined) },
+        cn("font-medium", className),
+      )}
+    >
+      {sort ? (
+        <button
+          type="button"
+          onClick={sort.onToggle}
+          className={cn(
+            "inline-flex items-center gap-1 whitespace-nowrap hover:text-foreground",
+            (opts.align === "right" || opts.num) && "flex-row-reverse",
+            dir && "text-foreground",
+          )}
+        >
+          {children}
+          <Icon aria-hidden className={cn("size-3", !dir && "opacity-40")} />
+        </button>
+      ) : (
+        children
+      )}
+    </th>
+  );
+}
 
 /** Что в строке уже само что-то делает: нажатие на него строку не открывает. */
 const OWN_ACTION = "button, a, input, select, textarea, label, [role='checkbox'], [role='switch']";
@@ -124,23 +205,39 @@ const OWN_ACTION = "button, a, input, select, textarea, label, [role='checkbox']
  * Строка. `total` — итоговая строка: линия сверху, полужирный.
  *
  * `onOpen` — нажатие на строку открывает её карточку справа (Кирилл 27.11:
- * «при нажатии на строчку таблицы открывать карточку»), под курсором — неон. Кнопки и ссылки
- * внутри строки делают своё и строку не открывают; клик из панели, что
- * открыта порталом из строки, — тоже (React ведёт его через строку, а DOM —
- * нет). Выделили текст мышью — тоже не открываем: человек копирует артикул.
- * С клавиатуры карточку открывает кнопка в строке (название или карандаш),
- * поэтому сама строка в порядок табуляции не встаёт.
+ * «при нажатии на строчку таблицы открывать карточку»), под курсором — неон
+ * (`data-open`, вид — в index.css: заливка и обводка выходят за края таблицы
+ * на 8 px, чтобы не прилипать к тексту первой колонки, Кирилл 28.11). Кнопки
+ * и ссылки внутри строки делают своё и строку не открывают; клик из панели,
+ * что открыта порталом из строки, — тоже (React ведёт его через строку, а
+ * DOM — нет). Выделили текст мышью — тоже не открываем: человек копирует
+ * артикул. С клавиатуры карточку открывает кнопка в строке (название или
+ * карандаш), поэтому сама строка в порядок табуляции не встаёт.
+ *
+ * `top` — ячейки по верху (многострочные строки), `dim` — запись неактивна
+ * (отключённое устройство), `picked` — строка отмечена флажком.
  */
 export function Tr({
   className,
   total,
   onOpen,
   onClick,
+  top,
+  dim,
+  picked,
   ...props
-}: ComponentProps<"tr"> & { total?: boolean; onOpen?: () => void }) {
+}: ComponentProps<"tr"> & {
+  total?: boolean;
+  onOpen?: () => void;
+  top?: boolean;
+  dim?: boolean;
+  picked?: boolean;
+}) {
   return (
     <tr
       {...props}
+      data-open={onOpen ? "" : undefined}
+      data-picked={picked ? "" : undefined}
       onClick={(e) => {
         onClick?.(e);
         if (!onOpen || e.defaultPrevented) return;
@@ -152,9 +249,11 @@ export function Tr({
         onOpen();
       }}
       className={cn(
+        "group/row",
         total ? "border-t border-border font-medium" : TABLE_ROW,
-        onOpen && NEON_HOVER,
         onOpen && "cursor-pointer",
+        top && "align-top",
+        dim && "opacity-50",
         className,
       )}
     />
@@ -165,7 +264,8 @@ export function Tr({
  * Ячейка. `data-label` — подпись колонки на телефоне (карточка строки); нет —
  * ячейка во всю ширину карточки (заголовок или кнопки строки).
  */
-export function Td({ align, max, nowrap, className, ...props }: ComponentProps<"td"> & CellOpts) {
+export function Td({ className, ...props }: ComponentProps<"td"> & CellOpts) {
   const size = useContext(SizeCtx);
-  return <td {...props} className={cellClass(size, { align, max, nowrap }, className)} />;
+  const [opts, rest] = splitCell(props);
+  return <td {...rest} className={cellClass(size, opts, className)} />;
 }

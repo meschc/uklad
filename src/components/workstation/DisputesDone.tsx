@@ -38,7 +38,7 @@ export function DisputesDone({
         <TableHeader>
           <Th>{t("disputes.col.product")}</Th>
           <Th>{t("disputes.col.kind")}</Th>
-          <Th className="text-right">{t("disputes.col.qty")}</Th>
+          <Th align="right">{t("disputes.col.qty")}</Th>
           <Th>{t("disputes.col.result")}</Th>
           <Th>{t("disputes.col.by")}</Th>
           <Th>{t("disputes.col.at")}</Th>
@@ -56,15 +56,15 @@ export function DisputesDone({
                 </button>
               </Td>
               <Td data-label={t("disputes.col.kind")}>{t(kindKey(d))}</Td>
-              <Td className="text-right tabular-nums" data-label={t("disputes.col.qty")}>
+              <Td num data-label={t("disputes.col.qty")}>
                 {d.qty}
               </Td>
               <Td data-label={t("disputes.col.result")}>{t(resKey(d))}</Td>
-              <Td className="text-muted-foreground" data-label={t("disputes.col.by")}>
+              <Td muted data-label={t("disputes.col.by")}>
                 {who(d.resolvedBy!)}
                 {d.restored ? ` · ${t("restore.fromBackup")}` : ""}
               </Td>
-              <Td className="tabular-nums text-muted-foreground" data-label={t("disputes.col.at")}>
+              <Td num muted align="left" data-label={t("disputes.col.at")}>
                 {fmtAt(d.resolvedAt!)}
               </Td>
             </Tr>

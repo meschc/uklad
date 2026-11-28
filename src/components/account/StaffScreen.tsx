@@ -261,7 +261,7 @@ export function StaffScreen() {
                         {t("team.role")}
                       </SortTh>
                     )}
-                    <Th className="w-20" />
+                    <Th width="actions" />
                   </TableHeader>
                   <tbody>
                     {staffTable.rows.map((m) => (

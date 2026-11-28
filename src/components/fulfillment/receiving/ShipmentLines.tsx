@@ -1,7 +1,6 @@
 import { useEditor } from "@/lib/store";
 import type { ExpectedShipment } from "@/lib/types";
 import { type TFunc } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 import { Table, TableHeader, Th, Tr, Td } from "@/components/ui/table";
 
 /**
@@ -17,8 +16,8 @@ export function ShipmentLines({ shipment, t }: { shipment: ExpectedShipment; t: 
     <Table size="sm" fill>
       <TableHeader>
         <Th>{t("table.col.name")}</Th>
-        <Th className="text-right">{t("recv.lines.expected")}</Th>
-        <Th className="text-right">{t("recv.lines.received")}</Th>
+        <Th align="right">{t("recv.lines.expected")}</Th>
+        <Th align="right">{t("recv.lines.received")}</Th>
       </TableHeader>
       <tbody>
         {shipment.lines.map((l) => {
@@ -30,9 +29,9 @@ export function ShipmentLines({ shipment, t }: { shipment: ExpectedShipment; t: 
                 {p?.name ?? "—"}{" "}
                 <span className="font-mono text-2xs text-muted-foreground">{p?.sku}</span>
               </Td>
-              <Td className="text-right tabular-nums">{l.expectedQty}</Td>
-              <Td className={cn("text-right font-medium tabular-nums", full && "text-success")}>
-                {l.receivedQty}
+              <Td num>{l.expectedQty}</Td>
+              <Td num strong>
+                <span className={full ? "text-success" : undefined}>{l.receivedQty}</span>
               </Td>
             </Tr>
           );

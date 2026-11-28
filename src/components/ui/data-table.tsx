@@ -7,7 +7,7 @@ import {
   type SortingState,
   type Table,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ChevronsUpDown, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "./input";
 import { Select } from "@/components/ui/select";
@@ -111,7 +111,8 @@ export function useDataTable<T>(
           .sort((a, b) => a.label.localeCompare(b.label, "ru")),
       };
     })
-    // Фильтр из одного варианта ничего не отбирает — не показываем.
+    // Фильтр из одного варианта ничего не отбирает — не показываем (Кирилл
+    // 28.11 согласился: «если место одно, фильтр не нужен»).
     .filter((f) => f.options.length > 1);
   return {
     table,
@@ -152,7 +153,7 @@ export function TableFilters({
           value={filters[f.id] ?? ""}
           onChange={(e) => onChange(f.id, e.target.value)}
           className={cn(
-            "h-8 max-w-52 cursor-pointer rounded-md border border-input bg-background px-2 text-sm transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "h-9 max-w-52 cursor-pointer rounded-md border border-input bg-background px-2 text-sm transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             filters[f.id] && "border-primary text-primary",
           )}
         >
@@ -174,35 +175,23 @@ export function SortTh<T>({
   id,
   children,
   align = "left",
-  className,
+  desktop,
 }: {
   table: Table<T>;
   id: string;
   children: React.ReactNode;
   align?: "left" | "right";
-  className?: string;
+  desktop?: boolean;
 }) {
   const col = table.getColumn(id);
-  const dir = col?.getIsSorted();
-  const Icon = dir === "asc" ? ArrowUp : dir === "desc" ? ArrowDown : ChevronsUpDown;
+  const toggle = col?.getToggleSortingHandler();
   return (
     <Th
       align={align}
-      className={className}
-      aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined}
+      desktop={desktop}
+      sort={{ dir: col?.getIsSorted() ?? false, onToggle: () => toggle?.(undefined) }}
     >
-      <button
-        type="button"
-        onClick={col?.getToggleSortingHandler()}
-        className={cn(
-          "inline-flex items-center gap-1 hover:text-foreground",
-          align === "right" && "flex-row-reverse",
-          dir && "text-foreground",
-        )}
-      >
-        {children}
-        <Icon className={cn("size-3", !dir && "opacity-40")} />
-      </button>
+      {children}
     </Th>
   );
 }
@@ -228,7 +217,7 @@ export function TableSearch({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-8 pl-8"
+        className="h-9 pl-8"
       />
     </div>
   );

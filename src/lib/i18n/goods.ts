@@ -248,6 +248,7 @@ export const ru = {
   "assign.occupied.more": "и ещё {n}",
   "product.scanTitle": "Новый товар по скану",
   // Реестр тары и паллет (вкладка «Тара» в «Товарах»)
+  "tare.lead": "Коробы и паллеты склада: что внутри, где лежат и когда напечатана наклейка.",
   "tare.search": "Номер тары, товар, артикул или штрихкод",
   "tare.more": "и ещё {n}",
   "tare.count": "Показано {n} из {total}",
@@ -528,6 +529,8 @@ export const en: Record<keyof typeof ru, string> = {
   "assign.occupied.more": "and {n} more",
   "product.scanTitle": "New product from a scan",
   // Реестр тары и паллет (вкладка «Тара» в «Товарах»)
+  "tare.lead":
+    "Warehouse boxes and pallets: what is inside, where they are and when the label was printed.",
   "tare.search": "Container number, product, SKU or barcode",
   "tare.more": "+{n} more",
   "tare.count": "Showing {n} of {total}",

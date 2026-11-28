@@ -188,6 +188,15 @@ export default tseslint.config(
           message:
             "Своя таблица. Таблица кабинета — ui/table: <Table>, <TableHeader>, <Th>, <Tr>, <Td> (размер, ширина, перенос — пропсами).",
         },
+        {
+          // Кирилл 28.11: «почему у нас для таблицы разные классы». Экран
+          // говорит, что в ячейке (num, mono, muted, strong, width, stack),
+          // вид решает таблица.
+          selector:
+            "JSXOpeningElement[name.name=/^(Td|Th|Tr|SortTh)$/] > JSXAttribute[name.name='className']",
+          message:
+            "Свой класс у ячейки. Вид ячейки — настройками Td/Th/Tr: num, mono, muted, strong, width, stack, desktop, top, dim.",
+        },
       ],
     },
   },

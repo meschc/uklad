@@ -419,7 +419,7 @@ function ShipmentPreview({ result, t }: { result: ShipmentParseResult; t: TFunc 
         <Th>{t("import.col.status")}</Th>
         <Th>{t("table.col.sku")}</Th>
         <Th>{t("table.col.name")}</Th>
-        <Th className="text-right">{t("recv.form.qty")}</Th>
+        <Th align="right">{t("recv.form.qty")}</Th>
       </TableHeader>
       <tbody>
         {result.rows.slice(0, 30).map((r) => (
@@ -436,9 +436,11 @@ function ShipmentPreview({ result, t }: { result: ShipmentParseResult; t: TFunc 
                 </span>
               )}
             </Td>
-            <Td className="font-mono text-muted-foreground">{r.code || "—"}</Td>
+            <Td mono muted>
+              {r.code || "—"}
+            </Td>
             <Td>{r.productName ?? "—"}</Td>
-            <Td className="text-right tabular-nums">{r.qty}</Td>
+            <Td num>{r.qty}</Td>
           </Tr>
         ))}
       </tbody>

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, test } from "vitest";
 import { render } from "@testing-library/react";
-import { RowCheck } from "../RowCheck";
+import { CellCheck } from "../table-cells";
 
 /**
  * «Дёргается кнопка» (разбор 27.11): у флажка без значка или с полоской-span
@@ -12,7 +12,7 @@ describe("флажок строки", () => {
   test("пусто, отмечено и «часть» — одинаковый svg внутри", () => {
     const states = [{ checked: false }, { checked: true }, { checked: false, partial: true }];
     const inner = states.map((s) => {
-      const { container, unmount } = render(<RowCheck {...s} onChange={() => {}} label="x" />);
+      const { container, unmount } = render(<CellCheck {...s} onChange={() => {}} label="x" />);
       const kids = [...container.querySelector("button")!.children];
       unmount();
       return kids.map((k) => `${k.tagName.toLowerCase()}.${k.classList.contains("size-3")}`);

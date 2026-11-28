@@ -26,6 +26,7 @@ import { useServiceName } from "./useServiceName";
 import { ServiceEditPanel } from "./ServiceEditPanel";
 import { serviceNote } from "./serviceNote";
 import { PriceInput } from "./PriceInput";
+import { CellCheck } from "@/components/ui/table-cells";
 import { useStorageEntries } from "./useStorageEntries";
 import { Select } from "@/components/ui/select";
 import { DateRangePicker } from "@/components/ui/date-picker";
@@ -115,19 +116,24 @@ export function ServicesPanel() {
             const note = serviceNote(settings, s.kind, t);
             return (
               <Tr key={s.kind} onOpen={() => setEditing(s.kind)}>
-                <Td>
-                  <label className="flex min-w-0 cursor-pointer items-start gap-2.5">
-                    <input
-                      type="checkbox"
-                      checked={on}
-                      onChange={(e) => setEnabled(s.kind, e.target.checked)}
-                      className="mt-0.5 size-4 shrink-0 accent-primary"
-                    />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="text-sm">{svcName(s.kind)}</span>
-                      {note && <span className="text-xs text-muted-foreground">{note}</span>}
+                {/* Описание переносится по 60 знаков (правило 50–70): длинное
+                    растягивало таблицу на весь экран (Кирилл 28.11). */}
+                <Td max="text">
+                  <span className="flex min-w-0 items-start gap-2.5">
+                    <span className="mt-0.5">
+                      <CellCheck
+                        checked={on}
+                        onChange={() => setEnabled(s.kind, !on)}
+                        label={svcName(s.kind)}
+                      />
                     </span>
-                  </label>
+                    <span className="flex min-w-0 flex-col">
+                      <span>{svcName(s.kind)}</span>
+                      {note && (
+                        <span className="text-pretty text-xs text-muted-foreground">{note}</span>
+                      )}
+                    </span>
+                  </span>
                 </Td>
                 <Td align="right" data-label={t("ops.services.price", { unit })}>
                   <PriceInput
@@ -144,16 +150,12 @@ export function ServicesPanel() {
                     }}
                   />
                 </Td>
-                <Td
-                  nowrap
-                  className="text-muted-foreground max-md:!hidden"
-                  data-label={t("ops.services.col.unit")}
-                >
+                <Td nowrap muted desktop data-label={t("ops.services.col.unit")}>
                   ₽ / {unit}
                 </Td>
                 {/* На телефоне правку открывает нажатие на карточку — карандаш
                     своей строкой там лишний; остаётся только «удалить» у своих. */}
-                <Td align="right" nowrap className={cn(!isCustomKind(s.kind) && "max-md:!hidden")}>
+                <Td align="right" nowrap desktop={!isCustomKind(s.kind)}>
                   <Button
                     size="icon-sm"
                     variant="ghost"
@@ -409,12 +411,7 @@ export function ReportPanel({ onOpenServices }: { onOpenServices?: () => void } 
             <SortTh table={repTable.table} id="qty" align="right">
               {t("ops.report.qty")}
             </SortTh>
-            <SortTh
-              table={repTable.table}
-              id="price"
-              align="right"
-              className="hidden px-3 font-normal sm:table-cell"
-            >
+            <SortTh table={repTable.table} id="price" align="right" desktop>
               {t("ops.report.price")}
             </SortTh>
             <SortTh table={repTable.table} id="sum" align="right">
@@ -425,21 +422,21 @@ export function ReportPanel({ onOpenServices }: { onOpenServices?: () => void } 
             {repTable.rows.map((r) => (
               <Tr key={r.key}>
                 <Td>{svcName(r.kind)}</Td>
-                <Td className="text-right">{money(r.qty, t.lang)}</Td>
-                <Td className="hidden whitespace-nowrap text-right sm:table-cell">
+                <Td align="right">{money(r.qty, t.lang)}</Td>
+                <Td desktop nowrap align="right">
                   {r.price == null
                     ? "—"
                     : `${money(r.price, t.lang)} ₽ / ${t(`ops.unit.${r.unit}` as MsgKey)}`}
                 </Td>
-                <Td className="text-right">{r.sum == null ? "—" : `${money(r.sum, t.lang)} ₽`}</Td>
+                <Td align="right">{r.sum == null ? "—" : `${money(r.sum, t.lang)} ₽`}</Td>
               </Tr>
             ))}
           </tbody>
           <tfoot>
             <Tr total>
               <Td colSpan={2}>{t("ops.report.total")}</Td>
-              <Td className="hidden sm:table-cell" />
-              <Td className="text-right tabular-nums">{money(report.total, t.lang)} ₽</Td>
+              <Td desktop />
+              <Td num>{money(report.total, t.lang)} ₽</Td>
             </Tr>
           </tfoot>
         </Table>

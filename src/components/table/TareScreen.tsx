@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableHeader, Td, Tr } from "@/components/ui/table";
 import { SortTh, TableFilters, TableSearch, useDataTable } from "@/components/ui/data-table";
 import { DialogFooter, DialogHeader, DialogShell } from "@/components/ui/dialog-shell";
-import { EmptyState } from "@/components/fulfillment/ScreenShell";
+import { EmptyState, ScreenShell } from "@/components/fulfillment/ScreenShell";
 import { cn } from "@/lib/utils";
 
 /** Цвет состояния — по роли, как у остальных статусов кабинета. */
@@ -99,19 +99,22 @@ export function TareScreen() {
   );
   const [open, setOpen] = useState<TareRow | null>(null);
 
+  // Обычная страница кабинета — заголовок, ряд поиска и таблица ДС, как
+  // «Задания» или «Устройства» (Кирилл 28.11: «можем сделать страницу с тарой
+  // также как и другие страницы, не обязательно по шаблону таблицы с товарами»).
   if (rows.length === 0)
     return (
-      <div className="p-4">
+      <ScreenShell title={t("nav.mode.tare")} subtitle={t("tare.lead")} wide>
         <EmptyState
           icon={<Package className="size-5" />}
           title={t("tare.emptyTitle")}
           body={t(seller ? "tare.emptySeller" : "tare.empty")}
         />
-      </div>
+      </ScreenShell>
     );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-4">
+    <ScreenShell title={t("nav.mode.tare")} subtitle={t("tare.lead")} wide>
       <div className="flex flex-wrap items-center gap-2">
         <TableSearch value={reg.query} onChange={reg.setQuery} placeholder={t("tare.search")} />
         <TableFilters
@@ -126,7 +129,7 @@ export function TareScreen() {
         </span>
       </div>
       <Table>
-        <TableHeader sticky>
+        <TableHeader>
           <SortTh table={reg.table} id="code">
             {t("tare.col.code")}
           </SortTh>
@@ -165,17 +168,17 @@ export function TareScreen() {
                 {goods(r) && <span className="block max-w-72 truncate">{goods(r)}</span>}
                 <span className="text-sm tabular-nums text-muted-foreground">{inside(r, t)}</span>
               </Td>
-              <Td className="text-muted-foreground" data-label={t("tare.col.where")}>
+              <Td muted data-label={t("tare.col.where")}>
                 {where(r) || "—"}
               </Td>
-              <Td className="tabular-nums text-muted-foreground" data-label={t("tare.col.printed")}>
+              <Td num muted align="left" data-label={t("tare.col.printed")}>
                 {printed(r, t)}
               </Td>
             </Tr>
           ))}
           {reg.rows.length === 0 && (
             <Tr>
-              <Td colSpan={5} className="py-8 text-center text-muted-foreground">
+              <Td colSpan={5} align="center" muted>
                 {t("tare.nothing")}
               </Td>
             </Tr>
@@ -191,7 +194,7 @@ export function TareScreen() {
           onClose={() => setOpen(null)}
         />
       )}
-    </div>
+    </ScreenShell>
   );
 }
 
@@ -256,9 +259,7 @@ function TareCard({
                         {byId.get(l.productId)?.sku}
                       </span>
                     </Td>
-                    <Td align="right" className="tabular-nums">
-                      {t("tare.qty", { n: l.qty })}
-                    </Td>
+                    <Td num>{t("tare.qty", { n: l.qty })}</Td>
                   </Tr>
                 ))}
               </tbody>
