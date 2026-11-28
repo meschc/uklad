@@ -32,6 +32,7 @@ const { trimSlashes } = require("../trimSlashes");
 const { randomBytes, randomInt, createHash } = require("node:crypto");
 const { hashPassword, checkPassword, isAcceptable } = require("./password");
 const { createRateLimit, clientIp } = require("../rateLimit");
+const { noteConsent } = require("./consent");
 const { codeLetter, alreadyLetter } = require("./letters");
 const { logAction } = require("./audit");
 const { managerWarehouse, memberHere } = require("./managerScope");
@@ -280,16 +281,31 @@ function createAuth({
       return send(res, 429, { ok: false }, { "Retry-After": "60" });
     }
     const hash = await hashPassword(b.password);
-    const { rows } = await tx((c) =>
-      c.query(`SELECT account_id, org_id FROM auth.register($1, $2, $3, $4, $5, $6)`, [
-        email,
-        hash,
-        company,
-        b.kind === "warehouse",
-        b.kind === "seller",
-        String(b.name ?? "").slice(0, 200),
-      ]),
-    );
+    const { rows } = await tx(async (c) => {
+      const out = await c.query(
+        `SELECT account_id, org_id FROM auth.register($1, $2, $3, $4, $5, $6)`,
+        [
+          email,
+          hash,
+          company,
+          b.kind === "warehouse",
+          b.kind === "seller",
+          String(b.name ?? "").slice(0, 200),
+        ],
+      );
+      // Согласие — в той же транзакции: не записалось — нет и аккаунта.
+      // Занятая почта аккаунта не создаёт, и строки нет: согласие хранится
+      // у того, кто этот аккаунт завёл.
+      if (out.rows[0]) {
+        await noteConsent(c, {
+          accountId: out.rows[0].account_id,
+          purpose: "register",
+          req,
+          trustProxy: cfg.trustProxy,
+        });
+      }
+      return out;
+    });
     // Новая почта — код. Занятая и неподтверждённая — тоже код (человек
     // потерял письмо). Занятая и подтверждённая — письмо «вы уже с нами».
     // Ответ сайта во всех трёх случаях один.
