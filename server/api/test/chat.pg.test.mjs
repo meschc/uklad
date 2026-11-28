@@ -311,6 +311,15 @@ test(
     }
     // Повторно о том же не говорим.
     assert.equal(await notifier.tickTelegram(), 0);
+    // База рассыльщику не отдаёт ни автора, ни текста (071).
+    const cols = await db.root.query(
+      `SELECT unnest(proargnames) AS name FROM pg_proc
+       WHERE oid = 'auth.chat_due(text, interval, interval, integer)'::regprocedure`,
+    );
+    const names = cols.rows.map((r) => r.name);
+    assert.ok(names.includes("unread"));
+    assert.equal(names.includes("body"), false);
+    assert.equal(names.includes("author"), false);
 
     // Показ текста выключен — тем более ничего лишнего.
     await post("/api/chat/settings", { notifyPreview: false }, seller);
