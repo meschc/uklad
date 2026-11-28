@@ -665,3 +665,36 @@ test(
     );
   },
 );
+
+// Последним: отключает начальника второго склада, остальные тесты он нужен.
+test(
+  "диалог не закрывается навсегда, когда его единственного участника уволили",
+  { skip: SKIP },
+  async () => {
+    const w = await world();
+    const { owner: own, chief2, area } = w.people;
+    const made = await post("/api/chat/conversations", {
+      ...chief2,
+      body: { title: "Один", memberIds: [] },
+    });
+    assert.equal(made.status, 201, made.text);
+    const conv = made.json.id;
+    const me = async (p) =>
+      (await call("GET", "/api/team", own)).json.members.find((m) => m.email === p.email).id;
+    const join = (p, memberId) =>
+      post("/api/chat/members/add", { ...p, body: { conversationId: conv, memberId } });
+    const areaId = await me(area);
+    // Пока участник на месте — сам не войти.
+    assert.equal((await join(area, areaId)).status, 404);
+    const off = await post("/api/team/disable", {
+      ...own,
+      body: { memberId: w.memberId(chief2.email), disabled: true },
+    });
+    assert.equal(off.status, 200, off.text);
+    // Ушёл последний: история чужая, старший участка сам не войдёт...
+    assert.equal((await join(area, areaId)).status, 404);
+    // ...а владелец войдёт и позовёт кого нужно — диалог не потерян.
+    assert.equal((await join(own, await me(own))).status, 201);
+    assert.equal((await join(own, areaId)).status, 201);
+  },
+);
