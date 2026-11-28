@@ -3,6 +3,7 @@ import { COOKIES } from "./cookies";
 import { OFFER } from "./offer";
 import { PRIVACY } from "./privacy";
 import { RECOMMENDATIONS } from "./recommendations";
+import { STAFF } from "./staff";
 import { REQUISITES } from "./requisites";
 import { TERMS } from "./terms";
 import type { LegalDoc } from "./types";
@@ -18,6 +19,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
   PRIVACY,
   CONSENT,
   COOKIES,
+  STAFF,
   RECOMMENDATIONS,
 ];
 

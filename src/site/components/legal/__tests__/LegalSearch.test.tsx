@@ -22,8 +22,10 @@ const DOC = LEGAL_BY_SLUG.privacy;
 
 /** Сколько разделов видно на экране — по заголовкам второго уровня. */
 function sectionCount(): number {
-  // Заголовки разделов, без блока «Редакции» под документом.
-  return document.querySelectorAll("article section > h2").length;
+  // Заголовки разделов, без блока «Редакции» под документом: прошлые
+  // редакции рисуются теми же разделами внутри него.
+  return [...document.querySelectorAll("article section > h2")].filter((h) => !h.closest("aside"))
+    .length;
 }
 
 function searchBlock(): HTMLElement {
