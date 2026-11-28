@@ -102,8 +102,20 @@ export interface WarehouseTask {
  */
 export interface ServiceSettings {
   enabled: Partial<Record<ServiceKind, boolean>>;
-  /** Цена за единицу, ₽. Пусто — цена не задана, сумма в отчёте не считается. */
+  /**
+   * Цена за единицу сейчас, ₽. Пусто — цена не задана, сумма в отчёте не
+   * считается. Отчёт за прошлое берёт цену из `priceLog`: каталог — это
+   * сегодняшний прайс, а не тот, по которому работали.
+   */
   prices: Partial<Record<ServiceKind, number>>;
+  /**
+   * История цен (пункт 2.9 до запуска): «с этого момента стоит столько».
+   * Ступени по возрастанию `from`; операция берёт цену ступени, действовавшей
+   * в её момент (`priceAt`). Нет истории у услуги — цена из `prices` на всё
+   * время, как было до неё. Прошлое не переписывается: это сторожит сервер
+   * (`servicePrices.js`).
+   */
+  priceLog?: Partial<Record<ServiceKind, PriceStep[]>>;
   /**
    * Приёмка в два этапа: сначала места (паллеты и короба при водителе), потом
    * пересчёт штук. Выключено — один проход, как раньше.
@@ -119,6 +131,12 @@ export interface ServiceSettings {
   names?: Partial<Record<ServiceKind, string>>;
   /** Описание услуги: что входит, как считается. Видно в каталоге и продавцу. */
   notes?: Partial<Record<ServiceKind, string>>;
+}
+
+/** Ступень истории цены: с момента `from` (мс) услуга стоит `price`; `null` — цену убрали. */
+export interface PriceStep {
+  from: number;
+  price: number | null;
 }
 
 /**

@@ -423,7 +423,7 @@ export function ReportPanel({ onOpenServices }: { onOpenServices?: () => void } 
           </TableHeader>
           <tbody className="tabular-nums">
             {repTable.rows.map((r) => (
-              <Tr key={r.kind}>
+              <Tr key={r.key}>
                 <Td>{svcName(r.kind)}</Td>
                 <Td className="text-right">{money(r.qty, t.lang)}</Td>
                 <Td className="hidden whitespace-nowrap text-right sm:table-cell">

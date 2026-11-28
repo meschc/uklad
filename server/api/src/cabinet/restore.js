@@ -34,6 +34,10 @@
  *   изменённая отметка смены, скан приёмки, рейс, задание, начисление — с
  *   `restored: true`. Экраны пишут «из копии», а выработка и сдельная оплата
  *   такие строки на сотрудника не считают (`markRestored`).
+ * - **Прошлые цены услуг не из файла** (пункт 2.9): история цен остаётся из
+ *   базы, иначе подправленный файл переписал бы счёт за прошлый месяц. Цена
+ *   каталога из копии, если она другая, действует с момента загрузки
+ *   (`servicePrices.js`).
  * - Загрузка пишется в журнал действий (`cabinet.restore`) и поднимает версию
  *   снимка: открытые кабинеты и столы забирают новый кабинет.
  *
@@ -46,6 +50,7 @@ const { createRateLimit } = require("../rateLimit");
 const { logAction } = require("./audit");
 const { recordMoves, invalidWork } = require("./moves");
 const { recordStorage } = require("./storage");
+const { restorePrices, checkPrices, settingsRemoved, missingIn } = require("./servicePrices");
 const { splitRecords, storedDoc, loadRecords, storeRecords, hasMarks } = require("./records");
 const { splitWarehouses } = require("./warehouses");
 
@@ -202,6 +207,18 @@ function createRestore({ withSession, readJson, send, log, maxBytes, helpers }) 
         const { rows: wh } = await c.query(`SELECT uklad.load_warehouses() AS cards`);
         const cards = mergeWarehouses(parts.cards ?? [], wh[0]?.cards ?? []);
 
+        // Прошлые цены услуг — из базы, а не из файла (`servicePrices.js`);
+        // другая цена каталога в копии действует с момента загрузки. Копия
+        // без настройки услуг записанную не стирает: прошлый счёт стал бы «—».
+        // Проверка — до записи: отказ не должен оставить половину загрузки.
+        const items = await restorePrices(c, await markRestored(c, split.items));
+        if (
+          (await settingsRemoved(c, missingIn(items, split.slots))) ||
+          !(await checkPrices(c, log, items))
+        ) {
+          return { conflict: true, error: "prices_past" };
+        }
+
         // Прежний кабинет — пока строки ещё старые: по нему журнал движений
         // считает, что прибыло и убыло.
         const before = await loadRecords(c, await storedDoc(c, cur.rows[0].data));
@@ -215,7 +232,6 @@ function createRestore({ withSession, readJson, send, log, maxBytes, helpers }) 
         );
         await storeProducts(c, b.data, null, log);
         await storeWarehousesLimited(c, ctx, cards);
-        const items = await markRestored(c, split.items);
         await storeRecords(c, items, split.slots);
         const after = { ...b.data, products: await allProducts(c) };
         await recordMoves(c, before, after, rows[0].version, { memberId: ctx.memberId });

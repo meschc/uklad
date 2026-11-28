@@ -320,7 +320,9 @@ describe("свои услуги склада", () => {
       custom,
       { from: 0, to: 100 },
     );
-    expect(report.rows).toEqual([{ kind: "custom:a", unit: "order", qty: 3, price: 40, sum: 120 }]);
+    expect(report.rows).toEqual([
+      { key: "custom:a@40", kind: "custom:a", unit: "order", qty: 3, price: 40, sum: 120 },
+    ]);
   });
 
   it("убранная из каталога не идёт в счёт", () => {

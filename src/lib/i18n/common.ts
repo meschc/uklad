@@ -220,6 +220,8 @@ export const ru = {
     "Сервер не стёр больше половины заявок, приёмки, журнала смен или сотрудников склада одной записью: так выглядит сбой, а не работа. Открыли данные с сервера, ваши правки отложены в копию на этом устройстве.",
   "sync.warehouseRejected":
     "Склады заводит и удаляет только владелец компании, а руководитель видит только свой склад. Открыли данные с сервера, правки отложены в копию на этом устройстве. Попросите владельца.",
+  "sync.pricesRejected":
+    "Сервер не изменил прошлые цены услуг: новая цена действует с момента сохранения, а прошлые операции считаются по старой. Открыли данные с сервера. Проверьте часы на компьютере и задайте цену ещё раз.",
   "profile.logoutUnsynced":
     "Часть правок ещё не дошла до сервера и при выходе пропадёт. Скачайте копию, если она нужна.",
   "login.switch.body":
@@ -596,6 +598,8 @@ export const en: Record<keyof typeof ru, string> = {
     "The server didn't erase more than half of the requests, receiving, shift log or warehouse staff in one save: that looks like a failure, not work. We opened the server data, and your changes were set aside in a copy on this device.",
   "sync.warehouseRejected":
     "Only the company owner creates and deletes warehouses; a manager sees only their own warehouse. We opened the server data, and your changes were set aside in a copy on this device. Ask the owner.",
+  "sync.pricesRejected":
+    "The server didn't change past service prices: a new price applies from the moment it's saved, and past operations keep the old one. We opened the server data. Check this computer's clock and set the price again.",
   "profile.logoutUnsynced":
     "Some changes haven't reached the server yet and will be lost when you sign out. Download a copy if you need it.",
   "login.switch.body":

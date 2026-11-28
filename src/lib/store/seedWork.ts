@@ -104,6 +104,14 @@ export function seedWork(
       quality_check: "Вскрываем упаковку, смотрим швы и комплектность, фото брака — в чат.",
       kitting: "Собираем набор из товаров продавца по его схеме, до 5 позиций.",
     },
+    // Сборку подорожали 12 дней назад (пункт 2.9): отчёт за 30 дней показывает
+    // две строки — по старой цене и по новой, а прошлое не пересчитано.
+    priceLog: {
+      picking: [
+        { from: 0, price: PRICES.picking - 2 },
+        { from: now - 12 * DAY, price: PRICES.picking },
+      ],
+    },
   };
 
   const floor = staff.filter((s) => !/управля/i.test(s.role));

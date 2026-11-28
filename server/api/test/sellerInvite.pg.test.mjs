@@ -150,7 +150,11 @@ function cabinet() {
       { id: "req-r", productId: "p-r", qty: 1, status: "new", createdAt: 1, updatedAt: 1 },
       { id: "req-l", productId: "p-l", qty: 1, status: "new", createdAt: 1, updatedAt: 1 },
     ],
-    serviceSettings: { enabled: {}, prices: { storage: 10 } },
+    serviceSettings: {
+      enabled: {},
+      prices: { storage: 10 },
+      priceLog: { storage: [{ from: Date.now(), price: 10 }] },
+    },
   };
 }
 
