@@ -99,7 +99,7 @@ export const createOperationsSlice: SliceCreator<OperationsSlice> = (set) => ({
       return { serviceSettings: { ...s.serviceSettings, custom: [...list, service] } };
     }),
 
-  updateService: (kind, { name, note }) =>
+  updateService: (kind, { name, note, unit }) =>
     set((s) => {
       const cur = s.serviceSettings;
       const clean = (v: string | undefined) => v?.trim().slice(0, 500) || undefined;
@@ -113,7 +113,13 @@ export const createOperationsSlice: SliceCreator<OperationsSlice> = (set) => ({
           serviceSettings: {
             ...cur,
             notes,
-            custom: (cur.custom ?? []).map((c) => (c.kind === kind && nm ? { ...c, name: nm } : c)),
+            // Единицу меняют только у своей услуги: встроенные считаются
+            // в своей единице (хранение — сутки места), и отчёт разъехался бы.
+            custom: (cur.custom ?? []).map((c) =>
+              c.kind === kind
+                ? { ...c, ...(nm ? { name: nm } : {}), ...(unit ? { unit } : {}) }
+                : c,
+            ),
           },
         };
       }

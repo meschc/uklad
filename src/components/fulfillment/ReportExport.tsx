@@ -109,17 +109,14 @@ export function ReportExport({
 
   return (
     <>
+      {/* 36 px, как переключатель периода и селект в той же строке (Кирилл
+          28.11: «почему размеры элементов в одной строке разные»). */}
       <div className="ml-auto flex gap-2">
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => void toExcel()}>
+        <Button variant="outline" disabled={busy} onClick={() => void toExcel()}>
           <FileSpreadsheet className="size-4" />
           Excel
         </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          title={t("ops.export.pdfHint")}
-          onClick={() => window.print()}
-        >
+        <Button variant="outline" title={t("ops.export.pdfHint")} onClick={() => window.print()}>
           <FileDown className="size-4" />
           PDF
         </Button>

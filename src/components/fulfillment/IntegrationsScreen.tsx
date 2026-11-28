@@ -336,7 +336,7 @@ function HowToAndDocs({ spec, t }: { spec: IntegrationSpec; t: TFunc }) {
         </a>
       </div>
       {open && (
-        <ol className="flex list-decimal flex-col gap-1 rounded-md bg-background px-4 py-2 pl-8 text-xs leading-relaxed">
+        <ol className="flex list-decimal flex-col gap-1 pl-5 text-xs leading-relaxed">
           {steps.map((step) => (
             <li key={step}>{step}</li>
           ))}
