@@ -694,12 +694,12 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
   },
   {
     id: "import-mapping",
-    title: c("Сопоставление колонок при импорте", "Column mapping on import"),
+    title: c("Импорт товаров и остатков из Excel", "Importing products and stock from Excel"),
     summary: c(
-      "Склад загружает свой Excel как есть и сам указывает, какая колонка что значит",
-      "The warehouse uploads its own Excel as it is and says which column means what",
+      "Склад загружает свой Excel как есть, указывает, какая колонка что значит, и сразу вносит остатки по ячейкам",
+      "The warehouse uploads its own Excel as it is, says which column means what and enters stock by cell right away",
     ),
-    status: "idea",
+    status: "progress",
     track: "platform",
     milestone: "service",
     mapNode: "cab-import-mapping",
