@@ -63,7 +63,11 @@ export function PartnersSection({ readOnly = false }: { readOnly?: boolean }) {
             {list.map((p) => (
               <Tr key={p.id} onOpen={() => setOpenId(p.id)}>
                 <Td stack="title" strong>
-                  <button type="button" onClick={() => setOpenId(p.id)} className="text-left">
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(p.id)}
+                    className="tap-target text-left"
+                  >
                     {p.name}
                   </button>
                 </Td>
