@@ -553,3 +553,96 @@ test("20 неудачных кодов за сутки закрывают и в�
   const r = await call("/api/auth/verify", { body: { email: "brute@sklad.ru", code }, ip });
   assert.equal(r.status, 400);
 });
+
+// ---- Согласие на обработку данных хранится (070) ----
+
+const consentsOf = async (email) =>
+  (
+    await db.root.query(
+      `SELECT c.purpose, c.edition, c.ip, c.user_agent, c.email, c.given_at
+       FROM auth.consents c JOIN auth.accounts a ON a.id = c.account_id
+       WHERE a.email = $1 ORDER BY c.given_at`,
+      [email],
+    )
+  ).rows;
+
+test(
+  "регистрация пишет согласие: кто, когда, редакция, адрес, браузер",
+  { skip: SKIP },
+  async () => {
+    const { CONSENT_EDITION } = require("../src/cabinet/consent.js");
+    const r = await call("/api/auth/register", {
+      body: owner("consent1@sklad.ru"),
+      ip: "10.30.0.1",
+      headers: { "User-Agent": "TestBrowser/1.0" },
+    });
+    assert.equal(r.status, 202);
+    const rows = await consentsOf("consent1@sklad.ru");
+    assert.equal(rows.length, 1);
+    assert.deepEqual(
+      [rows[0].purpose, rows[0].edition, rows[0].ip, rows[0].user_agent, rows[0].email],
+      ["register", CONSENT_EDITION.id, "10.30.0.1", "TestBrowser/1.0", "consent1@sklad.ru"],
+    );
+    assert.ok(Date.now() - rows[0].given_at.getTime() < 60_000);
+
+    // Повтор на ту же почту аккаунта не создаёт — и второй строки нет.
+    await call("/api/auth/register", { body: owner("consent1@sklad.ru"), ip: "10.30.0.1" });
+    assert.equal((await consentsOf("consent1@sklad.ru")).length, 1);
+  },
+);
+
+test(
+  "согласие не «правда», а строка или единица — ни аккаунта, ни строки",
+  { skip: SKIP },
+  async () => {
+    for (const consent of ["true", 1, "yes", null]) {
+      const r = await call("/api/auth/register", {
+        body: { ...owner("consent2@sklad.ru"), consent },
+        ip: "10.30.0.2",
+      });
+      assert.equal(r.status, 400, String(consent));
+    }
+    const { rows } = await db.root.query(
+      `SELECT count(*)::int AS n FROM auth.accounts WHERE email = 'consent2@sklad.ru'`,
+    );
+    assert.equal(rows[0].n, 0);
+  },
+);
+
+test("согласие не записалось — аккаунта и компании тоже нет", { skip: SKIP }, async () => {
+  // Любая новая строка согласия теперь отвергается базой.
+  await db.root.query(
+    `ALTER TABLE auth.consents ADD CONSTRAINT test_reject CHECK (false) NOT VALID`,
+  );
+  try {
+    const r = await call("/api/auth/register", {
+      body: owner("consent3@sklad.ru"),
+      ip: "10.30.0.3",
+    });
+    assert.equal(r.status, 500);
+  } finally {
+    await db.root.query(`ALTER TABLE auth.consents DROP CONSTRAINT test_reject`);
+  }
+  const { rows } = await db.root.query(
+    `SELECT (SELECT count(*)::int FROM auth.accounts WHERE email = 'consent3@sklad.ru') AS accounts,
+            (SELECT count(*)::int FROM uklad.orgs WHERE name = 'Компания consent3@sklad.ru') AS orgs`,
+  );
+  assert.deepEqual(rows[0], { accounts: 0, orgs: 0 });
+});
+
+test("приложение согласия не читает, не правит и не стирает", { skip: SKIP }, async () => {
+  for (const sql of [
+    `SELECT * FROM auth.consents`,
+    `UPDATE auth.consents SET edition = '2000-01-01'`,
+    `DELETE FROM auth.consents`,
+    `INSERT INTO auth.consents (account_id, email, purpose, edition, ip, user_agent)
+     SELECT id, email, 'register', '2026-11-01', '', '' FROM auth.accounts LIMIT 1`,
+  ]) {
+    await assert.rejects(db.pool.query(sql), /permission denied/, sql);
+  }
+  // Почту функция берёт из аккаунта; аккаунта нет — отказ, а не строка.
+  await assert.rejects(
+    db.pool.query(`SELECT auth.note_consent(uklad.uuid_v7(), 'register', '2026-11-01', '', '')`),
+    /consent: no account/,
+  );
+});

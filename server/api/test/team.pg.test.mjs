@@ -189,6 +189,16 @@ test("пригласить начальника: ссылка из письма,
     body: { token, password: PW, consent: true },
   });
   assert.equal(ok.status, 200);
+  // Новый человек поставил галочку — строка согласия при приглашении, одна:
+  // отказы выше (слабый пароль, без согласия) строк не оставили.
+  const given = await db.root.query(
+    `SELECT c.purpose, c.edition FROM auth.consents c JOIN auth.accounts a ON a.id = c.account_id
+     WHERE a.email = 'chief@example.com'`,
+  );
+  assert.deepEqual(
+    given.rows.map((x) => x.purpose),
+    ["invite"],
+  );
   const chief = { cookie: cookieOf(ok.res), org: ok.json.orgId };
   assert.equal(chief.org, boss.org);
   const me = await call("GET", `/api/auth/me?org=${chief.org}`, chief);
@@ -403,6 +413,15 @@ test(
     });
     assert.equal(me.json.orgs.length, 2);
     assert.ok(guest.org !== right.json.orgId);
+    // Согласие он давал при регистрации; приглашение второй строки не пишет.
+    const given = await db.root.query(
+      `SELECT c.purpose FROM auth.consents c JOIN auth.accounts a ON a.id = c.account_id
+       WHERE a.email = 'guest5@example.com'`,
+    );
+    assert.deepEqual(
+      given.rows.map((x) => x.purpose),
+      ["register"],
+    );
     // Тот же человек не принимает второй раз.
     await post("/api/team/invite", {
       ...boss,

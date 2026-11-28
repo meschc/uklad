@@ -35,6 +35,7 @@ const { findPlace } = require("./viewerPlace");
 const { PlanLimitError } = require("./planLimits");
 const { withWarehouses } = require("./warehouses");
 const { logAction, staffPlace } = require("./audit");
+const { noteConsent } = require("./consent");
 const { managerWarehouse, memberHere, ownScope } = require("./managerScope");
 
 const INVITE_TTL_MS = 7 * 86_400_000;
@@ -543,6 +544,11 @@ function createTeam({ auth, cfg, send, log, limits = null }) {
         const orgId = (await c.query(`SELECT auth.accept_invite($1, $2) AS id`, [hash, accountId]))
           .rows[0].id;
         if (!orgId) return null;
+        // Новый человек ставил галочку — согласие пишется в той же
+        // транзакции. Подтверждённый аккаунт согласился при регистрации.
+        if (!existing) {
+          await noteConsent(c, { accountId, purpose: "invite", req, trustProxy: cfg.trustProxy });
+        }
         return { orgId, cookie: await auth.startSession(c, accountId) };
       });
       if (!out) return send(res, 404, { ok: false, error: "bad_invite" });
