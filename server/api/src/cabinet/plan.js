@@ -221,6 +221,11 @@ function createPlan({
     try {
       await route(req, res);
     } catch (err) {
+      // Отказ продавцу на чужой маршрут (`SellerForbidden`) — 403, а не сбой.
+      if (err?.httpStatus === 403) {
+        if (!res.headersSent) send(res, 403, { ok: false });
+        return true;
+      }
       log.error?.("[uklad] тариф:", err.message);
       if (!res.headersSent) send(res, 500, { ok: false });
     }
