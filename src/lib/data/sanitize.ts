@@ -57,6 +57,14 @@ function checkServiceSettings(obj: Record<string, unknown>, prefix: string) {
   if (!isObj(v) || !isObj(v?.enabled) || !isObj(v?.prices)) {
     console.warn(`[sanitize] ${prefix}serviceSettings: неверная форма, сброшено`);
     delete obj.serviceSettings;
+    return;
+  }
+  // История цен — словарь списков; битая не роняет отчёт, а пропадает
+  // (настоящую хранит сервер и прошлое переписать не даст).
+  const log = (v as { priceLog?: unknown }).priceLog;
+  if (log !== undefined && (!isObj(log) || !Object.values(log as object).every(Array.isArray))) {
+    console.warn(`[sanitize] ${prefix}serviceSettings.priceLog: неверная форма, сброшено`);
+    obj.serviceSettings = { ...(v as object), priceLog: undefined };
   }
 }
 

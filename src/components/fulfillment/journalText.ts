@@ -1,4 +1,5 @@
 import { useEditor } from "@/lib/store";
+import { useServiceName } from "./useServiceName";
 import { formatAddress } from "@/lib/address";
 import { orderLabelCode } from "@/lib/packing";
 import {
@@ -8,7 +9,7 @@ import {
   type JournalMove,
 } from "@/lib/activityJournal";
 import { useT, type MsgKey } from "@/lib/i18n";
-import type { CellAddress } from "@/lib/types";
+import type { CellAddress, ServiceKind } from "@/lib/types";
 
 const REASONS = new Set([
   "bad",
@@ -85,6 +86,7 @@ export function useEntryText() {
   const boxes = useEditor((s) => s.boxes);
   const pallets = useEditor((s) => s.pallets);
   const ownerName = useEditor((s) => s.account.name.trim());
+  const svcName = useServiceName();
 
   const product = (id?: string) => (id && products.find((p) => p.id === id)?.name) || id;
   const unit = (id?: string) =>
@@ -117,6 +119,11 @@ export function useEntryText() {
       const rest = ids.length + count(d.more) - shown.length;
       if (rest > 0) shown.push(t("journal.moves.more", { n: rest }));
       return [t("journal.audit.openingQty", { qty: count(d.qty) }), ...shown].join(", ");
+    }
+    if (e.kind === "service.price" && e.target) {
+      // Смена цены услуги (пункт 2.9): с какой на какую, «—» — цены не было.
+      const price = (v: unknown) => (typeof v === "number" ? `${v} ₽` : "—");
+      return `${svcName(e.target as ServiceKind)}: ${price(d.was)} → ${price(d.is)}`;
     }
     if (e.kind.startsWith("product.")) {
       const ids = idList(d.ids);

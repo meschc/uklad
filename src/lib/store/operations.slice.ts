@@ -1,5 +1,6 @@
 import { nowMs, uid } from "../utils";
 import { LIMITS } from "@/lib/numberLimits";
+import { withPrice } from "../servicePrices";
 import type { WarehouseTask } from "../types";
 import type { OperationsSlice, SliceCreator } from "./state";
 
@@ -123,11 +124,14 @@ export const createOperationsSlice: SliceCreator<OperationsSlice> = (set) => ({
       return { serviceSettings: { ...cur, names, notes } };
     }),
 
+  // Новая цена — с этой минуты: прошлые операции считаются по своей
+  // (`servicePrices.ts`, пункт 2.9).
   setServicePrice: (kind, price) =>
     set((s) => {
-      const prices = { ...s.serviceSettings.prices };
-      if (price == null || !Number.isFinite(price) || price < 0) delete prices[kind];
-      else prices[kind] = Math.min(LIMITS.price.max, Math.round(price * 100) / 100);
-      return { serviceSettings: { ...s.serviceSettings, prices } };
+      const next =
+        price == null || !Number.isFinite(price) || price < 0
+          ? null
+          : Math.min(LIMITS.price.max, Math.round(price * 100) / 100);
+      return { serviceSettings: withPrice(s.serviceSettings, kind, next, nowMs()) };
     }),
 });

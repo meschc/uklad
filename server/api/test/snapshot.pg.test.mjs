@@ -1652,3 +1652,78 @@ test(
     assert.deepEqual(odd.rows[0].o, { $rows: 1.5 });
   },
 );
+
+test(
+  "цены услуг: новая — с этой минуты и в журнале; прошлое переписать нельзя (пункт 2.9)",
+  { skip: SKIP },
+  async () => {
+    const a = await owner("snap-prices@sklad.ru", "10.0.1.40");
+    const now = Date.now();
+    const monthAgo = now - 30 * 86_400_000;
+    const withPrices = (prices, priceLog) => ({
+      ...data("цены"),
+      serviceSettings: { enabled: {}, prices, ...(priceLog ? { priceLog } : {}) },
+    });
+    const first = await call("/api/cabinet/snapshot", {
+      ...a,
+      body: {
+        version: 0,
+        format: 8,
+        data: withPrices({ picking: 12 }, { picking: [{ from: monthAgo, price: 12 }] }),
+      },
+    });
+    assert.equal(first.status, 200);
+
+    // Подняли цену с этой минуты — принято, в журнале действий строка.
+    const raised = await call("/api/cabinet/snapshot", {
+      ...a,
+      body: {
+        version: 1,
+        format: 8,
+        data: withPrices(
+          { picking: 15 },
+          {
+            picking: [
+              { from: monthAgo, price: 12 },
+              { from: now, price: 15 },
+            ],
+          },
+        ),
+      },
+    });
+    assert.equal(raised.status, 200);
+    const { rows } = await db.root.query(
+      `SELECT target AS t, details FROM uklad.audit_events
+       WHERE org_id = $1 AND action = 'service.price'`,
+      [a.org],
+    );
+    assert.deepEqual(
+      rows.map((r) => [r.t, r.details.was, r.details.is]),
+      [["picking", 12, 15]],
+    );
+
+    // Прошлый месяц по 20 — отказ, в базе осталось как было.
+    const forged = await call("/api/cabinet/snapshot", {
+      ...a,
+      body: {
+        version: 2,
+        format: 8,
+        data: withPrices({ picking: 20 }, { picking: [{ from: monthAgo, price: 20 }] }),
+      },
+    });
+    assert.equal(forged.status, 409);
+    assert.equal(forged.json.error, "prices_past");
+    // И историю стереть, оставив цену каталога на всё время, — тоже.
+    const wiped = await call("/api/cabinet/snapshot", {
+      ...a,
+      body: { version: 2, format: 8, data: withPrices({ picking: 15 }) },
+    });
+    assert.equal(wiped.json.error, "prices_past");
+    const read = await call("/api/cabinet/snapshot", a);
+    assert.equal(read.json.snapshot.version, 2);
+    assert.deepEqual(read.json.snapshot.data.serviceSettings.priceLog.picking, [
+      { from: monthAgo, price: 12 },
+      { from: now, price: 15 },
+    ]);
+  },
+);

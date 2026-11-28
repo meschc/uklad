@@ -702,7 +702,8 @@ export function startServerSync(orgId: string): () => void {
       note === "stock" ||
       note === "products" ||
       note === "records" ||
-      note === "warehouse"
+      note === "warehouse" ||
+      note === "prices"
     ) {
       sessionStorage.removeItem(NOTE_KEY);
       const toast = {
@@ -711,6 +712,7 @@ export function startServerSync(orgId: string): () => void {
         products: "sync.productsRejected",
         records: "sync.recordsRejected",
         warehouse: "sync.warehouseRejected",
+        prices: "sync.pricesRejected",
       } as const;
       useEditor.getState().notify(note === "conflict" ? "warning" : "error", toast[note]);
     }

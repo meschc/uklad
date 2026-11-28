@@ -4,6 +4,7 @@ import { useEditor } from "@/lib/store";
 import { useServiceName } from "./useServiceName";
 import { useT, type MsgKey } from "@/lib/i18n";
 import { downloadBook } from "@/lib/sheets";
+import { priceAt } from "@/lib/servicePrices";
 import { Button } from "@/components/ui/button";
 import type { ServiceReport } from "@/lib/operations";
 import type { OperationEntry } from "@/lib/types";
@@ -32,6 +33,7 @@ export function ReportExport({
 }) {
   const t = useT();
   const warehouse = useEditor((s) => s.warehouse);
+  const settings = useEditor((s) => s.serviceSettings);
   const [busy, setBusy] = useState(false);
   const locale = t.lang === "en" ? "en-US" : "ru-RU";
   const date = (ms: number) => new Date(ms).toLocaleDateString(locale);
@@ -71,18 +73,27 @@ export function ReportExport({
           t("ops.export.date"),
           t("ops.report.service"),
           t("ops.report.qty"),
+          t("ops.report.price"),
+          t("ops.report.sum"),
           t("ops.export.seller"),
           t("ops.export.staff"),
         ],
+        // Цена каждой операции — та, что действовала в её момент: продавец
+        // сверяет счёт построчно и видит, с какого дня цена другая.
         ...[...entries]
           .sort((a, b) => a.at - b.at)
-          .map((e) => [
-            new Date(e.at).toLocaleString(locale),
-            svc(e.kind),
-            e.qty,
-            (e.partnerId && partners.get(e.partnerId)) || "",
-            (e.staffId && staffName.get(e.staffId)) || "",
-          ]),
+          .map((e) => {
+            const price = priceAt(settings, e.kind, e.at);
+            return [
+              new Date(e.at).toLocaleString(locale),
+              svc(e.kind),
+              e.qty,
+              price ?? "—",
+              price == null ? "—" : Math.round(price * e.qty * 100) / 100,
+              (e.partnerId && partners.get(e.partnerId)) || "",
+              (e.staffId && staffName.get(e.staffId)) || "",
+            ];
+          }),
       ];
       await downloadBook(
         [
@@ -135,7 +146,7 @@ export function ReportExport({
           </thead>
           <tbody>
             {report.rows.map((r) => (
-              <tr key={r.kind} className="border-b border-black/20">
+              <tr key={r.key} className="border-b border-black/20">
                 <td className="py-1.5 pr-2">{svc(r.kind)}</td>
                 <td className="py-1.5 pr-2 text-right">{money(r.qty)}</td>
                 <td className="py-1.5 pr-2 text-right">

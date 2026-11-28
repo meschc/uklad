@@ -1,5 +1,6 @@
 import { liveReceipts } from "./recvUndo";
 import { normalizeCode, PALLET_PREFIX } from "./barcode";
+import { priceAt } from "./servicePrices";
 import type {
   Box,
   FulfillmentRequest,
@@ -239,6 +240,8 @@ export function operationLog(f: OperationFacts): OperationEntry[] {
 }
 
 interface ReportRow {
+  /** Вид услуги и цена: у одной услуги строк столько, сколько было цен. */
+  key: string;
   kind: ServiceKind;
   unit: ServiceUnit;
   qty: number;
@@ -263,7 +266,10 @@ export interface ReportFilter {
 }
 
 /**
- * Отчёт по услугам за период: строка на вид услуги в порядке каталога.
+ * Отчёт по услугам за период: строка на вид услуги и цену в порядке каталога.
+ * Цена — та, что действовала в момент операции (`priceAt`), а не сегодняшняя:
+ * поменяли прайс — прошлый месяц не сдвинулся. Сменилась внутри периода —
+ * две строки: «100 шт × 10 ₽» и «50 шт × 12 ₽», от старой цены к новой.
  * Выключенные услуги в отчёт не попадают, даже если факты по ним были, —
  * склад их не продаёт, и выставлять их в счёт нельзя.
  */
@@ -272,23 +278,37 @@ export function serviceReport(
   settings: ServiceSettings,
   filter: ReportFilter,
 ): ServiceReport {
-  const qty = new Map<ServiceKind, number>();
+  // Вид услуги → цена → сколько и когда впервые (порядок строк одной услуги).
+  const qty = new Map<ServiceKind, Map<number | null, { n: number; first: number }>>();
   for (const e of log) {
     if (e.at < filter.from || e.at > filter.to) continue;
     if (filter.partnerId && e.partnerId !== filter.partnerId) continue;
-    qty.set(e.kind, (qty.get(e.kind) ?? 0) + e.qty);
+    const price = priceAt(settings, e.kind, e.at);
+    const byPrice = qty.get(e.kind) ?? new Map<number | null, { n: number; first: number }>();
+    const cur = byPrice.get(price) ?? { n: 0, first: e.at };
+    byPrice.set(price, { n: cur.n + e.qty, first: Math.min(cur.first, e.at) });
+    qty.set(e.kind, byPrice);
   }
   const rows: ReportRow[] = [];
   let total = 0;
   let unpriced = false;
   for (const s of allServices(settings)) {
-    const n = qty.get(s.kind) ?? 0;
-    if (n === 0 || !isServiceOn(settings, s.kind)) continue;
-    const price = settings.prices?.[s.kind] ?? null;
-    const sum = price == null ? null : Math.round(price * n * 100) / 100;
-    if (sum == null) unpriced = true;
-    else total += sum;
-    rows.push({ kind: s.kind, unit: s.unit, qty: n, price, sum });
+    const byPrice = qty.get(s.kind);
+    if (!byPrice || !isServiceOn(settings, s.kind)) continue;
+    const parts = [...byPrice].filter(([, v]) => v.n > 0).sort((a, b) => a[1].first - b[1].first);
+    for (const [price, { n }] of parts) {
+      const sum = price == null ? null : Math.round(price * n * 100) / 100;
+      if (sum == null) unpriced = true;
+      else total += sum;
+      rows.push({
+        key: `${s.kind}@${price ?? "-"}`,
+        kind: s.kind,
+        unit: s.unit,
+        qty: n,
+        price,
+        sum,
+      });
+    }
   }
   return { rows, total: Math.round(total * 100) / 100, unpriced };
 }

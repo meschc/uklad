@@ -108,6 +108,7 @@ export const AUDIT_KINDS: ReadonlySet<string> = new Set([
   "product.move_in",
   "product.move_out",
   "stock.opening",
+  "service.price",
 ]);
 
 export interface JournalMove {

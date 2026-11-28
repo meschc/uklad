@@ -51,7 +51,7 @@ export interface DeskVersion {
 }
 
 /** Почему сервер не принял запись (кроме версии): тост после перезагрузки копии. */
-export type Rejected = "stock" | "products" | "records" | "warehouse";
+export type Rejected = "stock" | "products" | "records" | "warehouse" | "prices";
 
 export type SaveOutcome =
   { saved: number } | { conflict: number; rejected?: Rejected } | { diverged: true };
@@ -74,6 +74,8 @@ function outcome({ status, body }: Reply): Result<SaveOutcome> {
       ...(body.error === "warehouse_delete_owner" || body.error === "warehouse_owner"
         ? { rejected: "warehouse" as const }
         : {}),
+      // Прошлые цены услуг сервер не даёт переписать (`servicePrices.js`).
+      ...(body.error === "prices_past" ? { rejected: "prices" as const } : {}),
     });
   if (status === 413) return fail("sync.err.tooBig");
   if (status === 402) return fail("plan.err.unpaid");
