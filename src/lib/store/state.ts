@@ -1039,7 +1039,10 @@ export interface OperationsSlice {
   /** Цена за единицу; `null` стирает цену. */
   setServicePrice: (kind: ServiceKind, price: number | null) => void;
   /** Название и описание услуги. Пустое название — подпись по умолчанию. */
-  updateService: (kind: ServiceKind, patch: { name?: string; note?: string }) => void;
+  updateService: (
+    kind: ServiceKind,
+    patch: { name?: string; note?: string; unit?: ServiceUnit },
+  ) => void;
   /** Своя услуга склада. Возвращает её вид (`custom:…`). */
   addCustomService: (name: string, unit: ServiceUnit) => CustomServiceKind;
   /**

@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import {
@@ -190,57 +191,67 @@ export function ServerConnections({ spec, t }: { spec: IntegrationSpec; t: TFunc
   return (
     <div className="flex flex-col gap-3">
       {rows.length > 0 && (
-        <ul className="flex flex-col gap-2">
+        // Подключение — блок строк, а не всё в одну кашу (Кирилл 28.11: «всё
+        // очень сжато и текст сумбурно разложен»): имя и кнопки, под ними
+        // состояние, ниже выгрузка остатков с пояснением отдельной строкой.
+        <ul className="flex flex-col divide-y divide-border">
           {rows.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center gap-2 text-sm">
-              {editing?.id === r.id ? (
-                <span className="flex items-center gap-2">
-                  <Input
-                    aria-label={t("integr.rename")}
-                    value={editing.label}
-                    maxLength={100}
-                    onChange={(e) => setEditing({ id: r.id, label: e.target.value })}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") void onRename();
-                      if (e.key === "Escape") setEditing(null);
-                    }}
-                    className="h-8 w-48"
-                  />
+            <li key={r.id} className="flex flex-col gap-2 py-3 text-sm first:pt-0">
+              <div className="flex flex-wrap items-center gap-2">
+                {editing?.id === r.id ? (
+                  <span className="flex items-center gap-2">
+                    <Input
+                      aria-label={t("integr.rename")}
+                      value={editing.label}
+                      maxLength={100}
+                      onChange={(e) => setEditing({ id: r.id, label: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void onRename();
+                        if (e.key === "Escape") setEditing(null);
+                      }}
+                      className="h-8 w-48"
+                    />
+                    <Button
+                      size="sm"
+                      disabled={!editing.label.trim() || rename.pending}
+                      onClick={() => void onRename()}
+                    >
+                      {t("common.save")}
+                    </Button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="font-medium hover:underline"
+                    title={t("integr.rename")}
+                    onClick={() => setEditing({ id: r.id, label: r.label })}
+                  >
+                    {r.label}
+                  </button>
+                )}
+                {r.clientId && (
+                  <span className="text-xs tabular-nums text-muted-foreground">{r.clientId}</span>
+                )}
+                <span className="ml-auto flex gap-2">
+                  <Button size="sm" variant="outline" onClick={() => void onCheck(r.id)}>
+                    {t("integr.check")}
+                  </Button>
                   <Button
                     size="sm"
-                    disabled={!editing.label.trim() || rename.pending}
-                    onClick={() => void onRename()}
+                    variant="ghost"
+                    tone="destructive"
+                    disabled={remove.pending}
+                    onClick={() => void onRemove(r.id)}
                   >
-                    {t("common.save")}
+                    {t("integr.remove")}
                   </Button>
                 </span>
-              ) : (
-                <button
-                  type="button"
-                  className="font-medium hover:underline"
-                  title={t("integr.rename")}
-                  onClick={() => setEditing({ id: r.id, label: r.label })}
-                >
-                  {r.label}
-                </button>
+              </div>
+              {(checks[r.id] ?? r.lastPull) && (
+                <p className="max-w-[65ch] text-pretty text-xs text-muted-foreground">
+                  {checks[r.id] ?? (r.lastPull ? lastPullText(r.lastPull, t) : null)}
+                </p>
               )}
-              {r.clientId && (
-                <span className="text-xs tabular-nums text-muted-foreground">{r.clientId}</span>
-              )}
-              <span className="flex-1 text-xs text-muted-foreground">
-                {checks[r.id] ?? (r.lastPull ? lastPullText(r.lastPull, t) : null)}
-              </span>
-              <Button size="sm" variant="outline" onClick={() => void onCheck(r.id)}>
-                {t("integr.check")}
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={remove.pending}
-                onClick={() => void onRemove(r.id)}
-              >
-                {t("integr.remove")}
-              </Button>
               {!r.warehouseId && stores.length > 1 && (
                 <span className="flex w-full flex-wrap items-center gap-2 text-xs">
                   <span className="warn-chip">{t("integr.noWarehouse")}</span>
@@ -265,21 +276,20 @@ export function ServerConnections({ spec, t }: { spec: IntegrationSpec; t: TFunc
                 </span>
               )}
               {STOCK_SYSTEMS.has(r.system) && (
-                <label
-                  className="flex w-full items-center gap-2 text-xs text-muted-foreground"
-                  title={t("integr.stock.hint")}
-                >
+                // eslint-disable-next-line jsx-a11y/label-has-associated-control -- флажок внутри подписи, текст строкой ниже
+                <label className="flex items-start gap-2.5">
                   <input
                     type="checkbox"
                     checked={r.stockPush}
                     disabled={stock.pending}
                     onChange={(e) => void onStock({ id: r.id, enabled: e.target.checked })}
-                    className="size-4 accent-[hsl(var(--primary))]"
+                    className="mt-0.5 size-4 shrink-0 accent-[hsl(var(--primary))]"
                   />
-                  <span>
-                    <span className="text-foreground">{t("integr.stock.enable")}</span>
-                    {" · "}
-                    {t("integr.stock.hint")}
+                  <span className="flex flex-col gap-0.5">
+                    <span>{t("integr.stock.enable")}</span>
+                    <span className="max-w-[65ch] text-pretty text-xs text-muted-foreground">
+                      {t("integr.stock.hint")}
+                    </span>
                   </span>
                 </label>
               )}
@@ -309,7 +319,12 @@ export function ServerConnections({ spec, t }: { spec: IntegrationSpec; t: TFunc
           ))}
         </ul>
       )}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-3 sm:grid-cols-3",
+          rows.length > 0 && "border-t border-border pt-4",
+        )}
+      >
         <div className="flex flex-col gap-1">
           {/* Кнопка рядом с подписью, а не пунктом списка (Кирилл 20.11):
               пункт «+ Новый партнёр» среди продавцов не замечали. */}

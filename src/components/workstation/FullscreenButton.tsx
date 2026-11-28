@@ -12,9 +12,10 @@ export function FullscreenButton() {
   return (
     // На телефоне кнопки нет (Кирилл 18.11): iPhone полный экран для страницы
     // не даёт, а на ТСД стол разворачивается сам при входе по бейджу.
+    // Одна иконка — круглая кнопка (Кирилл 28.11: «чуть вытянутая»).
     <Button
       variant="ghost"
-      size="sm"
+      size="icon-sm"
       className="max-md:hidden"
       aria-label={label}
       title={label}

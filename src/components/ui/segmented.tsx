@@ -65,7 +65,10 @@ export function Segmented<T extends string>({
     const el = wrap.current;
     if (!el) return;
     const measure = () => {
-      const btn = el.children[index + 1] as HTMLElement | undefined;
+      // Значение не из списка («свой период» в отчёте) — плашки нет. Иначе
+      // children[0] — сама плашка: она мерила себя и съезжала с текстом
+      // первого сегмента (Кирилл 28.11: «надпись 7 дней смещается»).
+      const btn = index < 0 ? undefined : (el.children[index + 1] as HTMLElement | undefined);
       setThumb(btn?.offsetWidth ? { x: btn.offsetLeft, w: btn.offsetWidth } : undefined);
     };
     measure();

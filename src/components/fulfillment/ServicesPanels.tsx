@@ -13,17 +13,16 @@ import {
   serviceReport,
 } from "@/lib/operations";
 import { useT, type MsgKey } from "@/lib/i18n";
-import { cn, nowMs } from "@/lib/utils";
+import { nowMs } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { SortTh, useDataTable } from "@/components/ui/data-table";
-import { card } from "@/components/ui/card";
 import { EmptyState } from "./ScreenShell";
 import { useWithArchive } from "@/lib/store/archive";
 import { ArchiveNote } from "./ArchiveNote";
 import { ReportExport } from "./ReportExport";
 import { useServiceName } from "./useServiceName";
-import { ServiceEditPanel } from "./ServiceEditPanel";
+import { ServiceEditPanel, UNITS } from "./ServiceEditPanel";
 import { serviceNote } from "./serviceNote";
 import { PriceInput } from "./PriceInput";
 import { CellCheck } from "@/components/ui/table-cells";
@@ -71,21 +70,26 @@ export function ServicesPanel() {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* eslint-disable-next-line jsx-a11y/label-has-associated-control -- флажок внутри подписи */}
-      <label className={cn(card({ pad: "md" }), "flex cursor-pointer items-start gap-2.5")}>
-        <input
-          type="checkbox"
-          checked={!!settings.twoStageReceiving}
-          onChange={(e) => setTwoStage(e.target.checked)}
-          className="mt-0.5 size-4 accent-primary"
-        />
-        <span>
+      {/* Без рамки (Кирилл 28.11): настройка — строка с флажком, а не карточка. */}
+      <div className="flex items-start gap-2.5 py-1">
+        <span className="mt-0.5">
+          <CellCheck
+            checked={!!settings.twoStageReceiving}
+            onChange={() => setTwoStage(!settings.twoStageReceiving)}
+            label={t("ops.services.twoStage")}
+          />
+        </span>
+        <button
+          type="button"
+          className="text-left"
+          onClick={() => setTwoStage(!settings.twoStageReceiving)}
+        >
           <span className="block text-sm font-medium">{t("ops.services.twoStage")}</span>
           <span className="block text-xs text-muted-foreground">
             {t("ops.services.twoStageHint")}
           </span>
-        </span>
-      </label>
+        </button>
+      </div>
       {/* Кнопка над списком, форма — панелью справа (Кирилл 13 ноя): так
           действие видно сразу, а не после прокрутки всего каталога. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -189,8 +193,6 @@ export function ServicesPanel() {
     </div>
   );
 }
-
-const UNITS: ServiceUnit[] = ["unit", "order", "box", "pallet", "cell", "trip", "vehicle"];
 
 /**
  * Своя услуга — название и единица (Кирилл 12 ноя: «это просто поле новое,

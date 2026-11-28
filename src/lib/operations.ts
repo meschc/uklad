@@ -96,6 +96,18 @@ export function customServiceName(
   return isCustomKind(kind) ? settings?.custom?.find((c) => c.kind === kind)?.name : undefined;
 }
 
+/**
+ * Единицу своей услуги можно сменить, только пока по ней нет ни одного
+ * задания: единица — подпись к количеству, и смена задним числом превратила бы
+ * «10 шт.» в прошлом акте в «10 паллет» (разбор «Безопасности» 28.11).
+ */
+export function customUnitLocked(
+  tasks: readonly { kind: ServiceKind }[],
+  kind: ServiceKind,
+): boolean {
+  return isCustomKind(kind) && tasks.some((t) => t.kind === kind);
+}
+
 /** Включена ли услуга у склада: явная настройка, иначе — значение по умолчанию. */
 export function isServiceOn(settings: ServiceSettings, kind: ServiceKind): boolean {
   return settings.enabled?.[kind] ?? serviceSpec(kind, settings)?.defaultOn ?? false;
