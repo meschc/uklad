@@ -52,7 +52,7 @@ describe("TariffLock с сервером", () => {
 
   test("отказ сервера остаётся в панели текстом", async () => {
     request.mockResolvedValue({ ok: false, error: "plan.err.forbidden" });
-    render(<TariffLock feature="weeklyEmailBackup" />);
+    render(<TariffLock feature="fullAnalytics" />);
     await userEvent.click(screen.getByRole("button", { name: "«Склад»" }));
     await userEvent.click(screen.getByRole("button", { name: "Попросить «Склад»" }));
 

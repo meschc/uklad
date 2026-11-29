@@ -30,7 +30,6 @@ const FEATURES = {
   showcase_card: "Карточка склада на витрине",
   client_billing: "Учёт по клиентам и биллинг",
   roles: "Роли и права сотрудников",
-  weekly_backup: "Копия данных каждую неделю на почту",
   migration_help: "Перенос данных с нашей помощью",
   personal_manager: "Персональный менеджер",
 };
@@ -38,10 +37,7 @@ const FEATURES = {
 const ALL = Object.keys(FEATURES);
 const PLAN_FEATURES = {
   start: ALL.filter(
-    (f) =>
-      !["roles", "analytics_full", "weekly_backup", "migration_help", "personal_manager"].includes(
-        f,
-      ),
+    (f) => !["roles", "analytics_full", "migration_help", "personal_manager"].includes(f),
   ),
   warehouse: ALL.filter((f) => f !== "personal_manager"),
   operator: ALL,

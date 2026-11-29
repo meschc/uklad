@@ -10,14 +10,12 @@ export interface TariffFeatures {
   /** «Аналитика: полная» против «основные показатели» у «Старта». */
   fullAnalytics: boolean;
   personalManager: boolean;
-  /** Автоматическая копия каждую неделю на почту. */
-  weeklyEmailBackup: boolean;
 }
 
 export const TARIFF_FEATURES: Record<TariffId, TariffFeatures> = {
-  operator: { fullAnalytics: true, personalManager: true, weeklyEmailBackup: true },
-  warehouse: { fullAnalytics: true, personalManager: false, weeklyEmailBackup: true },
-  start: { fullAnalytics: false, personalManager: false, weeklyEmailBackup: false },
+  operator: { fullAnalytics: true, personalManager: true },
+  warehouse: { fullAnalytics: true, personalManager: false },
+  start: { fullAnalytics: false, personalManager: false },
 };
 
 /**

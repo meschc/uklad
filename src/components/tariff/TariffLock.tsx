@@ -27,7 +27,6 @@ type Feature = keyof TariffFeatures;
 
 const FEATURE_TEXT: Record<Feature, { title: MsgKey; body: MsgKey }> = {
   fullAnalytics: { title: "tariff.f.analytics", body: "lock.body.analytics" },
-  weeklyEmailBackup: { title: "tariff.f.email", body: "lock.body.email" },
   personalManager: { title: "tariff.f.manager", body: "lock.body.manager" },
 };
 

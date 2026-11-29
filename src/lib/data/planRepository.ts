@@ -67,7 +67,6 @@ export interface CompanyFeatures {
 const FEATURE_KEYS: Record<keyof TariffFeatures, string> = {
   fullAnalytics: "analytics_full",
   personalManager: "personal_manager",
-  weeklyEmailBackup: "weekly_backup",
 };
 
 /** Ответ `GET /company/features` → функции; чужая форма или свой тариф — `null`. */
@@ -82,7 +81,6 @@ export function readFeatures(body: Record<string, unknown>): CompanyFeatures | n
     features: {
       fullAnalytics: on("fullAnalytics"),
       personalManager: on("personalManager"),
-      weeklyEmailBackup: on("weeklyEmailBackup"),
     },
     readOnly: pay?.readOnly === true,
     warehouseLimit: typeof lim?.warehouses === "number" ? lim.warehouses : null,

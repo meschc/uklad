@@ -19,7 +19,6 @@ export const ru = {
   "tariff.warehouse": "Склад",
   "tariff.start": "Старт",
   "tariff.f.analytics": "Полная аналитика",
-  "tariff.f.email": "Копия на почту",
   "tariff.f.manager": "Менеджер",
   "tariff.hint": "В демо тариф переключается здесь. В рабочем кабинете тариф назначаем мы.",
   "plan.hint":
@@ -38,7 +37,6 @@ export const ru = {
   "lock.close": "Закрыть",
   "lock.body.analytics":
     "Приёмка по дням, заявки по статусам, занятость по этажам и стоимость хранения.",
-  "lock.body.email": "Каждую неделю копия всех данных склада приходит вам на почту сама.",
   "lock.body.manager": "Один человек Уклада ведёт ваш склад: настройка, вопросы, новые функции.",
   "plan.asked": "Просьба перейти на «{plan}» отправлена {date}. Напишем вам.",
   "plan.none": "Тариф ещё не назначен. Напишите нам в чат, подключим.",
@@ -88,10 +86,6 @@ export const ru = {
   "backup.remind.7": "7 дн.",
   "backup.remind.14": "14 дн.",
   "backup.remind.30": "30 дн.",
-  "backup.email": "Копия на почту",
-  "backup.email.on": "Каждую неделю",
-  "backup.email.off": "Выключена",
-  "backup.emailNote": "Будет приходить на {email}. Письма начнут уходить, когда подключим сервер.",
   "backup.serverNote":
     "Копию всех данных кабинета сервер сохраняет сам каждую ночь. Архив выше — для своей копии на компьютере.",
   "restore.fromBackup": "из копии",
@@ -117,8 +111,6 @@ export const ru = {
   "backup.err.empty": "В архиве нет данных склада",
   "backup.err.tooBig": "Файл больше 20 МБ — это не архив Уклада",
   "backup.err.write": "Не удалось записать данные. Освободите место в браузере и повторите",
-  "backup.err.tariff": "Копия на почту есть в тарифах «Склад» и «Оператор»",
-  "backup.err.noServer": "Отправка на почту заработает после подключения сервера",
 
   "an.basic.title": "Подробная аналитика — в тарифах «Склад» и «Оператор»",
   "an.basic.body": "Приёмка по дням, заявки по статусам, занятость по этажам и стоимость хранения.",
@@ -140,7 +132,6 @@ export const en: Record<keyof typeof ru, string> = {
   "tariff.warehouse": "Warehouse",
   "tariff.start": "Start",
   "tariff.f.analytics": "Full analytics",
-  "tariff.f.email": "Email backup",
   "tariff.f.manager": "Manager",
   "tariff.hint": "In the demo the plan switches here. In a live account we assign the plan.",
   "plan.hint":
@@ -159,7 +150,6 @@ export const en: Record<keyof typeof ru, string> = {
   "lock.close": "Close",
   "lock.body.analytics":
     "Receiving by day, requests by status, occupancy by floor and storage cost.",
-  "lock.body.email": "Every week a copy of all warehouse data arrives in your inbox automatically.",
   "lock.body.manager":
     "One Uklad person looks after your warehouse: setup, questions, new features.",
   "plan.asked": "Request to switch to “{plan}” sent on {date}. We will get in touch.",
@@ -210,10 +200,6 @@ export const en: Record<keyof typeof ru, string> = {
   "backup.remind.7": "7 d",
   "backup.remind.14": "14 d",
   "backup.remind.30": "30 d",
-  "backup.email": "Email backup",
-  "backup.email.on": "Weekly",
-  "backup.email.off": "Off",
-  "backup.emailNote": "Will be sent to {email}. Emails start once the server is connected.",
   "backup.serverNote":
     "The server saves a copy of all cabinet data every night by itself. The archive above is for your own copy on a computer.",
   "restore.fromBackup": "from backup",
@@ -240,8 +226,6 @@ export const en: Record<keyof typeof ru, string> = {
   "backup.err.empty": "The archive has no warehouse data",
   "backup.err.tooBig": "The file is over 20 MB, so it is not an Uklad archive",
   "backup.err.write": "Couldn't save the data. Free up browser storage and try again",
-  "backup.err.tariff": "Email backups are in the Warehouse and Operator plans",
-  "backup.err.noServer": "Email delivery will work once the server is connected",
 
   "an.basic.title": "Detailed analytics are in the Warehouse and Operator plans",
   "an.basic.body": "Receiving by day, requests by status, occupancy by floor and storage cost.",

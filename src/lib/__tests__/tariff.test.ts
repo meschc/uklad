@@ -24,9 +24,9 @@ describe("тарифы кабинета совпадают с сайтом", () 
   });
 
   it("копию на почту сайт не обещает, пока сервер её не шлёт", () => {
-    // 29.11: письма с копией сервер не отправляет, строку с сайта сняли до
-    // решения, как отправлять (Кирилл: «отправку надо обсудить»). Вернётся
-    // отправка — вернуть строку и сверку с `weeklyEmailBackup`.
+    // 29.11: письма с копией сервер не отправляет, и не будет (Кирилл: «на
+    // почту не будем класть»). Функцию убрали и из кабинета, и из админки;
+    // напоминание скачать архив осталось у всех тарифов.
     const rows = COMPARE.flatMap((g) => g.rows).map((r) => r.label.ru);
     expect(rows.some((label) => /копия.*почт/i.test(label))).toBe(false);
   });
@@ -47,7 +47,7 @@ describe("тарифы кабинета совпадают с сайтом", () 
 
   it("младший тариф с функцией", () => {
     expect(cheapestWith("personalManager")).toBe("operator");
-    expect(cheapestWith("weeklyEmailBackup")).toBe("warehouse");
+    expect(cheapestWith("fullAnalytics")).toBe("warehouse");
   });
 });
 
@@ -55,22 +55,22 @@ describe("isBackupDue", () => {
   const now = 100 * DAY;
 
   it("без единой копии — пора сразу", () => {
-    expect(isBackupDue({ remindEveryDays: 7, emailWeekly: false }, now)).toBe(true);
+    expect(isBackupDue({ remindEveryDays: 7 }, now)).toBe(true);
   });
 
   it("срок не вышел — молчит, вышел — напоминает", () => {
-    const b = { remindEveryDays: 7, emailWeekly: false };
+    const b = { remindEveryDays: 7 };
     expect(isBackupDue({ ...b, lastBackupAt: now - 6 * DAY }, now)).toBe(false);
     expect(isBackupDue({ ...b, lastBackupAt: now - 7 * DAY }, now)).toBe(true);
   });
 
   it("«напомнить позже» откладывает, но не отменяет", () => {
-    const b = { remindEveryDays: 7, emailWeekly: false, snoozedUntil: now + DAY };
+    const b = { remindEveryDays: 7, snoozedUntil: now + DAY };
     expect(isBackupDue(b, now)).toBe(false);
     expect(isBackupDue(b, now + DAY)).toBe(true);
   });
 
   it("выключенное напоминание не срабатывает никогда", () => {
-    expect(isBackupDue({ remindEveryDays: 0, emailWeekly: false }, now)).toBe(false);
+    expect(isBackupDue({ remindEveryDays: 0 }, now)).toBe(false);
   });
 });
