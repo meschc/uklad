@@ -241,3 +241,116 @@ test("удаление настройки услуг: строкой удале�
   ];
   assert.deepEqual(missingIn([row(was)], slots), ["wh2"]);
 });
+
+// Включение услуги — то же правило: прошлое не переписать («Безопасность» 28.11).
+const offWas = { enabled: { photo: false }, prices: { photo: 50 } };
+
+test("включить с этой минуты — можно; задним числом — нельзя", () => {
+  const now = {
+    ...offWas,
+    enabled: { photo: true },
+    enabledLog: {
+      photo: [
+        { from: 0, on: false },
+        { from: NOW, on: true },
+      ],
+    },
+  };
+  assert.equal(comparePrices(offWas, now, NOW).ok, true);
+  const back = {
+    ...now,
+    enabledLog: {
+      photo: [
+        { from: 0, on: false },
+        { from: MONTH_AGO, on: true },
+      ],
+    },
+  };
+  assert.equal(comparePrices(offWas, back, NOW).ok, false);
+});
+
+test("сегодняшний флаг без истории — нельзя: он лёг бы на всё прошлое", () => {
+  assert.equal(comparePrices(offWas, { ...offWas, enabled: { photo: true } }, NOW).ok, false);
+  // Флаг впервые (умолчание каталога → явный) без истории — тоже.
+  assert.equal(comparePrices({ enabled: {}, prices: {} }, offWas, NOW).ok, false);
+  const fromDefault = {
+    ...offWas,
+    enabledLog: {
+      photo: [
+        { from: 0, on: null },
+        { from: NOW, on: false },
+      ],
+    },
+  };
+  assert.equal(comparePrices({ enabled: {}, prices: { photo: 50 } }, fromDefault, NOW).ok, true);
+});
+
+test("стереть историю включения или переписать старую ступень — нельзя", () => {
+  const was2 = {
+    enabled: { photo: true },
+    prices: {},
+    enabledLog: {
+      photo: [
+        { from: 0, on: false },
+        { from: MONTH_AGO, on: true },
+      ],
+    },
+  };
+  assert.equal(comparePrices(was2, { ...was2, enabledLog: undefined }, NOW).ok, false);
+  const moved = {
+    ...was2,
+    enabledLog: {
+      photo: [
+        { from: 0, on: true },
+        { from: MONTH_AGO, on: true },
+      ],
+    },
+  };
+  assert.equal(comparePrices(was2, moved, NOW).ok, false);
+});
+
+test("история включения: будущее, битая форма и флаг не по истории — отказ", () => {
+  const withLog = (photo, enabled = { photo: true }) => ({
+    ...offWas,
+    enabled,
+    enabledLog: { photo },
+  });
+  const future = withLog([
+    { from: 0, on: false },
+    { from: NOW + 7 * DAY, on: true },
+  ]);
+  assert.equal(comparePrices(offWas, future, NOW).ok, false);
+  const notBool = withLog([
+    { from: 0, on: false },
+    { from: NOW, on: "yes" },
+  ]);
+  assert.equal(comparePrices(offWas, notBool, NOW).ok, false);
+  const mismatch = withLog(
+    [
+      { from: 0, on: false },
+      { from: NOW, on: true },
+    ],
+    { photo: false },
+  );
+  assert.equal(comparePrices(offWas, mismatch, NOW).ok, false);
+  assert.equal(comparePrices(offWas, { ...offWas, enabledLog: [] }, NOW).ok, false);
+});
+
+test("копия: история включения — из базы, другой флаг — с момента загрузки", () => {
+  const forged = {
+    enabled: { photo: true },
+    prices: { photo: 50 },
+    // Файл подправили: «включена с самого начала».
+    enabledLog: { photo: [{ from: 0, on: true }] },
+  };
+  const out = restoredPrices(offWas, forged, NOW);
+  assert.deepEqual(out.enabledLog.photo, [
+    { from: 0, on: false },
+    { from: NOW, on: true },
+  ]);
+  assert.equal(comparePrices(offWas, out, NOW).ok, true);
+  // Тот же флаг, что в базе, — история как была.
+  const same = restoredPrices(offWas, offWas, NOW);
+  assert.deepEqual(same.enabledLog.photo, [{ from: 0, on: false }]);
+  assert.equal(comparePrices(offWas, same, NOW).ok, true);
+});

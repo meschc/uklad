@@ -1,6 +1,6 @@
 import { nowMs, uid } from "../utils";
 import { LIMITS } from "@/lib/numberLimits";
-import { withPrice } from "../servicePrices";
+import { withEnabled, withPrice } from "../servicePrices";
 import { customUnitLocked } from "../operations";
 import type { WarehouseTask } from "../types";
 import type { OperationsSlice, SliceCreator } from "./state";
@@ -61,13 +61,10 @@ export const createOperationsSlice: SliceCreator<OperationsSlice> = (set) => ({
       }),
     })),
 
+  // Включение — с этой минуты: прошлые операции остаются при прежнем флаге
+  // (`servicePrices.ts`), выставленный счёт не меняется.
   setServiceEnabled: (kind, on) =>
-    set((s) => ({
-      serviceSettings: {
-        ...s.serviceSettings,
-        enabled: { ...s.serviceSettings.enabled, [kind]: on },
-      },
-    })),
+    set((s) => ({ serviceSettings: withEnabled(s.serviceSettings, kind, on, nowMs()) })),
 
   setTwoStageReceiving: (on) =>
     set((s) => ({

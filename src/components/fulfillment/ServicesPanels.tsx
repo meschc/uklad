@@ -9,6 +9,7 @@ import {
   allServices,
   isCustomKind,
   isServiceOn,
+  isServiceOnAt,
   operationLog,
   serviceReport,
 } from "@/lib/operations";
@@ -335,13 +336,14 @@ export function ReportPanel({ onOpenServices }: { onOpenServices?: () => void } 
     const pid = partnerId || undefined;
     return {
       report: serviceReport(log, settings, { from, to, partnerId: pid }),
-      // Те же операции, что попали в отчёт: окно, продавец и только включённые услуги.
+      // Те же операции, что попали в отчёт: окно, продавец и услуга, включённая
+      // в момент операции.
       entries: log.filter(
         (e) =>
           e.at >= from &&
           e.at <= to &&
           (!pid || e.partnerId === pid) &&
-          isServiceOn(settings, e.kind),
+          isServiceOnAt(settings, e.kind, e.at),
       ),
     };
   }, [log, settings, range, partnerId]);
