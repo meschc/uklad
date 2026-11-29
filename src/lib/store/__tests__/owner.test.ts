@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { selectIsOwner } from "../session.slice";
+import { selectCan, selectIsOwner } from "../session.slice";
 import type { Session } from "../../types";
 
 // Список складов и логотип «Все склады» — только владельцу (Кирилл 24.11).
@@ -23,7 +23,12 @@ describe("selectIsOwner", () => {
     expect(selectIsOwner(session({ source: "server", permissions: ["staff.manage"] }))).toBe(false);
     expect(selectIsOwner(session({ source: "server", permissions: [] }))).toBe(false);
   });
-  it("сессия без прав (до ответа сервера) экран не прячет", () => {
-    expect(selectIsOwner(session({ source: "server" }))).toBe(true);
+  it("серверная сессия без прав — не владелец и ничего не может (#351)", () => {
+    expect(selectIsOwner(session({ source: "server" }))).toBe(false);
+    expect(selectCan("staff.manage")(session({ source: "server" }))).toBe(false);
+    expect(
+      selectCan("staff.manage")(session({ source: "server", permissions: ["staff.manage"] })),
+    ).toBe(true);
+    expect(selectCan("staff.manage")(session({}))).toBe(true);
   });
 });

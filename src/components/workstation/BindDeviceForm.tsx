@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { FormError } from "@/components/ui/field";
-import { useEditor } from "@/lib/store";
+import { selectCan, useEditor } from "@/lib/store";
 import { OPEN_STATIONS } from "@/lib/stationSwitch";
 import { PasswordSwitch } from "./PasswordSwitch";
 
@@ -35,13 +35,8 @@ export function BindDeviceForm({
   const [station, setStation] = useState<WorkstationKind>("pack");
   const add = useCommand(workstationRepository.addDevice, { exclusive: true });
   // Привязать стол сервер даёт только с правом менять персонал: без него
-  // форма лишь упёрлась бы в «не получилось». Прав нет (демо) — решает сервер.
-  const canBind = useEditor(
-    (s) =>
-      s.session.source !== "server" ||
-      !s.session.permissions ||
-      s.session.permissions.includes("staff.manage"),
-  );
+  // форма лишь упёрлась бы в «не получилось». Демо — можно.
+  const canBind = useEditor(selectCan("staff.manage"));
 
   // Бейдж руководителя — полем прямо под «Рабочим местом», пароль — по
   // ссылке под ним, кнопка одна (Кирилл 22.11 и 24.11: шаг подтверждения

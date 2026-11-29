@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import { BellRing, FileInput, FileOutput } from "lucide-react";
-import { useEditor, PERSIST_VERSION } from "@/lib/store";
-import { OWNER_PERM } from "@/lib/permModules";
+import { useEditor, PERSIST_VERSION, selectIsOwner } from "@/lib/store";
 import { flushServerSync } from "@/lib/store/serverSync";
 import { backupRepository } from "@/lib/data";
 import { parseBackup } from "@/lib/backup";
@@ -36,9 +35,7 @@ export function BackupSection() {
   const update = useEditor((s) => s.updateBackupSettings);
   const fileRef = useRef<HTMLInputElement>(null);
   const onServer = useEditor((s) => s.session.source === "server");
-  const owner = useEditor(
-    (s) => !s.session.permissions || s.session.permissions.includes(OWNER_PERM),
-  );
+  const owner = useEditor(selectIsOwner);
 
   const download = useCommand(downloadBackup);
   const restore = useCommand(
