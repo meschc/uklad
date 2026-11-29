@@ -53,17 +53,16 @@ function shipDay(ms: number): string {
 }
 
 /**
- * Куда едет заявка. Своё направление (`note`) — его. У заказа площадки без
- * направления — площадка и день отгрузки: «Ozon · 30.11» (`fbs.md`, шаг 9:
- * первый склад сортирует по площадке и дате). Иначе направления нет. Сервер
- * повторяет правило в `deskSort.js`.
+ * Куда едет заявка. У заказа площадки — площадка и день отгрузки: «Ozon ·
+ * 30.11» (`fbs.md`, шаг 9: первый склад сортирует по площадке и дате);
+ * `note` у него — комментарий продавца («позвонить перед отгрузкой»), а не
+ * адрес. У остальных направление — `note`, иначе его нет. Сервер повторяет
+ * правило в `deskSort.js`.
  */
 export function requestDestination(r: FulfillmentRequest): string | null {
-  const own = r.note?.trim();
-  if (own) return own;
   const platform = r.source ? PLATFORM[r.source] : undefined;
-  if (!platform) return null;
-  return r.truckDate != null ? `${platform} · ${shipDay(r.truckDate)}` : platform;
+  if (platform) return r.truckDate != null ? `${platform} · ${shipDay(r.truckDate)}` : platform;
+  return r.note?.trim() || null;
 }
 
 /** Назначение заявок посылки: одно, если все заявки едут в одно место. */

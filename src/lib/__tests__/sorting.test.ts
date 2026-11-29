@@ -139,10 +139,13 @@ describe("заказ площадки без своего направления
   // 30.11 00:30 по Москве — 29.11 21:30 UTC: день считается по Москве.
   const day = Date.UTC(2026, 10, 29, 21, 30);
 
-  it("площадка и день отгрузки по Москве; своё направление главнее", () => {
+  it("площадка и день отгрузки по Москве; комментарий продавца направлением не становится", () => {
     expect(requestDestination(ozon("a", day))).toBe("Ozon · 30.11");
     expect(requestDestination(ozon("a"))).toBe("Ozon");
-    expect(requestDestination({ ...ozon("a", day), note: " Хоругвино " })).toBe("Хоругвино");
+    const note = { ...ozon("a", day), note: "позвонить перед отгрузкой" };
+    expect(requestDestination(note)).toBe("Ozon · 30.11");
+    const own = { id: "m", source: "manual", note: " Хоругвино " } as unknown as FulfillmentRequest;
+    expect(requestDestination(own)).toBe("Хоругвино");
     expect(requestDestination({ id: "m", source: "manual" } as unknown as FulfillmentRequest)).toBe(
       null,
     );

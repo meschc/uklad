@@ -129,7 +129,7 @@ test("заказ площадки без направления сортируе
   const day = Date.UTC(2026, 10, 29, 21, 30);
   const d = {
     requests: [
-      { id: "z1", source: "ozon", truckDate: day },
+      { id: "z1", source: "ozon", truckDate: day, note: "позвонить перед отгрузкой" },
       { id: "z2", source: "ozon", truckDate: day + 86_400_000 },
     ],
     outboundBoxes: [

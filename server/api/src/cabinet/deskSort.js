@@ -46,15 +46,16 @@ function shipDay(ms) {
 }
 
 /**
- * Куда едет заявка — как `requestDestination` в `src/lib/sorting.ts`: своё
- * направление, иначе у заказа площадки — площадка и день отгрузки.
+ * Куда едет заявка — как `requestDestination` в `src/lib/sorting.ts`: у заказа
+ * площадки — площадка и день отгрузки (`note` у него — комментарий продавца),
+ * у остальных — `note`.
  */
 function requestDestination(r) {
-  const own = String(r.note ?? "").trim();
-  if (own) return own;
   const platform = Object.hasOwn(PLATFORM, r.source) ? PLATFORM[r.source] : "";
-  if (!platform) return "";
-  return Number.isFinite(r.truckDate) ? `${platform} · ${shipDay(r.truckDate)}` : platform;
+  if (platform) {
+    return Number.isFinite(r.truckDate) ? `${platform} · ${shipDay(r.truckDate)}` : platform;
+  }
+  return String(r.note ?? "").trim();
 }
 
 /** Направление посылки: одно на все её заявки, иначе `null`. */
