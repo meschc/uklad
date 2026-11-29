@@ -191,14 +191,24 @@ for (const [first, next, how] of AFTER) {
       await expect(page.locator('input[type="email"]')).toBeVisible();
     } else {
       await context.clearCookies();
+      // Каждое изменение страницы — сюда: чужой кабинет не должен мелькнуть
+      // и на миг, пока кабинет выясняет, что сессии нет.
+      const flashes: string[] = [];
+      await page.exposeFunction("__reportScreen", (text: string) => flashes.push(text));
+      await page.addInitScript(() => {
+        const report = () =>
+          (window as unknown as { __reportScreen: (t: string) => void }).__reportScreen(
+            document.body?.innerText ?? "",
+          );
+        new MutationObserver(report).observe(document, { subtree: true, childList: true });
+      });
       await page.goto("/app/");
       await expect(page.locator('input[type="email"]')).toBeVisible();
+      expect(flashes.flatMap((t) => leaks(next, "мелькнуло до входа", t))).toEqual([]);
     }
-    // Вышел — копия стёрта. Сессия кончилась — копия лежит до следующего входа
-    // нарочно: в ней может быть незаписанная работа того же человека.
-    if (how === "logout") {
-      expect(leaks(next, "устройство до входа", await stored(page))).toEqual([]);
-    }
+    // Вышел — копия стёрта. Сессия кончилась — кабинет, открытый без неё,
+    // стирает копию до первой отрисовки (`orphanCopy.ts`, решение 29.11).
+    expect(leaks(next, "устройство до входа", await stored(page))).toEqual([]);
     const seen = watch(page);
     await login(page, next);
     for (const view of ["dashboard", "editor", "staff"]) {

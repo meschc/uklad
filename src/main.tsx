@@ -7,6 +7,7 @@ import { describeError, journal } from "./lib/support/journal";
 import { autoReport } from "./lib/support/autoReport";
 import { installNumberLimits } from "./lib/numberLimits";
 import { reloadForNewBuild } from "./lib/staleChunk";
+import { dropOrphanCopy } from "./lib/store/orphanCopy";
 import "./index.css";
 // Печать плана и наклеек — только в бандле приложения: правило прячет всё,
 // кроме `.print-root`, и на витрине оставляло бы пустые листы. Порядок важен:
@@ -90,8 +91,15 @@ window.addEventListener("unhandledrejection", (e) => {
   autoReport("promise", useEditor.getState().appView, e.reason);
 });
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+// Сессии уже нет — копия компании стирается до первой отрисовки, чтобы
+// следующий человек не увидел чужой кабинет и на миг (`orphanCopy.ts`).
+void dropOrphanCopy()
+  .catch(() => false)
+  .then((dropped) => {
+    if (dropped) return;
+    ReactDOM.createRoot(document.getElementById("root")!).render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>,
+    );
+  });
