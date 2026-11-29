@@ -699,6 +699,13 @@ test("кладовщик с почтой смотрит кабинет без с
       prices: { pick: 15 },
       twoStageReceiving: true,
       priceLog: { pick: [{ from: Date.now(), price: 15 }] },
+      // Включение — тоже с этой минуты: флаг без истории лёг бы на всё прошлое.
+      enabledLog: {
+        pick: [
+          { from: 0, on: null },
+          { from: Date.now(), on: true },
+        ],
+      },
     },
     breakPolicy: { mode: "x" },
     boxSeq: 7,
@@ -769,6 +776,12 @@ test(
         enabled: { pack: true },
         prices: { pack: 25 },
         priceLog: { pack: [{ from: Date.now(), price: 25 }] },
+        enabledLog: {
+          pack: [
+            { from: 0, on: null },
+            { from: Date.now(), on: true },
+          ],
+        },
       },
       warehouse: {
         id: "w1",
@@ -860,6 +873,12 @@ const WORK = {
     enabled: { pack: true },
     prices: { pack: 25 },
     priceLog: { pack: [{ from: Date.now(), price: 25 }] },
+    enabledLog: {
+      pack: [
+        { from: 0, on: null },
+        { from: Date.now(), on: true },
+      ],
+    },
   },
   warehouse: {
     id: "w1",
