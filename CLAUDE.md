@@ -64,7 +64,9 @@ React 18 + TypeScript + Vite 6 · Zustand 4 (`persist`) · Tailwind + shadcn/ui 
   мёртвый код (`deadcode`, knip), дубли (`dupes`, jscpd), тесты.
 - `npm run build` (обе половины + предрендер: «28 страниц, карта сайта на 14
   адресов»), `npm run build:app` (кабинет один, корень `/`).
-- `npm test` (Vitest), `npm run test:e2e` (Playwright), тесты сервера —
+- `npm test` (Vitest), `npm run test:e2e` (Playwright, демо), кабинет с
+  сервером в браузере — `npm run test:e2e:server` (роли и изоляция, нужен
+  `PG_ADMIN_URL`), тесты сервера —
   `cd server/api && npm test`, изоляция компаний — `server/db`.
 - `npm run tokens` — цвета из `src/index.css` → `docs/design/design-tokens.json`.
 

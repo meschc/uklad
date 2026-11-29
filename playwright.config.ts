@@ -16,6 +16,8 @@ const PORT = 4174;
 
 export default defineConfig({
   testDir: "./e2e",
+  // Прогон с сервером — свой конфиг (`playwright.server.config.ts`): ему нужен Postgres.
+  testIgnore: "server/**",
   // Полностью параллельно: тесты ничего не делят, кроме статики, а состояние
   // (localStorage) у каждого свой контекст браузера.
   fullyParallel: true,

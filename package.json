@@ -25,6 +25,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "test:e2e:server": "playwright test -c playwright.server.config.ts",
     "coverage": "vitest run --coverage",
     "tokens": "node scripts/design-tokens.mjs",
     "texts:export": "node scripts/texts/export.mjs",

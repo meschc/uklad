@@ -86,6 +86,7 @@ export default tseslint.config(
       "dist/**",
       "dist-ssr/**",
       "dist-app/**",
+      "dist-e2e-server/**",
       "coverage/**",
       "node_modules/**",
       "test-results/**",

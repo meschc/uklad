@@ -22,7 +22,11 @@ import "./print.css";
 installNumberLimits();
 
 const link = parseDeepLink(window.location.search);
-if (link.role) useEditor.getState().setRole(link.role);
+// Вошёл через сервер — роль из его ответа, а не из адреса: иначе продавец
+// подставлял `?role=warehouse` и открывал кабинет склада (`e2e/server`).
+// Данных сервер ему всё равно не отдаёт, но роль — только из сессии.
+const fromServer = useEditor.getState().session.source === "server";
+if (link.role && !fromServer) useEditor.getState().setRole(link.role);
 if (link.view) useEditor.getState().goToView(link.view);
 
 // Встроенный в витрину кабинет (см. `isEmbed`): без подсказок и тостов,
