@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { makeBox, makeShipment, makeShipmentLine } from "../../__tests__/fixtures";
 import type { EditorState } from "../../store/state";
+import type { Box } from "../../types";
 import type { StorePort } from "../repository";
 import { createFulfillmentRepository } from "../fulfillmentRepository";
 import type { DeskOpBody } from "../opQueue";
@@ -330,5 +331,45 @@ describe("приёмка со стола на сервере уходит опе
     const res = await repo.acceptCargo({ shipmentId: "s1", pallets: 1, boxes: 0 });
     expect(res).toEqual({ ok: false, error: "cargo.rejected" });
     expect(acceptCargo).not.toHaveBeenCalled();
+  });
+
+  it("новая тара на приёмке: номер от сервера, обрыв — повтор тем же ключом, без своего номера", async () => {
+    const q = queue();
+    const made = { id: "tote_1-t", barcode: "UK-BOX-91" };
+    q.sendNow.mockResolvedValueOnce({ kind: "fail" } as never).mockResolvedValueOnce({
+      kind: "ok",
+      result: { key: "x", status: "applied", made },
+    } as never);
+    const createBox = vi.fn(
+      (given?: { id: string; barcode: string }) =>
+        ({ id: "", barcode: "", createdAt: 0, ...given, lines: [] }) as Box,
+    );
+    const repo = createFulfillmentRepository(desk({ createBox }), q);
+    expect(await repo.newReceivingTote()).toEqual({ ok: false, error: "data.failed" });
+    expect(createBox).not.toHaveBeenCalled();
+    const res = await repo.newReceivingTote();
+    expect(res.ok).toBe(true);
+    const [first, second] = q.sendNow.mock.calls as unknown as [string, string, DeskOpBody][];
+    expect(first[1]).toBe("recv_tote");
+    expect(second[0]).toBe(first[0]);
+    expect(createBox).toHaveBeenCalledWith(made);
+  });
+
+  it("новая тара: пустой тары много — свой отказ; чужой ответ — отказ, в стор ничего", async () => {
+    const q = queue();
+    q.sendNow
+      .mockResolvedValueOnce({
+        kind: "ok",
+        result: { key: "x", status: "flagged", reason: "busy" },
+      } as never)
+      .mockResolvedValueOnce({
+        kind: "ok",
+        result: { key: "y", status: "applied", made: { pallets: [], boxes: [] } },
+      } as never);
+    const createBox = vi.fn();
+    const repo = createFulfillmentRepository(desk({ createBox }), q);
+    expect(await repo.newReceivingTote()).toEqual({ ok: false, error: "recv.box.tooMany" });
+    expect(await repo.newReceivingTote()).toEqual({ ok: false, error: "recv.box.rejected" });
+    expect(createBox).not.toHaveBeenCalled();
   });
 });

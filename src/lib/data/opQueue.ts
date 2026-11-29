@@ -44,6 +44,7 @@ export type DeskOpKind =
   | "ship_run"
   | "dispute_resolve"
   | "recv_cargo"
+  | "recv_tote"
   | "inv_count"
   | "inv_cell"
   | "sort_place"
@@ -71,6 +72,7 @@ const KINDS: readonly DeskOpKind[] = [
   "ship_run",
   "dispute_resolve",
   "recv_cargo",
+  "recv_tote",
   "inv_count",
   "inv_cell",
   "sort_place",
@@ -225,12 +227,18 @@ interface CargoMade {
   boxes: { id: string; barcode: string }[];
 }
 
+/** Тара, которую завёл сервер на приёмке (`recv_tote`). */
+interface ToteMade {
+  id: string;
+  barcode: string;
+}
+
 interface OpResult {
   key: string;
   status: "applied" | "flagged";
   reason?: string;
   duplicate?: boolean;
-  made?: CargoMade;
+  made?: CargoMade | ToteMade;
 }
 /**
  * Ответ на операцию, которую ждут, а не ставят в очередь. `local` — сервер

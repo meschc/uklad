@@ -24,6 +24,7 @@ import { CargoStep } from "./receiving/CargoStep";
 import { SealedList } from "./receiving/SealedList";
 import { PalletStep } from "./receiving/PalletStep";
 import { PlaceStep } from "./receiving/PlaceStep";
+import { NewToteLabel } from "./receiving/NewToteLabel";
 import { ProductStep } from "./receiving/ProductStep";
 import { QtyStep } from "./receiving/QtyStep";
 import { ScanStatusLine } from "./receiving/ScanStatusLine";
@@ -116,6 +117,10 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
   } | null>(null);
   const [newProductCode, setNewProductCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Ярлык новой тары уходит на печать только со стола: в кабинете окно
+  // печати на каждое нажатие мешало бы.
+  const atDesk = useEditor((s) => !!s.stationSession);
+  const [toteLabel, setToteLabel] = useState<string | null>(null);
 
   /**
    * Переход мастера: правка хода плюс гашение подсветки скана. Иначе красная
@@ -311,9 +316,10 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
   };
 
   const onNewBox = async () => {
-    const res = await run(() => fulfillmentRepository.createBox());
+    const res = await run(() => fulfillmentRepository.newReceivingTote());
     if (!res.ok) return;
     go({ boxId: res.data.id, step: "product" });
+    if (atDesk) setToteLabel(res.data.barcode);
     ok("recv.box.created", { code: res.data.barcode });
   };
 
@@ -485,6 +491,7 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
         )
       }
     >
+      {toteLabel && <NewToteLabel key={toteLabel} code={toteLabel} />}
       {step !== "shipment" && (
         <Stepper step={step} hasShipment={!!shipment} crossDock={crossDock} t={t} />
       )}
@@ -557,7 +564,7 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
           status={scan.status}
           busy={busy}
           onScan={onScanBox}
-          onNew={deskOnServer ? undefined : () => void onNewBox()}
+          onNew={() => void onNewBox()}
           onClosePallet={closePallet}
           t={t}
         />

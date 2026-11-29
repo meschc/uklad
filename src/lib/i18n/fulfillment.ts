@@ -356,7 +356,9 @@ export const ru = {
   "recv.disc.note":
     "Приёмка не блокируется: расхождение сохранится в истории и попадёт в аналитику.",
   "recv.box.label": "Отсканируйте тару",
-  "recv.box.hint": "Ярлык тары наклеен заранее — распечатайте ярлыки на вкладке «Ярлыки».",
+  "recv.box.hint": "Отсканируйте ярлык тары. Ярлыка нет — нажмите «Новая тара».",
+  "recv.box.tooMany": "Пустой тары на складе уже много — сначала заполните заведённую",
+  "recv.box.rejected": "Сервер не завёл тару — попробуйте ещё раз",
   "recv.box.new": "Новая тара",
   "recv.box.found": "Тара {code}",
   "recv.box.created": "Открыта тара {code}",
@@ -860,7 +862,9 @@ export const en: Record<keyof typeof ru, string> = {
   "recv.disc.note":
     "Receiving is not blocked: the discrepancy is stored and shows up in analytics.",
   "recv.box.label": "Scan the container",
-  "recv.box.hint": "An existing open box — the product is added as a line inside it.",
+  "recv.box.hint": "Scan the tote label. No label? Press “New container”.",
+  "recv.box.tooMany": "There are already many empty totes — fill one you created earlier first",
+  "recv.box.rejected": "The server did not create the tote — try again",
   "recv.box.new": "New container",
   "recv.box.found": "Box {code}",
   "recv.box.created": "Box {code} created",

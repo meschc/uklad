@@ -24,7 +24,7 @@ export function BoxStep({
   status: ScanStatus;
   busy: boolean;
   onScan: (raw: string) => void;
-  /** Нет — новую тару здесь не заводят: ярлыки печатаются заранее. */
+  /** «Новая тара»: ярлык не напечатали заранее (на сервере — `recv_tote`). */
   onNew?: () => void;
   onClosePallet: () => void;
   t: TFunc;
