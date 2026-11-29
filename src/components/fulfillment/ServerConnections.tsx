@@ -13,8 +13,7 @@ import { useCommand } from "@/lib/useCommand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { useEditor } from "@/lib/store";
-import { OWNER_PERM } from "@/lib/permModules";
+import { selectIsOwner, useEditor } from "@/lib/store";
 import { eyebrow } from "@/components/ui/eyebrow";
 import { FormError } from "@/components/ui/field";
 import { PartnerCard } from "@/components/account/PartnerCard";
@@ -173,9 +172,7 @@ export function ServerConnections({ spec, t }: { spec: IntegrationSpec; t: TFunc
 
   // Подключение без склада при нескольких складах: заказы не приходят, пока
   // владелец не выберет склад (склады связывает только он, Кирилл 22.11).
-  const owner = useEditor(
-    (s) => !s.session.permissions || s.session.permissions.includes(OWNER_PERM),
-  );
+  const owner = useEditor(selectIsOwner);
   const current = useEditor((s) => s.warehouse);
   const others = useEditor((s) => s.otherWarehouses);
   const stores = [current, ...others].filter((w) => !w.placeholder);

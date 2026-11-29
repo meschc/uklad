@@ -1,7 +1,6 @@
 import { Suspense, lazy, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Loader2, MapPin, Trash2, X } from "lucide-react";
-import { useEditor } from "@/lib/store";
-import { OWNER_PERM } from "@/lib/permModules";
+import { selectIsOwner, useEditor } from "@/lib/store";
 import { warehouseWorkCount } from "@/lib/store/warehouseData";
 import type { Warehouse, WarehouseKind } from "@/lib/types";
 import { useT } from "@/lib/i18n";
@@ -34,9 +33,7 @@ export function WarehouseDialog({
   const remove = useEditor((s) => s.deleteWarehouse);
   const canDelete = useEditor((s) => s.otherWarehouses.length >= 1);
   // Склад удаляет только владелец (сервер, миграция 057); в демо прав нет — можно.
-  const owner = useEditor(
-    (s) => !s.session.permissions || s.session.permissions.includes(OWNER_PERM),
-  );
+  const owner = useEditor(selectIsOwner);
   const t = useT();
 
   const editing = !!warehouse;

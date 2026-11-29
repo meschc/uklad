@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { FileOutput, FileSpreadsheet, Loader2, Paperclip, X } from "lucide-react";
-import { useEditor } from "@/lib/store";
+import { selectCan, useEditor } from "@/lib/store";
 import { EMPTY_ARRAY } from "@/lib/utils";
 import { useWarehouseProducts } from "@/lib/warehouseProducts";
 import { catalogRepository } from "@/lib/data";
@@ -54,12 +54,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const boxes = useEditor((s) => s.boxes);
   // Остатки вводит тот, кто пишет работу склада (Кирилл 28.11: начальник и
   // владелец). Сервер иначе отклонит запись целиком; в демо прав нет — можно.
-  const canStock = useEditor(
-    (s) =>
-      s.session.source !== "server" ||
-      !s.session.permissions ||
-      s.session.permissions.includes("staff.manage"),
-  );
+  const canStock = useEditor(selectCan("staff.manage"));
   const t = useT();
 
   const [text, setText] = useState("");

@@ -19,7 +19,9 @@ describe("Бейдж руководителя в форме привязки", (
   });
 
   test("поле бейджа сразу, ссылка меняет его на пароль, кнопка одна", async () => {
-    useEditor.setState({ session: { ...session, source: "server", permissions: undefined } });
+    useEditor.setState({
+      session: { ...session, source: "server", permissions: ["staff.manage"] },
+    });
     const add = vi
       .spyOn(workstationRepository, "addDevice")
       .mockResolvedValue({ ok: true, data: undefined } as never);
