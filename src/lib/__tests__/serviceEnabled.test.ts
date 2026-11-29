@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isServiceOn, isServiceOnAt, operationLog, serviceReport } from "../operations";
+import { SERVICES, isServiceOn, isServiceOnAt, operationLog, serviceReport } from "../operations";
 import { PRICE_FIX_MS, withEnabled, withPrice } from "../servicePrices";
 import type { OperationFacts } from "../operations";
 import type { ServiceSettings } from "../types";
@@ -105,5 +105,28 @@ describe("включение услуги в момент услуги", () => {
     );
     expect(serviceReport(log, s, OCTOBER).rows).toEqual([]);
     expect(serviceReport(log, s, NOVEMBER).total).toBe(70);
+  });
+});
+
+describe("умолчания каталога", () => {
+  // `on: null` в истории включения значит «как defaultOn» (`servicePrices.ts`):
+  // сменить defaultOn встроенной услуги — пересчитать все прошлые периоды, и
+  // сервер этого не увидит. Менять этот список только вместе с переводом
+  // ступеней `null` в явные true/false у всех складов («Безопасность» 29.11).
+  it("defaultOn встроенных услуг не меняется молча", () => {
+    expect(SERVICES.filter((s) => s.defaultOn).map((s) => s.kind)).toEqual([
+      "cargo_pallet",
+      "cargo_box",
+      "item_receiving",
+      "storage_pallet",
+      "storage_box",
+      "marking",
+      "picking",
+      "packing",
+      "ship_parcel",
+      "ship_box",
+      "ship_pallet",
+      "returns",
+    ]);
   });
 });
