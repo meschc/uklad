@@ -1,4 +1,4 @@
-import type { PriceStep, ServiceKind, ServiceSettings } from "./types";
+import type { EnabledStep, PriceStep, ServiceKind, ServiceSettings } from "./types";
 
 /**
  * Цена услуги в момент услуги (пункт 2.9 до запуска).
@@ -33,12 +33,43 @@ function priceSteps(settings: ServiceSettings, kind: ServiceKind): PriceStep[] {
 
 /** Цена услуги в момент `at`; `null` — тогда цены не было. */
 export function priceAt(settings: ServiceSettings, kind: ServiceKind, at: number): number | null {
-  let price: number | null = null;
-  for (const step of priceSteps(settings, kind)) {
+  return valueAt(
+    priceSteps(settings, kind).map((st) => ({ from: st.from, v: st.price })),
+    at,
+  );
+}
+
+/** Значение ступенчатой истории в момент `at`; до первой ступени — `null`. */
+function valueAt<T>(steps: readonly { from: number; v: T }[], at: number): T | null {
+  let value: T | null = null;
+  for (const step of steps) {
     if (step.from > at) break;
-    price = step.price;
+    value = step.v;
   }
-  return price;
+  return value;
+}
+
+/**
+ * Ступени после смены значения в момент `now`: новая ступень, а если
+ * последней меньше `PRICE_FIX_MS` — правка её на месте (опечатка, лишний
+ * щелчок). Совпало с предыдущей — ступени нет вовсе. То же значение, что
+ * сейчас, — `null`: история не меняется.
+ */
+function stepTo<T>(
+  steps: readonly { from: number; v: T }[],
+  value: T,
+  now: number,
+): { from: number; v: T }[] | null {
+  const out = [...steps];
+  const last = out.at(-1);
+  if (last && last.v === value) return null;
+  if (last && last.from > 0 && now - last.from < PRICE_FIX_MS) {
+    out.pop();
+    if (out.at(-1)?.v !== value) out.push({ from: last.from, v: value });
+  } else {
+    out.push({ from: now, v: value });
+  }
+  return out;
 }
 
 /**
@@ -56,18 +87,61 @@ export function withPrice(
   if (price == null) delete prices[kind];
   else prices[kind] = price;
 
-  const steps = [...priceSteps(settings, kind)];
-  const last = steps.at(-1);
-  if ((last?.price ?? null) === price) return { ...settings, prices };
-  if (last && last.from > 0 && now - last.from < PRICE_FIX_MS) {
-    // Опечатка: правим ступень на месте. Совпала с предыдущей — ступени нет.
-    steps.pop();
-    if ((steps.at(-1)?.price ?? null) !== price) steps.push({ from: last.from, price });
-  } else {
-    steps.push({ from: now, price });
-  }
+  const cur = priceSteps(settings, kind).map((st) => ({ from: st.from, v: st.price }));
+  // До первой ступени цены нет: явная ступень `null` с нуля — только на время
+  // расчёта, в историю она не пишется.
+  const base = cur[0]?.from === 0 ? cur : [{ from: 0, v: null as number | null }, ...cur];
+  const next = stepTo(base, price, now);
+  if (!next) return { ...settings, prices };
+  const steps: PriceStep[] = next.map((st) => ({ from: st.from, price: st.v }));
+  if (steps[0]?.from === 0 && steps[0].price === null) steps.shift();
   const priceLog = { ...settings.priceLog };
   if (steps.length > 0) priceLog[kind] = steps;
   else delete priceLog[kind];
   return { ...settings, prices, priceLog };
+}
+
+/**
+ * Ступени включения услуги. Нет истории — сегодняшний флаг на всё время, с
+ * нуля: так считали до истории (`null` — флага нет, как по умолчанию).
+ */
+function enabledSteps(settings: ServiceSettings, kind: ServiceKind): EnabledStep[] {
+  const log = settings.enabledLog?.[kind];
+  if (log && log.length > 0) return log;
+  return [{ from: 0, on: settings.enabled?.[kind] ?? null }];
+}
+
+/**
+ * Включена ли услуга в момент `at` по истории: `true`/`false` — явный флаг,
+ * `null` — как по умолчанию у каталога (решает `isServiceOnAt`).
+ */
+export function enabledAt(
+  settings: ServiceSettings,
+  kind: ServiceKind,
+  at: number,
+): boolean | null {
+  return valueAt(
+    enabledSteps(settings, kind).map((st) => ({ from: st.from, v: st.on })),
+    at,
+  );
+}
+
+/**
+ * Настройка, где услуга включена или выключена с момента `now`: флаг — новый,
+ * история — новая ступень (лишний щелчок в пределах `PRICE_FIX_MS` правит
+ * последнюю). Прошлые операции остаются при том флаге, что был тогда.
+ */
+export function withEnabled(
+  settings: ServiceSettings,
+  kind: ServiceKind,
+  on: boolean,
+  now: number,
+): ServiceSettings {
+  const enabled = { ...settings.enabled, [kind]: on };
+  const cur = enabledSteps(settings, kind).map((st) => ({ from: st.from, v: st.on }));
+  const next = stepTo(cur, on as boolean | null, now);
+  if (!next) return { ...settings, enabled };
+  const enabledLog = { ...settings.enabledLog };
+  enabledLog[kind] = next.map((st) => ({ from: st.from, on: st.v }));
+  return { ...settings, enabled, enabledLog };
 }

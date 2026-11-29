@@ -16,6 +16,13 @@
  *  — форма истории: ступени по возрастанию, цена — число не меньше нуля или
  *    `null` (цену убрали).
  *
+ * Так же сторожится включение услуги (`enabled` и история `enabledLog`):
+ * отчёт считает операцию, только если услуга была включена в её момент, и
+ * сегодняшний флаг без истории лёг бы на всё прошлое — включили сегодня,
+ * и в выставленный счёт за прошлый месяц доросли операции; выключили — счёт
+ * похудел. Ступень `on: null` — «как по умолчанию у каталога»: умолчаний
+ * сервер не знает, и отсутствие флага для него — отдельное значение.
+ *
  * Последние `FIX_MS` открыты для правки — так в кабинете исправляют
  * опечатку (у браузера 10 минут, здесь запас на часы устройства). Каждая
  * смена цены — строкой журнала действий (`service.price`).
@@ -75,12 +82,56 @@ function kindsOf(s) {
   ]);
 }
 
+const isOn = (v) => v === null || typeof v === "boolean";
+
+/** Ступени включения; нет истории — сегодняшний флаг с нуля. `null` — битая форма. */
+function onSteps(s, kind) {
+  const log = isObject(s.enabledLog) ? s.enabledLog[kind] : undefined;
+  if (log !== undefined && !Array.isArray(log)) return null;
+  if (Array.isArray(log) && log.length > 0) {
+    if (log.length > MAX_STEPS) return null;
+    let prev = -1;
+    for (const st of log) {
+      if (!isObject(st) || typeof st.from !== "number" || !Number.isFinite(st.from)) return null;
+      if (st.from < 0 || st.from <= prev || !isOn(st.on)) return null;
+      prev = st.from;
+    }
+    return log.map((st) => ({ from: st.from, price: st.on }));
+  }
+  const flag = isObject(s.enabled) ? s.enabled[kind] : undefined;
+  if (flag !== undefined && typeof flag !== "boolean") return null;
+  return [{ from: 0, price: flag ?? null }];
+}
+
+/** Все услуги, у которых в настройке есть флаг или история включения. */
+function onKindsOf(s) {
+  return new Set([
+    ...Object.keys(isObject(s.enabled) ? s.enabled : {}),
+    ...Object.keys(isObject(s.enabledLog) ? s.enabledLog : {}),
+  ]);
+}
+
+/** Две ступенчатые истории совпадают на [0, cutoff)? */
+function samePast(before, after, cutoff) {
+  // Ступенчатые функции равны на [0, cutoff), если равны в нуле и в каждой
+  // точке излома до cutoff: между изломами обе постоянны.
+  const points = [0, ...before.map((st) => st.from), ...after.map((st) => st.from)];
+  return points.every((t) => t >= cutoff || priceAt(before, t) === priceAt(after, t));
+}
+
 /** Форма истории верна и ступеней в будущем нет. */
 function shapeOk(n, now) {
   if (n.priceLog !== undefined && !isObject(n.priceLog)) return false;
-  for (const kind of kindsOf(n)) {
-    const list = steps(n, kind);
-    if (!list || list.some((st) => st.from > now + FIX_MS)) return false;
+  if (n.enabledLog !== undefined && !isObject(n.enabledLog)) return false;
+  const inFuture = (list) => !list || list.some((st) => st.from > now + FIX_MS);
+  for (const kind of kindsOf(n)) if (inFuture(steps(n, kind))) return false;
+  for (const kind of onKindsOf(n)) {
+    const list = onSteps(n, kind);
+    if (inFuture(list)) return false;
+    // Сегодняшний флаг — последняя ступень истории: иначе экран показал бы
+    // «включена», а счёт считал бы по истории другое.
+    const flag = isObject(n.enabled) ? (n.enabled[kind] ?? null) : null;
+    if (list.at(-1).price !== flag) return false;
   }
   return true;
 }
@@ -98,15 +149,15 @@ function comparePrices(prev, next, now) {
   for (const kind of new Set([...kindsOf(p), ...kindsOf(n)])) {
     const before = steps(p, kind) ?? [];
     const after = steps(n, kind) ?? [];
-    // Ступенчатые функции равны на [0, cutoff), если равны в нуле и в каждой
-    // точке излома до cutoff: между изломами обе постоянны.
-    const points = [0, ...before.map((st) => st.from), ...after.map((st) => st.from)];
-    for (const t of points) {
-      if (t < cutoff && priceAt(before, t) !== priceAt(after, t)) return { ok: false, changed };
-    }
+    if (!samePast(before, after, cutoff)) return { ok: false, changed };
     const was = priceAt(before, now + FIX_MS);
     const is = priceAt(after, now + FIX_MS);
     if (was !== is) changed.push({ kind, was, is });
+  }
+  for (const kind of new Set([...onKindsOf(p), ...onKindsOf(n)])) {
+    const before = onSteps(p, kind) ?? [];
+    const after = onSteps(n, kind) ?? [];
+    if (!samePast(before, after, cutoff)) return { ok: false, changed };
   }
   return { ok: true, changed };
 }
@@ -179,7 +230,22 @@ function restoredPrices(prev, fromFile, now = Date.now()) {
     }
     if (list.length > 0) priceLog[kind] = list;
   }
-  return { ...f, prices, priceLog };
+  // Включение — так же: история из базы, флаг из копии — с момента загрузки.
+  const enabled = {};
+  for (const [kind, v] of Object.entries(isObject(f.enabled) ? f.enabled : {})) {
+    if (typeof v === "boolean") enabled[kind] = v;
+  }
+  const enabledLog = {};
+  for (const kind of new Set([...onKindsOf(p), ...Object.keys(enabled)])) {
+    const list = [...(onSteps(p, kind) ?? [{ from: 0, price: null }])];
+    const want = enabled[kind] ?? null;
+    if (priceAt(list, now) !== want) {
+      while (list.length > 1 && list.at(-1).from >= now) list.pop();
+      list.push({ from: now, price: want });
+    }
+    enabledLog[kind] = list.map((st) => ({ from: st.from, on: st.price }));
+  }
+  return { ...f, prices, priceLog, enabled, enabledLog };
 }
 
 /**

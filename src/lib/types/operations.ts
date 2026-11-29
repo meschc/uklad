@@ -117,6 +117,13 @@ export interface ServiceSettings {
    */
   priceLog?: Partial<Record<ServiceKind, PriceStep[]>>;
   /**
+   * История включения услуги: с момента `from` услуга включена или нет.
+   * Отчёт за прошлое берёт флаг этого момента, а не сегодняшний `enabled`:
+   * включили сегодня — прошлый месяц не дорос, выключили — выставленный счёт
+   * не похудел. Прошлое сторожит сервер, как и у цен (`servicePrices.js`).
+   */
+  enabledLog?: Partial<Record<ServiceKind, EnabledStep[]>>;
+  /**
    * Приёмка в два этапа: сначала места (паллеты и короба при водителе), потом
    * пересчёт штук. Выключено — один проход, как раньше.
    */
@@ -137,6 +144,17 @@ export interface ServiceSettings {
 export interface PriceStep {
   from: number;
   price: number | null;
+}
+
+/**
+ * Ступень истории включения: с момента `from` услуга включена (`true`) или
+ * выключена (`false`); `null` — как по умолчанию у каталога. `null` нужен
+ * первой ступени: сервер не знает умолчаний каталога, и «как было» для него —
+ * это отсутствие флага.
+ */
+export interface EnabledStep {
+  from: number;
+  on: boolean | null;
 }
 
 /**

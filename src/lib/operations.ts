@@ -1,6 +1,6 @@
 import { liveReceipts } from "./recvUndo";
 import { normalizeCode, PALLET_PREFIX } from "./barcode";
-import { priceAt } from "./servicePrices";
+import { enabledAt, priceAt } from "./servicePrices";
 import type {
   Box,
   FulfillmentRequest,
@@ -111,6 +111,15 @@ export function customUnitLocked(
 /** Включена ли услуга у склада: явная настройка, иначе — значение по умолчанию. */
 export function isServiceOn(settings: ServiceSettings, kind: ServiceKind): boolean {
   return settings.enabled?.[kind] ?? serviceSpec(kind, settings)?.defaultOn ?? false;
+}
+
+/**
+ * Была ли услуга включена в момент `at` — для счёта за прошлое. Сегодняшний
+ * флаг тут врёт: включили сегодня — в прошлый месяц попали бы операции, за
+ * которые не договаривались; выключили — выставленный счёт похудел бы.
+ */
+export function isServiceOnAt(settings: ServiceSettings, kind: ServiceKind, at: number): boolean {
+  return enabledAt(settings, kind, at) ?? serviceSpec(kind, settings)?.defaultOn ?? false;
 }
 
 /** Услуги, на которые можно завести задание: включённые и не авто. */
@@ -282,8 +291,9 @@ export interface ReportFilter {
  * Цена — та, что действовала в момент операции (`priceAt`), а не сегодняшняя:
  * поменяли прайс — прошлый месяц не сдвинулся. Сменилась внутри периода —
  * две строки: «100 шт × 10 ₽» и «50 шт × 12 ₽», от старой цены к новой.
- * Выключенные услуги в отчёт не попадают, даже если факты по ним были, —
- * склад их не продаёт, и выставлять их в счёт нельзя.
+ * Операция по услуге, выключенной в её момент (`isServiceOnAt`), в отчёт не
+ * попадает, даже если факт был, — склад её тогда не продавал. Включили или
+ * выключили позже — прошлый период не меняется.
  */
 export function serviceReport(
   log: OperationEntry[],
@@ -295,6 +305,7 @@ export function serviceReport(
   for (const e of log) {
     if (e.at < filter.from || e.at > filter.to) continue;
     if (filter.partnerId && e.partnerId !== filter.partnerId) continue;
+    if (!isServiceOnAt(settings, e.kind, e.at)) continue;
     const price = priceAt(settings, e.kind, e.at);
     const byPrice = qty.get(e.kind) ?? new Map<number | null, { n: number; first: number }>();
     const cur = byPrice.get(price) ?? { n: 0, first: e.at };
@@ -306,7 +317,7 @@ export function serviceReport(
   let unpriced = false;
   for (const s of allServices(settings)) {
     const byPrice = qty.get(s.kind);
-    if (!byPrice || !isServiceOn(settings, s.kind)) continue;
+    if (!byPrice) continue;
     const parts = [...byPrice].filter(([, v]) => v.n > 0).sort((a, b) => a[1].first - b[1].first);
     for (const [price, { n }] of parts) {
       const sum = price == null ? null : Math.round(price * n * 100) / 100;

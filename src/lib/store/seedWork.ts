@@ -94,6 +94,9 @@ export function seedWork(
 
   const enabled: ServiceSettings["enabled"] = {};
   for (const k of EXTRA_ON) enabled[k] = true;
+  // Погрузку рейса склад начал брать 10 дней назад: отчёт за 30 дней считает
+  // рейсы только с этого дня — включение не легло на прошлое («Безопасность» 28.11).
+  enabled.loading = true;
   // Своё название и описание — чтобы в демо было видно, что услугу правят
   // карандашом (Кирилл 22.11).
   const serviceSettings: ServiceSettings = {
@@ -106,6 +109,12 @@ export function seedWork(
     },
     // Сборку подорожали 12 дней назад (пункт 2.9): отчёт за 30 дней показывает
     // две строки — по старой цене и по новой, а прошлое не пересчитано.
+    enabledLog: {
+      loading: [
+        { from: 0, on: null },
+        { from: now - 10 * DAY, on: true },
+      ],
+    },
     priceLog: {
       picking: [
         { from: 0, price: PRICES.picking - 2 },
