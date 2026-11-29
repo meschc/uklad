@@ -374,6 +374,43 @@ export function seedHistory(
     }
   }
 
+  // Заявки «в работе» собраны частично — собранное лежит в их таре сборки,
+  // снятое с полки. Без тары демо-сборщик не мог бы продолжить такую заявку:
+  // начатая собирается только в свою тару (`pickToteProblem`, `recordPick`).
+  // Случайных чисел не берём: остальная история не сдвигается.
+  for (const r of requests) {
+    if (r.status !== "in_progress" || !r.pickedQty) continue;
+    let left = r.pickedQty;
+    for (const b of boxes) {
+      if (!left || !b.address) continue;
+      b.lines = b.lines.map((l) => {
+        if (l.productId !== r.productId || !left) return l;
+        const take = Math.min(l.qty, left);
+        left -= take;
+        return { ...l, qty: l.qty - take };
+      });
+      b.lines = b.lines.filter((l) => l.qty > 0);
+    }
+    const got = r.pickedQty - left;
+    if (!got) {
+      r.pickedQty = undefined;
+      continue;
+    }
+    boxSeq += 1;
+    const at = r.startedAt ?? r.updatedAt;
+    const tote: Box = {
+      id: uid("box"),
+      barcode: generateBoxBarcode(boxSeq),
+      createdAt: at,
+      printedAt: at,
+      printCount: 1,
+      lines: [{ productId: r.productId, qty: got }],
+    };
+    boxes.push(tote);
+    r.pickedQty = got;
+    r.toteId = tote.id;
+  }
+
   const outboundBoxes = seedOutbound(requests, shipments, boxes, staffId(pickers));
   const docRecords = seedDocRecords(
     { warehouse, products, requests, shipments, expectedShipments, receivingEvents, boxes },

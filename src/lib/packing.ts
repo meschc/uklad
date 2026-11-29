@@ -529,7 +529,12 @@ export function explainScan(
 }
 
 export type PickToteProblem =
-  "tote_placed" | "tote_sealed" | "tote_busy" | "tote_other_seller" | "tote_other_target";
+  | "tote_placed"
+  | "tote_sealed"
+  | "tote_busy"
+  | "tote_other_seller"
+  | "tote_other_target"
+  | "tote_started";
 
 /**
  * Можно ли собирать эту заявку в эту тару. Тара сборки — короб без места на
@@ -544,6 +549,10 @@ export function pickToteProblem(input: {
   products: readonly Product[];
 }): PickToteProblem | null {
   const { tote, request, requests, products } = input;
+  // Начатая заявка собирается в ту же тару, что и начали (`recordPick`, сервер
+  // — флаг `tote`). Другую тару стор молча отверг бы на каждом скане, и
+  // сборщик видел бы «товар кончился» у полной ячейки.
+  if ((request.pickedQty ?? 0) > 0 && request.toteId !== tote.id) return "tote_started";
   if (tote.address) return "tote_placed";
   if (tote.sealed) return "tote_sealed";
   // Тара сборки — пустая или та, в которую уже собирают открытые заявки.

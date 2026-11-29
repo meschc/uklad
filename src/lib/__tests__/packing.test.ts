@@ -534,4 +534,21 @@ describe("тара сборки", () => {
       "tote_other_target",
     );
   });
+
+  it("начатая заявка — только в свою тару, даже пустая другая не подходит", () => {
+    const started = req("r1", "pA", "Тула", { pickedQty: 1, toteId: "own" });
+    const empty = tote([]);
+    expect(pickToteProblem({ tote: empty, request: started, requests: [started], products })).toBe(
+      "tote_started",
+    );
+    const own = tote([{ productId: "pA", qty: 1 }], { id: "own" });
+    expect(
+      pickToteProblem({ tote: own, request: started, requests: [started], products }),
+    ).toBeNull();
+    // Начали без тары (старые данные) — любая тара отвергается, решает старший.
+    const lost = req("r2", "pA", "Тула", { pickedQty: 2 });
+    expect(pickToteProblem({ tote: empty, request: lost, requests: [lost], products })).toBe(
+      "tote_started",
+    );
+  });
 });

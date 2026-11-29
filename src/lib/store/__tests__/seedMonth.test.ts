@@ -23,6 +23,18 @@ describe("посев: месяц работы демо-склада", () => {
     now,
   );
 
+  it("заявку «в работе» можно дособрать: собранное — в её таре сборки, не на полке", () => {
+    const open = history.requests.filter((r) => r.status === "in_progress");
+    expect(open.length).toBeGreaterThan(0);
+    for (const r of open) {
+      if (!r.pickedQty) continue;
+      const tote = history.boxes.find((b) => b.id === r.toteId);
+      expect(tote, "у начатой заявки есть тара").toBeDefined();
+      expect(tote!.address).toBeUndefined();
+      expect(tote!.lines).toEqual([{ productId: r.productId, qty: r.pickedQty }]);
+    }
+  });
+
   it("склад занят на 60–70%", () => {
     const occ = buildOccupancy(placements, [...history.boxes, ...month.boxes]);
     const fill = Object.keys(occ).length / allCells(warehouse).length;

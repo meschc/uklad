@@ -52,6 +52,7 @@ const TOTE_ERROR: Record<PickToteProblem, MsgKey> = {
   tote_busy: "pick.tote.busy",
   tote_other_seller: "pick.tote.otherSeller",
   tote_other_target: "pick.tote.otherTarget",
+  tote_started: "pick.tote.started",
 };
 
 /**
@@ -137,6 +138,14 @@ export function PickingScreen({ autoStart = false }: { autoStart?: boolean } = {
   };
   const tote = toteId ? boxes.find((b) => b.id === toteId) : undefined;
 
+  // Отказ по таре. Начатой заявке называем её тару: сборщик идёт за ней, а не
+  // берёт третью. Тары нет (потеряли, данные битые) — только старший.
+  const toteFail = (r: FulfillmentRequest, problem: PickToteProblem) => {
+    if (problem !== "tote_started") return fail(TOTE_ERROR[problem]);
+    const code = boxes.find((b) => b.id === r.toteId)?.barcode;
+    return code ? fail("pick.tote.started", { code }) : fail("pick.tote.startedLost");
+  };
+
   const open = (r: FulfillmentRequest) => {
     startPicking(r.id);
     setActiveId(r.id);
@@ -150,15 +159,16 @@ export function PickingScreen({ autoStart = false }: { autoStart?: boolean } = {
     if (box && !problem) setToteId(want);
     if (box && problem) {
       setToteId(null);
-      fail(TOTE_ERROR[problem]);
+      toteFail(r, problem);
     }
+    if (!box && (r.pickedQty ?? 0) > 0) toteFail(r, "tote_started");
     setStep(box && !problem ? "place" : "tote");
   };
 
   const takeTote = (box: Box) => {
     if (!active) return;
     const problem = pickToteProblem({ tote: box, request: active, requests, products });
-    if (problem) return fail(TOTE_ERROR[problem]);
+    if (problem) return toteFail(active, problem);
     setToteId(box.id);
     ok("pick.tote.ok", { code: box.barcode });
     setStep(addr ? "items" : "place");
