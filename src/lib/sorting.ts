@@ -39,12 +39,38 @@ export function parseSortCode(raw: string): { key: string; n: number } | null {
   return m ? { key: m[1], n: Number(m[2]) } : null;
 }
 
+const PLATFORM: Partial<Record<string, string>> = {
+  ozon: "Ozon",
+  wildberries: "Wildberries",
+  "yandex-market": "Яндекс Маркет",
+};
+
+/** День отгрузки по Москве, «30.11»: склад и сервер считают одинаково. */
+function shipDay(ms: number): string {
+  const d = new Date(ms + 3 * 3600_000);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(d.getUTCDate())}.${two(d.getUTCMonth() + 1)}`;
+}
+
+/**
+ * Куда едет заявка. У заказа площадки — площадка и день отгрузки: «Ozon ·
+ * 30.11» (`fbs.md`, шаг 9: первый склад сортирует по площадке и дате);
+ * `note` у него — комментарий продавца («позвонить перед отгрузкой»), а не
+ * адрес. У остальных направление — `note`, иначе его нет. Сервер повторяет
+ * правило в `deskSort.js`.
+ */
+export function requestDestination(r: FulfillmentRequest): string | null {
+  const platform = r.source ? PLATFORM[r.source] : undefined;
+  if (platform) return r.truckDate != null ? `${platform} · ${shipDay(r.truckDate)}` : platform;
+  return r.note?.trim() || null;
+}
+
 /** Назначение заявок посылки: одно, если все заявки едут в одно место. */
 function boxDestination(box: OutboundBox, requests: readonly FulfillmentRequest[]): string | null {
   const dests = new Set(
     requests
       .filter((r) => box.requestIds.includes(r.id))
-      .map((r) => r.note?.trim())
+      .map(requestDestination)
       .filter((d): d is string => !!d),
   );
   return dests.size === 1 ? [...dests][0] : null;

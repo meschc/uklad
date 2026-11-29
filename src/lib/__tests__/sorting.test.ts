@@ -5,6 +5,7 @@ import {
   lastSorted,
   placeCodes,
   planSortUndo,
+  requestDestination,
   shipmentOfPlace,
   sortPointCode,
   sortPoints,
@@ -127,5 +128,32 @@ describe("planSortUndo / lastSorted — вынуть свою посылку", (
     const closed = [...list, box("UK-OUT-P", [], { sortCode: P1, place: "pallet" })];
     expect(planSortUndo(closed, "UK-ORD-2", "ivan")).toEqual({ ok: false, problem: "late" });
     expect(lastSorted(closed, "ivan")).toBeUndefined();
+  });
+});
+
+describe("заказ площадки без своего направления (прогон FBS 29.11)", () => {
+  // Заказ Ozon из заявки продавца или из подкачки приходит без `note`: раньше
+  // у посылки не было направления, сортировка её не видела, машина не уезжала.
+  const ozon = (id: string, truckDate?: number) =>
+    ({ id, source: "ozon", truckDate }) as unknown as FulfillmentRequest;
+  // 30.11 00:30 по Москве — 29.11 21:30 UTC: день считается по Москве.
+  const day = Date.UTC(2026, 10, 29, 21, 30);
+
+  it("площадка и день отгрузки по Москве; комментарий продавца направлением не становится", () => {
+    expect(requestDestination(ozon("a", day))).toBe("Ozon · 30.11");
+    expect(requestDestination(ozon("a"))).toBe("Ozon");
+    const note = { ...ozon("a", day), note: "позвонить перед отгрузкой" };
+    expect(requestDestination(note)).toBe("Ozon · 30.11");
+    const own = { id: "m", source: "manual", note: " Хоругвино " } as unknown as FulfillmentRequest;
+    expect(requestDestination(own)).toBe("Хоругвино");
+    expect(requestDestination({ id: "m", source: "manual" } as unknown as FulfillmentRequest)).toBe(
+      null,
+    );
+  });
+
+  it("упакованная посылка заказа Ozon ждёт сортировки, разные дни — разные места", () => {
+    const list = [ozon("a", day), ozon("b", day + 86_400_000)];
+    const left = unsorted([box("UK-ORD-A", ["a"]), box("UK-ORD-B", ["b"])], list);
+    expect(left.map((x) => x.destination)).toEqual(["Ozon · 30.11", "Ozon · 01.12"]);
   });
 });
