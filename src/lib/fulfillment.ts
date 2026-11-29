@@ -1,4 +1,5 @@
 import { addressKey } from "./address";
+import { requestTarget } from "./destination";
 import { allCells } from "./placement";
 import type {
   Shipment,
@@ -277,7 +278,7 @@ export interface RequestGroup {
 export function groupRequestsByTarget(requests: FulfillmentRequest[]): RequestGroup[] {
   const byTarget = new Map<string, FulfillmentRequest[]>();
   for (const r of requests) {
-    const key = r.note?.trim() || "";
+    const key = requestTarget(r);
     byTarget.set(key, [...(byTarget.get(key) ?? []), r]);
   }
 

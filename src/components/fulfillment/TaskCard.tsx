@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { requestDestination } from "@/lib/destination";
 import { ArrowRight, Check, FileText, Play, RotateCcw, UserCheck, X } from "lucide-react";
 import { useEditor } from "@/lib/store";
 import { myStaffId, serviceSpec } from "@/lib/operations";
@@ -124,7 +125,7 @@ function TaskDocuments({ row, onClose }: { row: TaskListRow; onClose: () => void
         out.push({ kind: "pick", id: target, label: "doc.kind.pick" });
       }
       const ids = new Set(
-        requests.filter((r) => (r.note?.trim() || null) === target).map((r) => r.id),
+        requests.filter((r) => requestDestination(r) === target).map((r) => r.id),
       );
       for (const trip of trips) {
         if (trip.requestIds.some((id) => ids.has(id))) {

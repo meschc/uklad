@@ -1,4 +1,5 @@
 import { groupRequestsByTarget } from "./fulfillment";
+import { requestTarget } from "./destination";
 import { matchesProductCode, normalizeCode } from "./barcode";
 import type {
   Box,
@@ -570,14 +571,14 @@ export function pickToteProblem(input: {
   const inTote = [...toteContents(tote).keys()];
   if (inTote.some((p) => sellerOf(p) !== sellerOf(request.productId))) return "tote_other_seller";
   // Назначение тары — у заявок, собранных в неё и ещё не упакованных.
-  const target = request.note?.trim() || "";
+  const target = requestTarget(request);
   const other = requests.some(
     (r) =>
       r.toteId === tote.id &&
       !r.packedAt &&
       r.status !== "shipped" &&
       r.status !== "cancelled" &&
-      (r.note?.trim() || "") !== target,
+      requestTarget(r) !== target,
   );
   return other ? "tote_other_target" : null;
 }

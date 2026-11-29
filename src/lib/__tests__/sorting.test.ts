@@ -5,12 +5,12 @@ import {
   lastSorted,
   placeCodes,
   planSortUndo,
-  requestDestination,
   shipmentOfPlace,
   sortPointCode,
   sortPoints,
   unsorted,
 } from "../sorting";
+import { requestDestination } from "../destination";
 import type { FulfillmentRequest, OutboundBox } from "../types";
 
 /**

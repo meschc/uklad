@@ -14,6 +14,7 @@
 "use strict";
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { orderSplit } = require("./deskMerge");
+const { requestDestination } = require("./destination");
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const list = (v) => (Array.isArray(v) ? v.filter(isObject) : []);
@@ -352,7 +353,7 @@ function targetProblem(data, toteLines, closing, open) {
   const inBox = sellers(linesOf(open.lines));
   if ([...tote].some((s) => inBox.size > 0 && !inBox.has(s))) return true;
   const openIds = new Set(Array.isArray(open.requestIds) ? open.requestIds : []);
-  const target = (r) => String(r.note ?? "").trim();
+  const target = (r) => requestDestination(r);
   const boxTargets = new Set(
     list(data.requests)
       .filter((r) => openIds.has(r.id))

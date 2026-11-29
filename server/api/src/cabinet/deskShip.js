@@ -17,6 +17,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 
 const { GOODS_DECIDE, GOODS_WRITEOFF, may } = require("./deskPerms");
+const { requestDestination } = require("./destination");
 const { hasCancelled } = require("./deskSort");
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -31,7 +32,7 @@ const code = (v) =>
 // местом сортировки (`UK-OUT-`), а не по одной.
 // Подчёркивание — в коде заказа из заявки продавца (`UK-ORD-C8D7_0`).
 const LOAD_RE = /^UK-(BOX|PLT|OUT|LBL|ORD)-[A-Z0-9_-]{1,40}$/;
-const target = (r) => String(r.note ?? "").trim();
+const target = (r) => requestDestination(r);
 
 function applyShipRun(data, body, staffRef) {
   const shipments = list(data.shipments);
