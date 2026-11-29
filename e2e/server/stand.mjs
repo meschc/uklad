@@ -31,6 +31,7 @@ world = {
   password: PW,
   sees: SEES,
   marks: MARKS,
+  invite: w.pendingInvite,
   people: Object.fromEntries(
     [...Object.entries(w.people), ["ownB", w.ownB]].map(([k, v]) => [k, pick(v)]),
   ),

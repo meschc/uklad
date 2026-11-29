@@ -124,11 +124,16 @@ export async function startStand({ origin, port = 0, host = "127.0.0.1", extra }
     return { cookie: cookieOf(r.res), org: r.json.orgId, ip, email };
   }
 
-  /** Приглашение и вход по нему: роль и склад — в `body`. */
-  async function join(boss, email, body) {
+  /** Приглашение без входа по нему: токен из письма. */
+  async function invite(boss, email, body) {
     const inv = await post("/api/team/invite", { ...boss, body: { email, ...body } });
     assert.equal(inv.status, 200, `${email}: ${inv.text}`);
-    const token = tokenIn(await lastMail(email));
+    return tokenIn(await lastMail(email));
+  }
+
+  /** Приглашение и вход по нему: роль и склад — в `body`. */
+  async function join(boss, email, body) {
+    const token = await invite(boss, email, body);
     const acc = await post("/api/auth/invite/accept", {
       body: { token, password: PW, consent: true },
       ip: boss.ip,
@@ -154,5 +159,5 @@ export async function startStand({ origin, port = 0, host = "127.0.0.1", extra }
     await db.teardown();
   }
 
-  return { base, cookieName, call, post, owner, join, snap, writeCabinet, stop };
+  return { base, cookieName, call, post, owner, invite, join, snap, writeCabinet, stop };
 }
