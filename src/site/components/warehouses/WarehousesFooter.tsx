@@ -11,7 +11,10 @@ import { href } from "../../lib/route";
 
 const T = {
   contactTitle: c("Связь", "Contact"),
-  chat: c(`Чат в рабочие дни, ${chatHours} МСК`, `Chat on weekdays, ${chatHours} Moscow time`),
+  chat: c(
+    `Поддержка в рабочие дни, ${chatHours} МСК`,
+    `Support on weekdays, ${chatHours} Moscow time`,
+  ),
   product: c("Продукт", "Product"),
   uklad: c("Уклад", "Uklad"),
   legal: c("Правовая информация", "Legal"),

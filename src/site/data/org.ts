@@ -96,4 +96,4 @@ export const SITE_ORIGIN = `https://${ORG.site}`;
  * меняете её — меняйте и там, иначе упадёт `server/api/test/consent.test.js`.
  */
 export const LEGAL_FIRST_EDITION = c("1 ноября 2026 года", "1 November 2026");
-export const LEGAL_UPDATED = c("28 ноября 2026 года", "28 November 2026");
+export const LEGAL_UPDATED = c("29 ноября 2026 года", "29 November 2026");

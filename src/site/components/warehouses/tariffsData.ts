@@ -5,7 +5,6 @@ import { PLANS } from "../../data/plans";
 const L = PLAN_LIMITS;
 /** Ячейка лимита: «1», «до 3», «без ограничений». */
 const lim = (n: number) => (n === 1 ? "1" : ru(upTo(n)));
-const rub = (n: number) => `${num(n)}\u00a0₽`;
 const planPrice = (id: string) => PLANS.find((p) => p.id === id)?.monthly ?? 0;
 
 /**
@@ -79,13 +78,12 @@ export const COMPARE: Group[] = [
         cells: [YES, YES, YES],
       },
       { label: ru("Напоминание сделать копию, срок выбираете сами"), cells: [YES, YES, YES] },
-      { label: ru("Автоматическая копия каждую неделю на почту"), cells: [YES, YES, NO] },
     ],
   },
   {
     title: ru("Поддержка"),
     rows: [
-      { label: ru("Чат в рабочие дни"), cells: [YES, YES, YES] },
+      { label: ru("Поддержка по почте в рабочие дни"), cells: [YES, YES, YES] },
       { label: ru("Перенос данных с нашей помощью"), cells: [YES, YES, NO] },
       { label: ru("Персональный менеджер"), cells: [YES, NO, NO] },
     ],
@@ -100,7 +98,7 @@ export const SHORT_COMPARE: Row[] = [
   COMPARE[1].rows[0],
   COMPARE[0].rows[7],
   COMPARE[1].rows[3],
-  COMPARE[3].rows[2],
+  COMPARE[0].rows[8],
 ];
 
 /** То, что входит в любой тариф, — над карточками. */
@@ -110,21 +108,20 @@ export const ALL_PLANS: Copy[] = [
   ru("Новые функции по запросам складов"),
   ru("Данные на серверах в российском дата-центре"),
   ru("Резервная копия ваших данных"),
-  ru("Поддержка в чате в рабочие дни"),
+  ru("Поддержка по почте и из кабинета в рабочие дни"),
 ];
 
 /**
  * Из чего складывается цена тарифа «Склад», ₽ в месяц. Сумма частей обязана
  * сходиться с ценой тарифа за месяц — это проверяет тест.
  */
-export const BREAKDOWN: { title: Copy; body: Copy; price: number; market: Copy }[] = [
+export const BREAKDOWN: { title: Copy; body: Copy; price: number }[] = [
   {
     title: ru("Учёт склада"),
     body: ru(
       "Адресное хранение, план склада, приёмка, сборка, упаковка и отгрузка на ТСД, ярлыки, документы",
     ),
     price: 7400,
-    market: ru("от 20 000 ₽"),
   },
   {
     title: ru("Кабинет селлера"),
@@ -132,25 +129,19 @@ export const BREAKDOWN: { title: Copy; body: Copy; price: number; market: Copy }
       "Селлер сам видит остатки, отправляет заявки и поставки, пишет в чат; склад видит отчёт по услугам для каждого селлера",
     ),
     price: 3000,
-    market: ru("в старших тарифах"),
   },
   {
     title: ru("Управление сотрудниками"),
     body: ru("Роли, смены, задачи, пики и заработок по фактам работы"),
     price: 2500,
-    market: ru("от 3 000 ₽"),
   },
 ];
 
 /** Сравнение с типами решений, без названий компаний: Уклад, облачная, коробочная. */
 export const MARKET: Row[] = [
   {
-    label: ru("Цена в месяц"),
-    cells: [rub(planPrice("warehouse")), ru("20 000–70 000 ₽"), ru("лицензия от 1,5 млн ₽")],
-  },
-  {
     label: ru("Подключение"),
-    cells: [ru("в тот же день, бесплатно"), ru("недели, часто платно"), ru("месяцы")],
+    cells: [ru("бесплатно, сразу после регистрации"), ru("недели, часто платно"), ru("месяцы")],
   },
   { label: ru("Кабинет селлера"), cells: [YES, ru("в старших тарифах"), ru("отдельный проект")] },
   { label: ru("План склада на экране"), cells: [YES, ru("редко"), YES] },

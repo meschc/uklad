@@ -99,8 +99,8 @@ export const PLANS: Plan[] = [
       `Start: ${OFFER.freeMonths} month${OFFER.freeMonths === 1 ? "" : "s"} free`,
     ),
     firstScreen: c(
-      "И в бесплатный период, и после оплаты первый экран один: мастер склада — назвать склад, разметить стеллажи (можно взять готовую схему) и залить остатки из XLSX. Принимать поставки можно в тот же день.",
-      "The first screen is the same in the free period and after payment: the warehouse wizard — name the warehouse, lay out the racks (a ready-made layout will do) and import stock from XLSX. You can take deliveries the same day.",
+      "И в бесплатный период, и после оплаты первый экран один: мастер склада — назвать склад, разметить стеллажи (можно взять готовую схему) и залить остатки из XLSX.",
+      "The first screen is the same in the free period and after payment: the warehouse wizard — name the warehouse, lay out the racks (a ready-made layout will do) and import stock from XLSX.",
     ),
     features: [
       c(

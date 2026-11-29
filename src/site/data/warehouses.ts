@@ -1,3 +1,4 @@
+import { MARKET_IN_BUILD } from "@/lib/features";
 import { CITIES, STREETS, type City } from "./cities";
 import { buildLedger, groupByWarehouse, type Ledger } from "./deals";
 import { MARKETPLACES, SERVICES, type SchemeId, type ServiceId } from "./marketplaces";
@@ -426,13 +427,17 @@ function assignConfirmed(list: RawRecord[], now: number): WarehouseRecord[] {
 const NOW = Date.now();
 
 /** Набор складов до репутации — собирается ровно один раз. */
-const RECORDS: WarehouseRecord[] = assignConfirmed(assignPhotos(buildWarehouses()), NOW);
+const RECORDS: WarehouseRecord[] = MARKET_IN_BUILD
+  ? assignConfirmed(assignPhotos(buildWarehouses()), NOW)
+  : [];
 
 /** Сделки, отзывы и жалобы всей витрины. Собираются по готовому набору складов. */
-const LEDGER: Ledger = buildLedger(
-  RECORDS.map((w) => w.id),
-  NOW,
-);
+const LEDGER: Ledger = MARKET_IN_BUILD
+  ? buildLedger(
+      RECORDS.map((w) => w.id),
+      NOW,
+    )
+  : { deals: [], reviews: [], complaints: [] };
 
 export const REVIEWS = LEDGER.reviews;
 export const COMPLAINTS = LEDGER.complaints;
