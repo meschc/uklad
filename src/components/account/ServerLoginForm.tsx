@@ -3,7 +3,7 @@ import { isEmail } from "@/lib/validate";
 import { Check, Store, Warehouse } from "lucide-react";
 import { useEditor } from "@/lib/store";
 import type { UserRole } from "@/lib/types";
-import { authRepository, roleOf, type ServerMe } from "@/lib/data/authRepository";
+import { authRepository, permissionsIn, roleOf, type ServerMe } from "@/lib/data/authRepository";
 import { leaveServerSession } from "@/lib/store/leave";
 import { hasDeferredCopy, hasUnsyncedChanges } from "@/lib/store/serverSync";
 import type { Result } from "@/lib/data";
@@ -86,7 +86,7 @@ export function ServerLoginForm({ onProbed }: { onProbed?: () => void } = {}) {
   };
 
   /** Кука жива: войти, если данные на компьютере свои или ничьи. */
-  const admit = (me: ServerMe, mail: string) => {
+  const admit = async (me: ServerMe, mail: string) => {
     const who = roleOf(me);
     if (!who) return setError("login.err.noOrg");
     if (ownerOrgId && ownerOrgId !== who.orgId) {
@@ -94,7 +94,11 @@ export function ServerLoginForm({ onProbed }: { onProbed?: () => void } = {}) {
       if (!hasUnsyncedChanges() && !hasDeferredCopy()) return leaveServerSession();
       return setSwitchTo(who);
     }
-    startServerSession(mail, who.role, who.orgId, me.current?.permissions, who.partnerId);
+    // Без компании в запросе сервер прав входу по паролю не отдаёт, а сессия
+    // без прав считается владельцем: начальник увидел бы чужие склады.
+    const permissions = me.current?.permissions ?? (await permissionsIn(who.orgId));
+    if (!permissions) return setError("data.failed");
+    startServerSession(mail, who.role, who.orgId, permissions, who.partnerId);
   };
 
   /** Вошли: узнать у сервера компанию и роль, дальше — как у демо. */
@@ -102,7 +106,7 @@ export function ServerLoginForm({ onProbed }: { onProbed?: () => void } = {}) {
     const me = await authRepository.me();
     if (!me.ok) return setError(me.error);
     if (!me.data) return setError("data.failed");
-    admit(me.data, email.trim().toLowerCase());
+    await admit(me.data, email.trim().toLowerCase());
   };
 
   // Открыли кабинет с живой кукой (после перезагрузки, после стирания чужих
@@ -113,8 +117,8 @@ export function ServerLoginForm({ onProbed }: { onProbed?: () => void } = {}) {
     probed.current = true;
     // Выход не дошёл до сервера: кука, возможно, ещё жива — но человек вышел.
     if (notice === "login.loggedOutOffline") return onProbed?.();
-    void authRepository.me().then((me) => {
-      if (me.ok && me.data) admit(me.data, lastEmail);
+    void authRepository.me().then(async (me) => {
+      if (me.ok && me.data) await admit(me.data, lastEmail);
       // Впустило — экран входа и так уходит; осталась форма — показать её.
       if (useEditor.getState().appView === "login") onProbed?.();
     });

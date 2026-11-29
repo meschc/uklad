@@ -119,10 +119,14 @@ export const authRepository = {
       (res): Result<void> => (res.status === 200 ? ok(undefined) : fail(common(res))),
     ),
 
-  /** Кто вошёл. `null` — сессии нет или она истекла. */
-  me: () =>
+  /**
+   * Кто вошёл. `null` — сессии нет или она истекла. Права (`current`) сервер
+   * отдаёт входу по паролю только в выбранной компании (`orgId`); бейджу —
+   * всегда, у него компания одна.
+   */
+  me: (orgId?: string) =>
     call(
-      () => apiRequest("GET", "/auth/me"),
+      () => apiRequest("GET", orgId ? `/auth/me?org=${encodeURIComponent(orgId)}` : "/auth/me"),
       (res): Result<ServerMe | null> => {
         if (res.status === 401) return ok(null);
         if (res.status !== 200) return fail(common(res));
@@ -135,6 +139,12 @@ export const authRepository = {
       },
     ),
 };
+
+/** Права в компании: `null` — сервер их не дал (нет связи, нет места в ней). */
+export async function permissionsIn(orgId: string): Promise<string[] | null> {
+  const me = await authRepository.me(orgId);
+  return me.ok ? (me.data?.current?.permissions ?? null) : null;
+}
 
 /**
  * Роль в интерфейсе по компании: склад видит склад, селлер — свои остатки.
