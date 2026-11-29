@@ -16,6 +16,7 @@ interface World {
   password: string;
   sees: Record<Who, string[]>;
   marks: string[];
+  invite: string;
   people: Record<Who, { email: string; org: string }>;
 }
 
@@ -219,3 +220,15 @@ for (const [first, next, how] of AFTER) {
     expect(seen.api.flatMap((r) => leaks(next, "ответ", r))).toEqual([]);
   });
 }
+
+// Чужая копия на компьютере, сессия кончилась, а пришёл новый человек по
+// ссылке из письма: копия стирается, а приглашение открывается (не теряется
+// при стирании, разбор #352).
+test("сессия кончилась → ссылка-приглашение открывается, копии нет", async ({ page, context }) => {
+  await login(page, "owner");
+  await open(page, "warehouse", "dashboard");
+  await context.clearCookies();
+  await page.goto(`/app/#invite=${world.invite}`);
+  await expect(page.getByText("Вас приглашают в Уклад")).toBeVisible();
+  expect(leaks("keeper", "устройство по приглашению", await stored(page))).toEqual([]);
+});

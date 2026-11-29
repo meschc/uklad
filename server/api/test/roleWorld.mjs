@@ -97,7 +97,7 @@ const cabinetB = () => ({
 
 /** Мир на стенде (`stand.mjs`): две компании, все роли, метки во всех доменах. */
 export async function buildWorld(s) {
-  const { call, post, owner, join, snap, writeCabinet } = s;
+  const { call, post, owner, invite, join, snap, writeCabinet } = s;
 
   /** Подключение площадки: метка — в названии. */
   async function connector(who, label, warehouseId) {
@@ -165,5 +165,7 @@ export async function buildWorld(s) {
   const roleB = (await call("GET", "/api/team", ownB)).json.roles[0].id;
   // Копия кабинета для «загрузить копию» — настоящая, а не пустая.
   const copy = (await snap(own)).data;
-  return { people, ownB, memberId, conn, chats, roleB, role, copy };
+  // Приглашение, по которому ещё не входили: ссылка из письма на общем компьютере.
+  const pendingInvite = await invite(own, "new-a@example.com", at("Кладовщик / оператор"));
+  return { people, ownB, memberId, conn, chats, roleB, role, copy, pendingInvite };
 }

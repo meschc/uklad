@@ -2,7 +2,7 @@ import { hasCabinetServer } from "../data/api";
 import { authRepository } from "../data/authRepository";
 import { deskOps } from "../data/opQueue";
 import { useEditor } from "./index";
-import { leaveServerSession } from "./leave";
+import { wipeCompanyCopy } from "./leave";
 import { holdsCompanyCopy } from "./serverSync";
 import { boundDevice } from "./workstation.slice";
 
@@ -18,13 +18,17 @@ import { boundDevice } from "./workstation.slice";
  * трогаем: работа без сети идёт по копии. Стол не трогаем вовсе: его очередь
  * сканов — единственная копия работы склада (`opQueue.ts`).
  *
- * `true` — копия стёрта и страница уходит на вход: рисовать кабинет не нужно.
+ * Страница перезагружается тем же адресом, а не уходит на вход: ссылка из
+ * письма (`#invite=`, `?view=`) должна открыться и после стирания.
+ *
+ * `true` — копия стёрта и страница перезагружается: рисовать кабинет не нужно.
  */
 export async function dropOrphanCopy(): Promise<boolean> {
   if (!hasCabinetServer || !holdsCompanyCopy()) return false;
   if (boundDevice(useEditor.getState()) || deskOps.pending().count > 0) return false;
   const me = await authRepository.me();
   if (!me.ok || me.data !== null) return false;
-  leaveServerSession();
+  wipeCompanyCopy();
+  window.location.reload();
   return true;
 }

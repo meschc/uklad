@@ -21,9 +21,14 @@ import { BEFORE_SYNC_KEY, markSignedOut } from "./serverSync";
  * его можно вернуть, войдя паролем.
  */
 export function leaveServerSession(note?: "offline" | "deleted") {
+  wipeCompanyCopy();
+  const query = note ? `?view=login&logout=${note}` : "?view=login";
+  window.location.replace(`${window.location.pathname}${query}`);
+}
+
+/** Стереть копию компании и отложенную копию; пометка «здесь ничьей работы нет». */
+export function wipeCompanyCopy() {
   removeSaved(PERSIST_KEY);
   removeLocal(BEFORE_SYNC_KEY);
   markSignedOut();
-  const query = note ? `?view=login&logout=${note}` : "?view=login";
-  window.location.replace(`${window.location.pathname}${query}`);
 }
