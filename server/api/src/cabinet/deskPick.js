@@ -18,6 +18,7 @@
 "use strict";
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { INVENTORY_KINDS } = require("./deskInventory");
+const { requestDestination } = require("./destination");
 const { freeInBox } = require("./overageHold");
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -32,7 +33,7 @@ const cellKey = (a) =>
     : null;
 
 const OPEN = new Set(["new", "in_progress"]);
-const target = (r) => String(r.note ?? "").trim();
+const target = (r) => requestDestination(r);
 
 /** Почему в эту тару нельзя (`pickToteProblem`): null — можно. */
 function toteProblem(data, tote, request) {

@@ -1,4 +1,5 @@
 import { nowMs, uid } from "../utils";
+import { requestTarget } from "../destination";
 import {
   DEFAULT_BREAK_POLICY,
   MANAGER_ROLE,
@@ -218,11 +219,11 @@ export const createWorkstationSlice: SliceCreator<WorkstationSlice> = (set, get)
     const ready = get().requests.filter((r) => r.status === "done" && !r.packedAt);
     const first = ready[0];
     if (!first) return null;
-    const target = first.note?.trim() || "";
+    const target = requestTarget(first);
     const seller = sellerOf(first.productId);
     const lines = new Map<string, number>();
     for (const r of ready.filter(
-      (x) => (x.note?.trim() || "") === target && sellerOf(x.productId) === seller,
+      (x) => requestTarget(x) === target && sellerOf(x.productId) === seller,
     )) {
       const n = r.partial ? (r.pickedQty ?? 0) : r.qty;
       if (n > 0) lines.set(r.productId, (lines.get(r.productId) ?? 0) + n);

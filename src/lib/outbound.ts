@@ -1,4 +1,5 @@
 import { isLoadUnit, normalizeCode } from "./barcode";
+import { requestTarget } from "./destination";
 import type { FulfillmentRequest, OutboundBox, Product } from "./types";
 
 /**
@@ -114,7 +115,7 @@ function destinationsOf(
   requests: readonly FulfillmentRequest[],
 ): Set<string> {
   const ids = new Set(requestIds);
-  return new Set(requests.filter((r) => ids.has(r.id)).map((r) => r.note?.trim() || ""));
+  return new Set(requests.filter((r) => ids.has(r.id)).map(requestTarget));
 }
 
 export type PackTargetProblem =

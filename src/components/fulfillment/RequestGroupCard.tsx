@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { requestDestination } from "@/lib/destination";
 import { Badge } from "@/components/ui/badge";
 import { CalendarClock, FileText, MapPin, Play, Printer, ScanLine, Truck, X } from "lucide-react";
 import { useEditor } from "@/lib/store";
@@ -85,7 +86,7 @@ export function RequestGroupCard({ target, closed }: { target: string | null; cl
   const stock = useMemo(() => stockByProduct(placements, boxes), [placements, boxes]);
   const items = requests.filter(
     (r) =>
-      (r.note?.trim() || null) === target &&
+      requestDestination(r) === target &&
       (closed
         ? r.status === "shipped" || r.status === "cancelled"
         : r.status !== "shipped" && r.status !== "cancelled"),

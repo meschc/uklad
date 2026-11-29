@@ -1,4 +1,5 @@
 import { liveReceipts } from "./recvUndo";
+import { requestDestination } from "./destination";
 import type { ActivityEntry } from "./activityJournal";
 import { normalizeCode } from "./barcode";
 import { orderLabelCode } from "./packing";
@@ -120,7 +121,7 @@ export function matchDirection(m: PathMatch, requests: readonly FulfillmentReque
   const dests = new Set(
     requests
       .filter((r) => m.requestIds.includes(r.id))
-      .map((r) => r.note?.trim())
+      .map(requestDestination)
       .filter((d): d is string => !!d),
   );
   return [...dests].join(", ");

@@ -15,6 +15,7 @@
 "use strict";
 
 const { GOODS_DECIDE, may } = require("./deskPerms");
+const { requestDestination } = require("./destination");
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const list = (v) => (Array.isArray(v) ? v.filter(isObject) : []);
@@ -34,28 +35,6 @@ function destKey(destination) {
   for (const ch of destination.trim().toLowerCase())
     h = (Math.imul(h, 33) + ch.charCodeAt(0)) >>> 0;
   return h.toString(36).toUpperCase().padStart(6, "0").slice(-6);
-}
-
-const PLATFORM = { ozon: "Ozon", wildberries: "Wildberries", "yandex-market": "Яндекс Маркет" };
-
-/** День отгрузки по Москве, «30.11» — как `shipDay` в `src/lib/sorting.ts`. */
-function shipDay(ms) {
-  const d = new Date(ms + 3 * 3600_000);
-  const two = (n) => String(n).padStart(2, "0");
-  return `${two(d.getUTCDate())}.${two(d.getUTCMonth() + 1)}`;
-}
-
-/**
- * Куда едет заявка — как `requestDestination` в `src/lib/sorting.ts`: у заказа
- * площадки — площадка и день отгрузки (`note` у него — комментарий продавца),
- * у остальных — `note`.
- */
-function requestDestination(r) {
-  const platform = Object.hasOwn(PLATFORM, r.source) ? PLATFORM[r.source] : "";
-  if (platform) {
-    return Number.isFinite(r.truckDate) ? `${platform} · ${shipDay(r.truckDate)}` : platform;
-  }
-  return String(r.note ?? "").trim();
 }
 
 /** Направление посылки: одно на все её заявки, иначе `null`. */

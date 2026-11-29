@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from "react";
+import { requestDestination } from "@/lib/destination";
 import { fixKeyboardLayout } from "@/lib/emailTyping";
 import { Printer, Truck, Undo2 } from "lucide-react";
 import { useEditor } from "@/lib/store";
@@ -237,7 +238,8 @@ function ShipGroup({
       case "cancelled":
         return flash("error", t("ws.ship.cancelled", { code: res.code }));
       case "foreign": {
-        const dest = allRequests.find((r) => res.box.requestIds.includes(r.id))?.note?.trim();
+        const found = allRequests.find((r) => res.box.requestIds.includes(r.id));
+        const dest = found && requestDestination(found);
         return flash(
           "error",
           t("ws.ship.foreign", { code: res.code, target: dest || t("ws.ship.noTarget") }),

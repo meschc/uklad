@@ -210,3 +210,29 @@ test("короб с отменённым после упаковки заказ�
     undefined,
   );
 });
+
+test("рейс заказов площадки едет с направлением «Ozon · 30.11», а не пустым (прогон FBS 29.11)", () => {
+  // 30.11 00:30 по Москве. Комментарий продавца направлением не становится.
+  const day = Date.UTC(2026, 10, 29, 21, 30);
+  const d = data();
+  d.requests = [
+    { id: "z1", productId: "p1", qty: 1, status: "done", source: "ozon", truckDate: day },
+    {
+      id: "z2",
+      productId: "p1",
+      qty: 1,
+      status: "done",
+      source: "ozon",
+      truckDate: day,
+      note: "звонить",
+    },
+    { id: "w1", productId: "p1", qty: 1, status: "done", source: "wildberries", truckDate: day },
+  ];
+  d.outboundBoxes = [
+    { id: "o1", code: "UK-OUT-1", requestIds: ["z1", "z2"], lines: [{ productId: "p1", qty: 2 }] },
+  ];
+  const r = applyShipRun(d, run({ requestIds: ["z1", "z2"] }), "stf-ivan");
+  assert.equal(r.data.shipments[0].destination, "Ozon · 30.11");
+  // Ozon и WB одной машиной в одном рейсе не едут.
+  assert.equal(applyShipRun(d, run({ requestIds: ["z1", "w1"] }), "stf-ivan").flag, "mixed");
+});

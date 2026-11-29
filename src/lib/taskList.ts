@@ -1,4 +1,5 @@
 import type { FulfillmentRequest, WarehouseTask } from "./types";
+import { requestDestination } from "./destination";
 import { groupRequestsByTarget } from "./fulfillment";
 import { taskQueue, type QueueInput, type QueueItem, type QueueProcess } from "./taskQueue";
 
@@ -37,7 +38,8 @@ const dayStart = (ts: number) => {
 function daysOf(requests: readonly FulfillmentRequest[], target: string | null): number[] {
   const set = new Set<number>();
   for (const r of requests) {
-    if ((r.note?.trim() || null) === target && r.truckDate != null) set.add(dayStart(r.truckDate));
+    if ((requestDestination(r) ?? null) === target && r.truckDate != null)
+      set.add(dayStart(r.truckDate));
   }
   return [...set].sort((a, b) => a - b);
 }

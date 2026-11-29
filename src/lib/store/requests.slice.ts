@@ -1,4 +1,5 @@
 import { frozenBoxes } from "../inventory";
+import { requestTarget } from "../destination";
 import { defectDisputeId, freeInBox } from "../disputes";
 import { planPickUndo, stepBack } from "../pickUndo";
 import { nowMs, uid } from "../utils";
@@ -490,7 +491,7 @@ export const createRequestsSlice: SliceCreator<RequestsSlice> = (set, get) => ({
 
     const shipmentId = uid("ship");
     const at = nowMs();
-    const destination = ready[0].note?.trim() || "";
+    const destination = requestTarget(ready[0]);
     const shipment: Shipment = {
       id: shipmentId,
       destination,
