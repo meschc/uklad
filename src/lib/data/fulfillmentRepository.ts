@@ -52,6 +52,12 @@ export interface FulfillmentRepository {
   listEvents: () => Promise<Result<ReceivingEvent[]>>;
 
   createBox: () => Promise<Result<Box>>;
+  /**
+   * Новая тара на столе приёмки: ярлык не напечатали заранее. На сервере
+   * номер выдаёт он (`recv_tote`), без связи — отказ, а не свой номер: два
+   * стола напечатали бы один код.
+   */
+  newReceivingTote: () => Promise<Result<Box>>;
   markLabelsPrinted: (kind: "box" | "pallet", codes: string[]) => Promise<Result<void>>;
   /** Вскрыть отменённую посылку в пустую тару: тара с товаром. */
   openParcel: (parcelCode: string, toteCode: string) => Promise<Result<Box>>;
@@ -116,6 +122,8 @@ export function createFulfillmentRepository(
   const frozen = (boxId: string) => frozenBoxes(port.get().disputes ?? []).has(boxId);
 
   let cargoTry: { sig: string; eventId: string; at: number } | null = null;
+  // Повтор после обрыва — с тем же ключом: сервер ответит той же тарой.
+  let toteTry: { by: string; eventId: string; at: number } | null = null;
 
   return {
     listShipments: shipments,
@@ -140,6 +148,22 @@ export function createFulfillmentRepository(
       readList(() => port.get().receivingEvents, isReceivingEvent, "receivingEvents"),
 
     createBox: () => attempt(() => port.get().createBox()),
+    newReceivingTote: async () => {
+      const by = port.get().stationSession?.staffId;
+      if (!by || !onServer(port)) return attempt(() => port.get().createBox());
+      if (toteTry?.by !== by) toteTry = { by, eventId: uid("tote"), at: nowMs() };
+      const { eventId, at } = toteTry;
+      const out = await ops.sendNow(eventId, "recv_tote", { eventId, at, staffId: by });
+      if (out.kind === "local") return attempt(() => port.get().createBox());
+      if (out.kind === "fail") return fail("data.failed");
+      toteTry = null;
+      const made = out.result.made;
+      if (out.result.reason === "busy") return fail("recv.box.tooMany");
+      if (out.result.status !== "applied" || !made || !("barcode" in made)) {
+        return fail("recv.box.rejected");
+      }
+      return attempt(() => port.get().createBox(made));
+    },
     markLabelsPrinted: (kind, codes) => attempt(() => port.get().markLabelsPrinted(kind, codes)),
     openParcel: async (parcelCode, toteCode) => {
       const s = port.get();
@@ -204,7 +228,9 @@ export function createFulfillmentRepository(
       if (out.kind === "fail") return fail("data.failed");
       cargoTry = null;
       const made = out.result.made;
-      if (out.result.status !== "applied" || !made) return fail("cargo.rejected");
+      if (out.result.status !== "applied" || !made || !("boxes" in made)) {
+        return fail("cargo.rejected");
+      }
       return attempt(() => port.get().acceptCargo({ ...input, made, at }));
     },
     openUnit: (id) =>

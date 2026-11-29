@@ -528,8 +528,11 @@ export interface FulfillmentSlice {
     by: string,
   ) => { id: string; at: number } | { problem: RecvUndoProblem };
 
-  /** Новая коробка со свежим ярлыком Code128. Возвращает её. */
-  createBox: () => Box;
+  /**
+   * Новая коробка со свежим ярлыком. Возвращает её. `given` — тара, которую
+   * завёл сервер (`recv_tote`): её id и номер, счётчик догоняет номер.
+   */
+  createBox: (given?: { id: string; barcode: string }) => Box;
   /** Отметить ярлыки напечатанными: тара или паллеты по кодам. */
   markLabelsPrinted: (kind: "box" | "pallet", codes: string[]) => void;
   /** Поставить коробку в ячейку. */

@@ -192,12 +192,13 @@ export const createFulfillmentSlice: SliceCreator<FulfillmentSlice> = (set, get)
     return { id, at };
   },
 
-  createBox: () => {
-    const seq = get().boxSeq + 1;
+  createBox: (given) => {
+    const seq = given ? Math.max(get().boxSeq, labelNumber(given.barcode) ?? 0) : get().boxSeq + 1;
     const box: Box = {
-      id: uid("box"),
-      barcode: generateBoxBarcode(seq),
+      id: given?.id ?? uid("box"),
+      barcode: given?.barcode ?? generateBoxBarcode(seq),
       createdAt: nowMs(),
+      ...(given ? { printedAt: nowMs(), printCount: 1 } : {}),
       lines: [],
     };
     set((s) => ({ boxes: [...s.boxes, box], boxSeq: seq }));

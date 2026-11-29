@@ -32,7 +32,9 @@ const {
   applyRecvAttach,
   applyRecvClose,
   applyRecvCargo,
+  applyRecvTote,
   cargoMade,
+  toteMade,
 } = require("./deskReceive");
 const { applyShipRun, applyDisputeResolve } = require("./deskShip");
 const { applyInvCount, applyInvCell } = require("./deskInventory");
@@ -60,6 +62,7 @@ const RECV_KINDS = new Set([
   "recv_attach",
   "recv_close",
   "recv_cargo",
+  "recv_tote",
   "recv_undo",
 ]);
 const SHIP_KINDS = new Set([
@@ -129,6 +132,7 @@ const WORK = new Map([
   ["recv_attach", applyRecvAttach],
   ["recv_close", applyRecvClose],
   ["recv_cargo", applyRecvCargo],
+  ["recv_tote", applyRecvTote],
   ["ship_run", applyShipRun],
   ["sort_place", applySortPlace],
   ["sort_undo", applySortUndo],
@@ -604,6 +608,9 @@ async function runDeskOps(c, deskId, ops, who, now, deps = {}) {
       // иначе другим eventId можно было бы получить чужие места.
       ...((old ? old.kind : op.kind) === "recv_cargo" && status === "applied"
         ? { made: cargoMade(view, old ? old.body : first.op.body) }
+        : {}),
+      ...((old ? old.kind : op.kind) === "recv_tote" && status === "applied"
+        ? { made: toteMade(view, old ? old.body : first.op.body) }
         : {}),
     };
   });

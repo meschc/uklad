@@ -1120,6 +1120,52 @@ test(
 );
 
 test(
+  "новая тара на приёмке: номер выдаёт сервер, повтор ключа — та же тара, потолок пустой",
+  { skip: SKIP },
+  async () => {
+    const { a, ivan } = await company("ops-tote@sklad.ru", "10.0.5.13");
+    const data = {
+      ...cabinetData(),
+      // «Ярлыки» уже выдали номер 12, а счётчик в снимке отстал.
+      boxes: [{ id: "b1", barcode: "UK-BOX-12", lines: [] }],
+      boxSeq: 7,
+    };
+    const saved = await call("/api/cabinet/snapshot", {
+      ...a,
+      body: { version: 1, format: 8, data },
+    });
+    assert.equal(saved.status, 200);
+    const desk = await makeDesk(a, "dev-recv");
+    await call("/api/cabinet/badges/check", { desk, body: { code: ivan } });
+    const tote = (n) => ({
+      key: `key-tote-${n}xx`,
+      kind: "recv_tote",
+      body: { eventId: `tote-${n}`, staffId: "stf-ivan", at: Date.now() - 500 },
+    });
+    const made = { id: "tote-1-t", barcode: "UK-BOX-13" };
+    let r = await ops(desk, [tote(1)]);
+    assert.deepEqual(r.json.results, [{ key: "key-tote-1xx", status: "applied", made }]);
+    // Ответ потерялся — повтор тем же ключом отвечает той же тарой.
+    r = await ops(desk, [tote(1)]);
+    assert.deepEqual(r.json.results, [
+      { key: "key-tote-1xx", status: "applied", duplicate: true, made },
+    ]);
+    // Новый ключ с тем же событием — отказ, второго ярлыка на код нет.
+    r = await ops(desk, [{ ...tote(1), key: "key-tote-9xx" }]);
+    assert.deepEqual(r.json.results, [{ key: "key-tote-9xx", status: "flagged", reason: "bad" }]);
+    r = await ops(desk, [tote(2)]);
+    assert.deepEqual(r.json.results[0].made, { id: "tote-2-t", barcode: "UK-BOX-14" });
+    const { snap } = await serverEvents("ops-tote@sklad.ru", a.org);
+    assert.equal(snap.data.boxSeq, 14);
+    const t1 = snap.data.boxes.find((b) => b.id === "tote-1-t");
+    assert.deepEqual(
+      [t1.lines, t1.sealed, t1.address, t1.printCount],
+      [[], undefined, undefined, 1],
+    );
+  },
+);
+
+test(
   "пересчёт пустой ячейки операцией: право счёта, только своя свободная тара, учёт не двигается",
   { skip: SKIP },
   async () => {

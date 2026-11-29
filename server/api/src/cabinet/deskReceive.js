@@ -9,9 +9,9 @@
  * общие правила записи стола (`mergeDeskWrite`: кто за столом, точная
  * сверка остатков).
  *
- * Новых тар и паллет стол не заводит: ярлыки печатаются заранее, приёмка их
- * только сканирует. Места грузовой приёмки (`recv_cargo`) заводит сервер сам
- * и сам выдаёт им номера — стол печатает ярлыки по его ответу.
+ * Номера ярлыков выдаёт только сервер. Места грузовой приёмки (`recv_cargo`)
+ * и новую пустую тару (`recv_tote`: ярлык не напечатали заранее) заводит он
+ * сам — стол печатает ярлык по его ответу.
  */
 
 /* global module, require */
@@ -528,6 +528,54 @@ function applyRecvCargo(data, body, staffRef) {
   };
 }
 
+/**
+ * Пустой тары без места и без товара на складе не больше этого: тара
+ * заводится одним нажатием, и без потолка стол раздул бы данные склада
+ * пустыми ярлыками. Столько пустой тары у рампы не нужно никогда.
+ */
+const MAX_EMPTY_TOTES = 30;
+const toteId = (eventId) => `${eventId}-t`;
+const emptyTote = (data, b) =>
+  !b.address &&
+  !b.sealed &&
+  list(b.lines).every((l) => !(Number(l.qty) > 0)) &&
+  !collecting(data, b.id);
+
+/**
+ * Новая тара на приёмке (`recv_tote`): ярлык не напечатали заранее. Номер —
+ * из того же счётчика склада, что и у «Ярлыков» и грузовой приёмки, под
+ * блокировкой снимка: два стола не получат один номер.
+ */
+function applyRecvTote(data, body) {
+  if (body.eventId.length > 80) return { flag: "bad" };
+  const boxes = list(data.boxes);
+  const id = toteId(body.eventId);
+  // Тара этого события уже есть — её завела другая операция с тем же
+  // eventId: ответить ею значило бы выдать второй ярлык на тот же код.
+  if (boxes.some((b) => b.id === id)) return { flag: "bad" };
+  if (boxes.filter((b) => emptyTote(data, b)).length >= MAX_EMPTY_TOTES) {
+    return { flag: "busy" };
+  }
+  const seq = nextSeq(data.boxSeq, boxes, "UK-BOX-") + 1;
+  // Стол печатает ярлык сразу по ответу: «Ярлыки» не должны звать его
+  // ненапечатанным.
+  const tote = {
+    id,
+    barcode: `UK-BOX-${seq}`,
+    createdAt: body.at,
+    printedAt: body.at,
+    printCount: 1,
+    lines: [],
+  };
+  return { data: { ...data, boxes: [...boxes, tote], boxSeq: seq } };
+}
+
+/** Какую тару завело событие `recv_tote`. */
+function toteMade(data, body) {
+  const b = list(data.boxes).find((x) => x.id === toteId(body.eventId));
+  return b ? { id: b.id, barcode: b.barcode } : undefined;
+}
+
 /** Какие места завело событие: стол печатает ярлыки по ответу сервера. */
 function cargoMade(data, body) {
   const pick = (units, ids) =>
@@ -551,6 +599,8 @@ module.exports = {
   applyRecvAttach,
   applyRecvClose,
   applyRecvCargo,
+  applyRecvTote,
   cargoMade,
+  toteMade,
   cellExists,
 };
