@@ -183,6 +183,17 @@ jobs:
   e2e:
     name: Сквозные тесты
     runs-on: ubuntu-latest
+    # Кабинет с сервером в браузере (`playwright.server.config.ts`) — на
+    # настоящем Postgres, как у задания «Изоляция компаний».
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -203,6 +214,19 @@ jobs:
       # конфиге) — отдельного шага здесь не нужно.
       - name: Прогон
         run: npm run test:e2e
+
+      # Сервер кабинета и миграции — свои зависимости.
+      - run: npm ci
+        working-directory: server/db
+      - run: npm ci
+        working-directory: server/api
+
+      # Роли в браузере с настоящим сервером: свой склад, чужой склад, чужая
+      # компания, люди по очереди за одним компьютером (`e2e/server`).
+      - name: Права ролей в браузере
+        env:
+          PG_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+        run: npm run test:e2e:server
 
       # Отчёт нужен ровно тогда, когда что-то упало: по зелёному прогону его
       # никто не открывает, а место он занимает.

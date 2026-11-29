@@ -1,289 +1,34 @@
 // Сквозная матрица прав: роль × объект × маршрут (п. 2.7 «До запуска»).
 //
-// Весь кабинет, как в `server.js`, на настоящем Postgres. Компания А — два
-// склада: на первом владелец, начальник, старший смены, старший участка,
-// кладовщик и продавец; на втором — свой начальник. Компания Б — отдельно.
-// В данных второго склада и компании Б — метки `MARKW2` и `MARKB`: ответ,
-// где метка видна не тому, кому положено, — дыра.
+// Весь кабинет на настоящем Postgres (`stand.mjs`), мир с метками — в
+// `roleWorld.mjs`: компания А — два склада со всеми ролями, компания Б —
+// отдельно. Ответ, где метка видна не тому, кому положено, — дыра. Тот же мир
+// проходит в браузере `e2e/server/roles.spec.ts`.
 // Без PG_ADMIN_URL тест пропускается.
-/* global process, fetch, setTimeout, Buffer, Response */
+/* global process */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-import http from "node:http";
+import { startStand } from "./stand.mjs";
+import { buildWorld, SEES, MARKS } from "./roleWorld.mjs";
 
-const require = createRequire(import.meta.url);
 const SKIP = !process.env.PG_ADMIN_URL && "нет PG_ADMIN_URL";
 
-const ORIGIN = "https://u-klad.ru";
-const PW = "очень-длинный-пароль";
-let db, server, base, cookieName;
-const sent = [];
+let stand, call, post, snap;
 
 before(async () => {
   if (SKIP) return;
-  const helpers = await import("../../db/test/helpers.js");
-  const { createApp, send, readBody } = require("../src/server.js");
-  const mod = (name) => require(`../src/cabinet/${name}.js`);
-  db = await helpers.setupDb();
-  const cfg = { publicUrl: ORIGIN, allowedOrigins: [ORIGIN], trustProxy: true };
-  const log = { error() {}, warn() {}, log() {} };
-  const mail = { sendTo: async (m) => void sent.push(m) };
-  const auth = mod("auth").createAuth({ pool: db.pool, cfg, send, readBody, log, mail });
-  const secretKey = Buffer.alloc(32, 7);
-  const fetchImpl = async () =>
-    new Response(JSON.stringify({ orders: [] }), {
-      headers: { "content-type": "application/json" },
-    });
-  const pull = mod("orderPull").createOrderPull({ auth, log, secretKey, fetchImpl });
-  const realtime = { notify: async () => {} };
-  const admin = require("../src/db.js").openDb(":memory:").raw;
-  const limits = mod("planLimits").createPlanLimits({ db: admin, auth, send });
-  const parts = [
-    limits,
-    mod("desks").createDesks({ auth, cfg, send, log, secretKey }),
-    auth,
-    mod("team").createTeam({
-      auth,
-      cfg,
-      send,
-      log,
-      limits,
-      inviteRate: { capacity: 500, refillPerMinute: 500 },
-    }),
-    mod("account").createAccount({ pool: db.pool, auth, send, cfg, log }),
-    mod("snapshot").createSnapshot({ auth, send, log, limits }),
-    mod("journal").createJournal({ auth, send, log }),
-    mod("goodsPath").createGoodsPath({ auth, send, log }),
-    mod("receivingAnswers").createReceivingAnswers({ auth, send, log }),
-    mod("sellerRequests").createSellerRequests({ auth, send, log }),
-    mod("sellerJournal").createSellerJournal({ auth, send, log }),
-    mod("deskBadges").createDeskBadges({ auth, send, log, limits }),
-    mod("company").createCompanyLookup({ auth, send, log, token: undefined }),
-    mod("orgName").createOrgName({ auth, send }),
-    mod("plan").createPlan({ auth, db: admin, send, log }),
-    mod("connectors").createConnectors({ auth, send, log, secretKey, pull, fetchImpl }),
-    mod("chat").createChat({ auth, realtime, send, log }),
-  ];
-  cookieName = auth.cookieName;
-  const cabinet = {
-    handle: async (req, res, url) => {
-      for (const p of parts) if (await p.handle(req, res, url)) return true;
-      return false;
-    },
-  };
-  server = http.createServer(
-    createApp({
-      cfg: { ...cfg, rateCapacity: 5000, ratePerMinute: 5000 },
-      db: {},
-      mail: {},
-      cabinet,
-      log,
-    }),
-  );
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${server.address().port}`;
+  stand = await startStand({ origin: "https://u-klad.ru" });
+  ({ call, post, snap } = stand);
 });
 
 after(async () => {
   if (SKIP) return;
-  server.closeAllConnections();
-  await new Promise((r) => server.close(r));
-  await db.teardown();
+  await stand.stop();
 });
-
-async function call(method, path, { body, cookie, org, ip = "10.9.0.1" } = {}) {
-  const res = await fetch(base + path, {
-    method,
-    headers: {
-      Origin: ORIGIN,
-      "X-Forwarded-For": ip,
-      ...(body ? { "Content-Type": "application/json" } : {}),
-      ...(cookie ? { Cookie: `${cookieName}=${cookie}` } : {}),
-      ...(org ? { "X-Uklad-Org": org } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const text = await res.text();
-  let json = null;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    // не JSON — оставим текст
-  }
-  return { status: res.status, json, text, res };
-}
-const post = (path, o) => call("POST", path, o);
-const cookieOf = (res) =>
-  new RegExp(`${cookieName}=([^;]*)`).exec(res.headers.get("set-cookie"))[1];
-
-async function lastMail(to) {
-  for (let i = 0; i < 100; i++) {
-    const m = sent.findLast((x) => x.to === to);
-    if (m) return m;
-    await new Promise((r) => setTimeout(r, 10));
-  }
-  throw new Error(`письма для ${to} нет`);
-}
-const tokenIn = (mail) => /#invite=([A-Za-z0-9_-]{43})/.exec(mail.text)[1];
-
-async function owner(email, ip) {
-  const body = { email, password: PW, kind: "warehouse", consent: true };
-  assert.equal((await post("/api/auth/register", { body, ip })).status, 202);
-  const code = /^(\d{6})/.exec((await lastMail(email)).subject)[1];
-  const r = await post("/api/auth/verify", { body: { email, code }, ip });
-  return { cookie: cookieOf(r.res), org: r.json.orgId, ip, email };
-}
-
-async function join(boss, email, body) {
-  const inv = await post("/api/team/invite", { ...boss, body: { email, ...body } });
-  assert.equal(inv.status, 200, `${email}: ${inv.text}`);
-  const token = tokenIn(await lastMail(email));
-  const acc = await post("/api/auth/invite/accept", {
-    body: { token, password: PW, consent: true },
-    ip: boss.ip,
-  });
-  assert.equal(acc.status, 200, `${email}: ${acc.text}`);
-  return { cookie: cookieOf(acc.res), org: acc.json.orgId, ip: boss.ip, email };
-}
-
-const wh = (id, name, partners, staff) => ({
-  id,
-  name,
-  floors: [{ id: `fl-${id}`, name: "Этаж 1", modules: [] }],
-  staff,
-  partners,
-});
-
-/**
- * Компания А. Метки: `MARKW1` — первый склад, `MARKW2` — второй, `MARKP` —
- * другой продавец первого склада (не тот, что вошёл), `MARKB` — компания Б.
- */
-const cabinetA = () => ({
-  warehouse: wh(
-    "w1",
-    "Склад MARKW1",
-    [
-      { id: "ptr-r", name: "Ромашка" },
-      { id: "ptr-p", name: "Партнёр MARKP" },
-    ],
-    [{ id: "st-w1", name: "Сотрудник MARKW1" }],
-  ),
-  otherWarehouses: [
-    wh(
-      "w2",
-      "Склад MARKW2",
-      [{ id: "ptr-x", name: "Партнёр MARKW2" }],
-      [{ id: "st-w2", name: "Сотрудник MARKW2" }],
-    ),
-  ],
-  activeFloorId: "fl-w1",
-  account: { name: "ООО Своё", inn: "7700000000" },
-  products: [
-    { id: "p1", name: "Мыло", sku: "R-1", warehouseId: "w1", partnerId: "ptr-r" },
-    { id: "p3", name: "Товар MARKP", sku: "MARKP-1", warehouseId: "w1", partnerId: "ptr-p" },
-    { id: "p2", name: "Товар MARKW2", sku: "MARKW2-1", warehouseId: "w2", partnerId: "ptr-x" },
-  ],
-  placements: {},
-  boxes: [{ id: "box-1", lines: [{ productId: "p1", qty: 5 }] }],
-});
-
-const cabinetB = () => ({
-  warehouse: wh(
-    "wb",
-    "Склад MARKB",
-    [{ id: "ptr-b", name: "Партнёр MARKB" }],
-    [{ id: "st-b", name: "Сотрудник MARKB" }],
-  ),
-  activeFloorId: "fl-wb",
-  account: { name: "ООО MARKB", inn: "7800000000" },
-  products: [{ id: "pb", name: "Товар MARKB", sku: "MARKB-1", warehouseId: "wb" }],
-  placements: {},
-});
-
-const snap = async (who) => (await call("GET", "/api/cabinet/snapshot", who)).json?.snapshot;
-
-async function writeCabinet(who, data) {
-  const cur = await snap(who);
-  const r = await post("/api/cabinet/snapshot", {
-    ...who,
-    body: { version: cur?.version ?? 0, format: 8, data },
-  });
-  assert.equal(r.status, 200, r.text);
-}
-
-/** Подключение площадки: метка — в названии. */
-async function connector(who, label, warehouseId) {
-  const body = { system: "wildberries", label, token: "t-0123456789", warehouseId };
-  const r = await post("/api/connectors/save", { ...who, body });
-  assert.equal(r.status, 200, r.text);
-  return r.json.id;
-}
-
-/** Переписка владельца с одним человеком: метка — в названии и сообщении. */
-async function conversation(who, memberId, title) {
-  const r = await post("/api/chat/conversations", {
-    ...who,
-    body: { title, memberIds: [memberId] },
-  });
-  assert.equal(r.status, 201, r.text);
-  const { id } = r.json;
-  const m = await post("/api/chat/messages", {
-    ...who,
-    body: { conversationId: id, body: `Текст ${title}` },
-  });
-  assert.ok(m.status === 200 || m.status === 201, m.text);
-  return id;
-}
 
 let W;
 /** Мир один на файл: две компании, все роли, метки во всех доменах. */
-const world = () => (W ??= build());
-async function build() {
-  const own = await owner("own-a@example.com", "10.9.1.1");
-  await writeCabinet(own, cabinetA());
-  const team = (await call("GET", "/api/team", own)).json;
-  const role = (name, ref) => team.roles.find((r) => r.name === name && r.warehouseRef === ref).id;
-  const at = (name, ref = "w1") => ({ roleId: role(name, ref), warehouseRef: ref });
-  const people = {
-    owner: own,
-    chief: await join(own, "chief-a@example.com", at("Начальник склада")),
-    shift: await join(own, "shift-a@example.com", at("Старший смены")),
-    area: await join(own, "area-a@example.com", at("Старший участка")),
-    keeper: await join(own, "keeper-a@example.com", at("Кладовщик / оператор")),
-    seller: await join(own, "seller-a@example.com", { warehouseRef: "w1", partnerRef: "ptr-r" }),
-    chief2: await join(own, "chief2-a@example.com", at("Начальник склада", "w2")),
-  };
-  const ownB = await owner("own-b@example.com", "10.9.2.1");
-  await writeCabinet(ownB, cabinetB());
-  const members = (await call("GET", "/api/team", own)).json.members;
-  const memberId = (email) => members.find((m) => m.email === email).id;
-  const conn = {
-    w1: await connector(own, "Магазин MARKW1", "w1"),
-    w2: await connector(own, "Магазин MARKW2", "w2"),
-    b: await connector(ownB, "Магазин MARKB"),
-  };
-  const membersB = (await call("GET", "/api/team", ownB)).json.members;
-  const chats = {
-    w2: await conversation(own, memberId("chief2-a@example.com"), "MARKW2"),
-    b: await conversation(ownB, membersB[0].id, "MARKB"),
-  };
-  // Правка второго склада его начальником — строки журнала с меткой.
-  const v2 = await snap(people.chief2);
-  const edited = {
-    ...v2.data,
-    products: v2.data.products.map((x) => (x.id === "p2" ? { ...x, name: "Товар MARKW2 v2" } : x)),
-  };
-  const put = await post("/api/cabinet/snapshot", {
-    ...people.chief2,
-    body: { version: v2.version, format: 8, data: edited },
-  });
-  assert.equal(put.status, 200, put.text);
-  const roleB = (await call("GET", "/api/team", ownB)).json.roles[0].id;
-  // Копия кабинета для «загрузить копию» — настоящая, а не пустая.
-  const copy = (await snap(own)).data;
-  return { people, ownB, memberId, conn, chats, roleB, role, copy };
-}
+const world = () => (W ??= buildWorld(stand));
 
 /**
  * Итог прогона по строкам — для отчёта «проверенные сочетания»:
@@ -296,20 +41,6 @@ after(async () => {
     await writeFile(process.env.MATRIX_OUT, JSON.stringify(report, null, 1));
   }
 });
-
-/** Какие метки кому видны: остальные — утечка. */
-const SEES = {
-  owner: ["MARKW1", "MARKW2", "MARKP"],
-  chief: ["MARKW1", "MARKP"],
-  shift: ["MARKW1", "MARKP"],
-  area: ["MARKW1", "MARKP"],
-  keeper: ["MARKW1", "MARKP"],
-  // Продавец видит свой склад, но не чужого продавца на нём.
-  seller: ["MARKW1"],
-  chief2: ["MARKW2"],
-  ownB: ["MARKB"],
-};
-const MARKS = ["MARKW1", "MARKW2", "MARKP", "MARKB"];
 
 /** Все маршруты чтения кабинета; у кого нужен склад — с ним. */
 const READS = [

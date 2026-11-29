@@ -11,7 +11,7 @@ import {
   type Snapshot,
 } from "../data/snapshotRepository";
 import { planRepository } from "../data/planRepository";
-import { readLocal, writeLocal } from "../safeStorage";
+import { readLocal, removeLocal, writeLocal } from "../safeStorage";
 import { readSaved, writeSaved } from "./persistStorage";
 import { PERSIST_KEY, PERSIST_VERSION, persistedState, useEditor } from "./index";
 import { blankWarehouse } from "./seed";
@@ -54,9 +54,17 @@ import { nowMs } from "../utils";
  * замене копии остаётся своей.
  */
 
-/** Пометка синхронизации: чья копия, какой версии, есть ли незаписанное. */
+/**
+ * Пометка синхронизации: чья копия, какой версии, есть ли незаписанное.
+ * «Чья» — компания и почта вошедшего: в одной компании люди видят разное
+ * (сервер режет снимок по складу и разделам), а версия у снимка общая. По
+ * одной компании копия владельца на общем компьютере доставалась следующему
+ * вошедшему — начальнику другого склада (`e2e/server/roles.spec.ts`).
+ */
 interface SyncMeta {
   orgId: string;
+  /** Почта вошедшего, строчными. Нет — копия с прошлой версии, считаем чужой. */
+  email?: string;
   version: number;
   dirty: boolean;
 }
@@ -146,7 +154,12 @@ function readMeta(): SyncMeta | null {
   try {
     const raw = JSON.parse(readLocal(SYNC_KEY) ?? "null") as Partial<SyncMeta> | null;
     if (!raw || typeof raw.orgId !== "string" || typeof raw.version !== "number") return null;
-    return { orgId: raw.orgId, version: raw.version, dirty: raw.dirty === true };
+    return {
+      orgId: raw.orgId,
+      ...(typeof raw.email === "string" ? { email: raw.email } : {}),
+      version: raw.version,
+      dirty: raw.dirty === true,
+    };
   } catch {
     return null;
   }
@@ -324,6 +337,9 @@ export function resyncDesk(): Promise<void> {
  */
 export function startServerSync(orgId: string): () => void {
   setApiOrg(orgId);
+  const email = (useEditor.getState().session.user.email ?? "").trim().toLowerCase();
+  /** Копия этого человека в этой компании, а не чья-то ещё на том же устройстве. */
+  const mine = (m: SyncMeta | null): m is SyncMeta => m?.orgId === orgId && m.email === email;
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   // Запись назначена и ещё не началась: при уходе со страницы её пора отправить.
@@ -371,11 +387,12 @@ export function startServerSync(orgId: string): () => void {
     // компания): показать её под этим входом нельзя — человек принял бы
     // демо-склады за свои. Пустой кабинет, и запись не идёт.
     const meta = readMeta();
-    if (meta?.orgId !== orgId) {
+    if (!mine(meta)) {
       // Отказ повторится после перезагрузки — тогда человек его и увидит.
       const current = persistedState(useEditor.getState());
       return replaceWith(blankCabinet(current, current.session.user.email), PERSIST_VERSION, {
         orgId,
+        email,
         version: 0,
         dirty: false,
       });
@@ -396,7 +413,7 @@ export function startServerSync(orgId: string): () => void {
     queued = false;
     inflight = inLane(async () => {
       const meta = readMeta();
-      if (stopped || !booted || !meta || meta.orgId !== orgId) return false;
+      if (stopped || !booted || !mine(meta)) return false;
       if (desk) return true;
       const data = companyPart(persistedState(useEditor.getState()));
       const text = JSON.stringify(data);
@@ -461,7 +478,7 @@ export function startServerSync(orgId: string): () => void {
       lastSent = text;
       base = { version: res.data.saved, split: next, data };
       rebases = 0;
-      writeMeta({ orgId, version: res.data.saved, dirty: false });
+      writeMeta({ orgId, email, version: res.data.saved, dirty: false });
       return true;
     }).finally(() => {
       inflight = null;
@@ -491,7 +508,7 @@ export function startServerSync(orgId: string): () => void {
     };
     useEditor.setState(keep(persisted, useEditor.getState()), true);
     base = { version: snap.version, split: splitCabinet(snap.data), data: snap.data };
-    writeMeta({ orgId, version: snap.version, dirty: true });
+    writeMeta({ orgId, email, version: snap.version, dirty: true });
     if (merged.lost > 0) useEditor.getState().notify("warning", "sync.rebaseLost");
     schedule(0);
     return true;
@@ -518,6 +535,13 @@ export function startServerSync(orgId: string): () => void {
     // пометки (работа до первого входа на этом устройстве) перед заменой
     // откладываем: это может быть единственная их копия.
     const deferIfNeeded = () => {
+      // Копия другого человека (вход кончился, сел следующий) — не наша
+      // работа: отложить её значило бы отдать её на скачивание этому входу.
+      // Заодно уходит и отложенная раньше: она лежала здесь при том входе.
+      if (meta?.orgId && !mine(meta)) {
+        removeLocal(BEFORE_SYNC_KEY);
+        return;
+      }
       if (meta && !meta.dirty) return;
       try {
         writeSaved(
@@ -539,7 +563,7 @@ export function startServerSync(orgId: string): () => void {
     if (!snap) {
       // На сервере пусто. Своя работа в браузере — отправляем её; чужая
       // (демо или другая компания) — начинаем с пустого склада.
-      if (meta?.orgId === orgId) {
+      if (mine(meta)) {
         writeMeta({ ...meta, version: 0, dirty: true });
         booted = true;
         void flush();
@@ -547,10 +571,10 @@ export function startServerSync(orgId: string): () => void {
       }
       deferIfNeeded();
       const blank = blankCabinet(current, current.session.user.email);
-      return replaceWith(blank, PERSIST_VERSION, { orgId, version: 0, dirty: true });
+      return replaceWith(blank, PERSIST_VERSION, { orgId, email, version: 0, dirty: true });
     }
 
-    if ((snap.desk || (snap.viewer && !scoped)) && meta?.orgId === orgId) {
+    if ((snap.desk || (snap.viewer && !scoped)) && mine(meta)) {
       // Стол копию не пишет, поэтому «незаписанного» у него нет.
       desk = true;
       booted = true;
@@ -559,7 +583,7 @@ export function startServerSync(orgId: string): () => void {
       return;
     }
 
-    if (meta?.orgId === orgId && meta.version === snap.version) {
+    if (mine(meta) && meta.version === snap.version) {
       // Незаписанное с прошлого раза сравниваем с тем, что на сервере, а не
       // с собой — иначе оно так и не уйдёт.
       lastSent = meta.dirty ? JSON.stringify(snap.data) : JSON.stringify(companyPart(current));
@@ -575,7 +599,7 @@ export function startServerSync(orgId: string): () => void {
     // «Кирилл» из демо — чужое имя и почта в настоящем аккаунте, поэтому
     // профиль чужой копии берёт имя и почту из сессии.
     const device = devicePart(current);
-    if (meta?.orgId !== orgId) {
+    if (!mine(meta)) {
       device.profile = {
         ...current.profile,
         name: current.session.user.name ?? "",
@@ -584,6 +608,7 @@ export function startServerSync(orgId: string): () => void {
     }
     replaceWith({ ...snap.data, integrations, ...device }, snap.format, {
       orgId,
+      email,
       version: snap.version,
       dirty: false,
     });
@@ -598,7 +623,7 @@ export function startServerSync(orgId: string): () => void {
     if (deskOps.pending().count > 0) return false;
     if (snap.format !== PERSIST_VERSION) {
       // Другая версия формата: нужны миграции, их проходит только загрузка.
-      replaceWith(snap.data, snap.format, { orgId, version: snap.version, dirty: false });
+      replaceWith(snap.data, snap.format, { orgId, email, version: snap.version, dirty: false });
       return true;
     }
     const current = persistedState(useEditor.getState());
@@ -612,7 +637,7 @@ export function startServerSync(orgId: string): () => void {
     const merge = persistMerge();
     if (!merge) return false;
     useEditor.setState(merge(persisted, useEditor.getState()), true);
-    writeMeta({ orgId, version: snap.version, dirty: false });
+    writeMeta({ orgId, email, version: snap.version, dirty: false });
     needsResync = false;
     return true;
   };
@@ -628,7 +653,7 @@ export function startServerSync(orgId: string): () => void {
     if (deskOps.pending().count > 0) return;
     if (!needsResync) {
       const meta = readMeta();
-      if (!v.ok || v.data.version === null || !meta || meta.orgId !== orgId) return;
+      if (!v.ok || v.data.version === null || !mine(meta)) return;
       if (meta.version === v.data.version) return;
     }
     const res = await snapshotRepository.load();
@@ -651,7 +676,7 @@ export function startServerSync(orgId: string): () => void {
   const liveTick = async () => {
     if (stopped || desk || !booted || inflight) return;
     const meta = readMeta();
-    if (!meta || meta.orgId !== orgId) return;
+    if (!mine(meta)) return;
     const v = await snapshotRepository.liveVersion();
     if (stopped || !v.ok || v.data === null || v.data === meta.version) return;
     if (meta.dirty) {
@@ -680,7 +705,7 @@ export function startServerSync(orgId: string): () => void {
     markReadOnly(snap.viewer === true, snap.writable);
     base = { version: snap.version, split: splitCabinet(snap.data), data: snap.data };
     lastSent = JSON.stringify(companyPart(persistedState(useEditor.getState())));
-    writeMeta({ orgId, version: snap.version, dirty: false });
+    writeMeta({ orgId, email, version: snap.version, dirty: false });
   };
   const liveTimer = setInterval(() => {
     if (document.visibilityState === "visible") void inLane(liveTick);
@@ -691,7 +716,7 @@ export function startServerSync(orgId: string): () => void {
   const unsubscribe = useEditor.subscribe(() => {
     if (!booted || desk) return;
     const meta = readMeta();
-    if (meta && meta.orgId === orgId && !meta.dirty) writeMeta({ ...meta, dirty: true });
+    if (mine(meta) && !meta.dirty) writeMeta({ ...meta, dirty: true });
     schedule();
   });
 
