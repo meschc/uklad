@@ -20,10 +20,14 @@ export function CodeTail({ code, className }: { code: string; className?: string
   );
 }
 
-/** Сообщение, в котором коды показаны через `CodeTail`. */
+/**
+ * Сообщение, в котором коды показаны через `CodeTail`. Обёрнуто в один
+ * `span`: у баннеров стола родитель — flex, и без обёртки каждый кусок
+ * фразы становился своей колонкой («Короб | UK-BOX-7 | ушёл старшему»).
+ */
 export function CodeText({ text }: { text: string }) {
   return (
-    <>
+    <span className="min-w-0">
       {splitCodes(text).map((p, i) =>
         typeof p === "string" ? (
           <Fragment key={i}>{p}</Fragment>
@@ -31,6 +35,6 @@ export function CodeText({ text }: { text: string }) {
           <CodeTail key={i} code={p.code} />
         ),
       )}
-    </>
+    </span>
   );
 }

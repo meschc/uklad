@@ -436,6 +436,9 @@ export const ru = {
   "pick.tote.busy": "В этом коробе лежит товар не из сборки — возьмите пустую тару",
   "pick.tote.otherSeller": "В этой таре товар другого продавца — возьмите другую тару",
   "pick.tote.otherTarget": "В этой таре заказ на другое назначение — возьмите другую тару",
+  "pick.tote.started": "Эту заявку уже собирают в тару {code} — возьмите её",
+  "pick.tote.startedLost":
+    "Эту заявку начали собирать в тару, которой больше нет. Позовите старшего",
   "pick.tote.ok": "Собираем в тару {code}",
   "pick.tote.current": "Тара {code}",
   "pick.tote.change": "Сменить тару",
@@ -939,6 +942,9 @@ export const en: Record<keyof typeof ru, string> = {
   "pick.tote.otherSeller": "This tote holds another seller's goods — take a different tote",
   "pick.tote.otherTarget":
     "This tote holds an order for another destination — take a different tote",
+  "pick.tote.started": "This order is already being picked into tote {code} — take that one",
+  "pick.tote.startedLost":
+    "This order was started in a tote that no longer exists. Call your shift lead",
   "pick.tote.ok": "Picking into tote {code}",
   "pick.tote.current": "Tote {code}",
   "pick.tote.change": "Change tote",
