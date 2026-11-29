@@ -1,7 +1,6 @@
 import { backupFileName, makeBackup, parseBackup } from "../backup";
 import { PERSIST_KEY, PERSIST_VERSION, persistedState } from "../store";
 import { writeSaved } from "../store/persistStorage";
-import { featuresOf } from "../tariff";
 import { companyPart } from "../store/serverSync";
 import type { MsgKey } from "../i18n";
 import { apiRequest } from "./api";
@@ -10,9 +9,8 @@ import { attempt, fail, ok, type Result } from "./result";
 
 /**
  * Резервные копии (тарифы на сайте, группа «Данные»). Архив собирается и
- * восстанавливается в браузере; копия на почту — шов под сервер: сегодня
- * сохраняется только согласие на неё, письма начнёт слать сервер, и экраны
- * при этом не изменятся.
+ * восстанавливается в браузере. Копии на почту нет (Кирилл 29.11: «на почту
+ * не будем класть»): свой архив человек скачивает сам по напоминанию.
  */
 export interface BackupRepository {
   /** Собрать архив и отметить копию сделанной. Скачивание — дело экрана. */
@@ -30,10 +28,6 @@ export interface BackupRepository {
    * этого скачивает экран, перезагрузку — тоже экран.
    */
   restoreOnServer: (text: string) => Promise<Result<void>>;
-  /** Включить или выключить еженедельную копию на почту. */
-  setWeeklyEmail: (on: boolean) => Promise<Result<void>>;
-  /** Отправить копию на почту сейчас. Без сервера — честный отказ. */
-  sendByEmail: () => Promise<Result<void>>;
 }
 
 /** Куда пишется восстановленный архив — подменяется в тестах. */
@@ -79,14 +73,6 @@ export function createBackupRepository(
       }, "backup.err.write");
     },
 
-    setWeeklyEmail: async (on) => {
-      const s = port.get();
-      if (on && !featuresOf(s.subscription).weeklyEmailBackup) {
-        return fail("backup.err.tariff");
-      }
-      return attempt(() => s.updateBackupSettings({ emailWeekly: on }));
-    },
-
     restoreOnServer: async (text) => {
       const parsed = parseBackup(text, PERSIST_VERSION);
       if (!parsed.ok) return fail(parsed.error);
@@ -102,8 +88,6 @@ export function createBackupRepository(
       const { status, body } = res.data;
       return status === 200 ? ok(undefined) : fail(restoreError(status, body.error));
     },
-
-    sendByEmail: async () => fail("backup.err.noServer"),
   };
 }
 

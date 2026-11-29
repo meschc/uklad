@@ -51,12 +51,12 @@ describe("readFeatures", () => {
   it("переводит ключи админки в функции кабинета: ручное включение побеждает тариф", () => {
     const f = readFeatures({
       tariff: "start",
-      features: { analytics_full: true, weekly_backup: false, personal_manager: false },
+      features: { analytics_full: true, personal_manager: false },
       payment: { readOnly: true },
     });
     expect(f).toEqual({
       tariff: "start",
-      features: { fullAnalytics: true, personalManager: false, weeklyEmailBackup: false },
+      features: { fullAnalytics: true, personalManager: false },
       readOnly: true,
       warehouseLimit: null,
     });

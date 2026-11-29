@@ -1,13 +1,12 @@
 import { useRef, useState } from "react";
-import { BellRing, FileInput, FileOutput, Mail } from "lucide-react";
+import { BellRing, FileInput, FileOutput } from "lucide-react";
 import { useEditor, PERSIST_VERSION } from "@/lib/store";
 import { OWNER_PERM } from "@/lib/permModules";
 import { flushServerSync } from "@/lib/store/serverSync";
 import { backupRepository } from "@/lib/data";
 import { parseBackup } from "@/lib/backup";
-import { REMIND_OPTIONS, featuresOf } from "@/lib/tariff";
+import { REMIND_OPTIONS } from "@/lib/tariff";
 import { useCommand } from "@/lib/useCommand";
-import { TariffLock } from "@/components/tariff/TariffLock";
 import { useT, type MsgKey } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
@@ -16,12 +15,14 @@ import { downloadBackup } from "./backupDownload";
 import { FieldError } from "@/components/ui/field";
 
 /**
- * Резервная копия: скачать архив, восстановить из него, срок напоминания и
- * копия на почту. Восстановление стирает текущие данные, поэтому в два шага:
- * сначала файл разбирается и показывается его дата, потом подтверждение.
+ * Резервная копия: скачать архив, восстановить из него и срок напоминания.
+ * Восстановление стирает текущие данные, поэтому в два шага: сначала файл
+ * разбирается и показывается его дата, потом подтверждение.
  *
- * С сервером напоминания и письма не нужны (Кирилл 23.11): копию всех данных
- * сервер делает сам каждую ночь. Восстановление с сервером (Кирилл 27.11:
+ * Копии на почту нет (Кирилл 29.11: «на почту не будем класть»). Напоминание
+ * скачать архив — и с сервером тоже (Кирилл 29.11, вместо решения 23.11):
+ * ночные копии сервера лежат у нас, а свой архив на компьютере нужен на
+ * случай, если сервер станет недоступен. Восстановление с сервером (Кирилл 27.11:
  * «экспорт есть, а импорта нет») — только у владельца: копия заменяет
  * кабинет компании на сервере (`restoreOnServer`), поэтому перед заменой
  * кабинет сам скачивает архив текущих данных — из него можно вернуть как было.
@@ -32,8 +33,6 @@ const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
 export function BackupSection() {
   const t = useT();
   const backup = useEditor((s) => s.subscription.backup);
-  const canEmail = useEditor((s) => featuresOf(s.subscription).weeklyEmailBackup);
-  const email = useEditor((s) => s.profile.email);
   const update = useEditor((s) => s.updateBackupSettings);
   const fileRef = useRef<HTMLInputElement>(null);
   const onServer = useEditor((s) => s.session.source === "server");
@@ -54,7 +53,6 @@ export function BackupSection() {
     },
     { exclusive: true },
   );
-  const weekly = useCommand(backupRepository.setWeeklyEmail);
 
   /** Разобранный, но ещё не подтверждённый архив. */
   const [pending, setPending] = useState<{ text: string; createdAt: string } | null>(null);
@@ -161,45 +159,18 @@ export function BackupSection() {
         </Row>
       )}
 
-      {onServer ? (
-        <p className="py-3 text-xs text-muted-foreground">{t("backup.serverNote")}</p>
-      ) : (
-        <>
-          <Row icon={<BellRing className="size-4" />} label={t("backup.remind")}>
-            <Segmented<string>
-              value={String(backup.remindEveryDays)}
-              onChange={(v) => update({ remindEveryDays: Number(v), snoozedUntil: undefined })}
-              options={REMIND_OPTIONS.map((d) => ({
-                value: String(d),
-                label: t(`backup.remind.${d}`),
-              }))}
-            />
-          </Row>
+      <Row icon={<BellRing className="size-4" />} label={t("backup.remind")}>
+        <Segmented<string>
+          value={String(backup.remindEveryDays)}
+          onChange={(v) => update({ remindEveryDays: Number(v), snoozedUntil: undefined })}
+          options={REMIND_OPTIONS.map((d) => ({
+            value: String(d),
+            label: t(`backup.remind.${d}`),
+          }))}
+        />
+      </Row>
 
-          <div className="flex flex-col gap-1.5">
-            <Row icon={<Mail className="size-4" />} label={t("backup.email")}>
-              {canEmail ? (
-                <Segmented<"on" | "off">
-                  value={backup.emailWeekly ? "on" : "off"}
-                  onChange={(v) => void weekly.run(v === "on")}
-                  options={[
-                    { value: "off", label: t("backup.email.off") },
-                    { value: "on", label: t("backup.email.on") },
-                  ]}
-                />
-              ) : (
-                <TariffLock feature="weeklyEmailBackup" />
-              )}
-            </Row>
-            {weekly.error && <FieldError className="pb-3">{t(weekly.error)}</FieldError>}
-            {canEmail && backup.emailWeekly && (
-              <p className="pb-3 text-xs text-muted-foreground">
-                {t("backup.emailNote", { email })}
-              </p>
-            )}
-          </div>
-        </>
-      )}
+      {onServer && <p className="py-3 text-xs text-muted-foreground">{t("backup.serverNote")}</p>}
     </div>
   );
 }

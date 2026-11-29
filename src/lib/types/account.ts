@@ -171,8 +171,6 @@ export interface BackupSettings {
   lastBackupAt?: number;
   /** «Напомнить позже» откладывает напоминание до этого момента (мс). */
   snoozedUntil?: number;
-  /** Еженедельная копия на почту — только «Склад» и «Оператор». */
-  emailWeekly: boolean;
 }
 
 export interface Subscription {

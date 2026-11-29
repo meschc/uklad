@@ -21,7 +21,7 @@ function setup(tariff: "operator" | "warehouse" | "start" = "warehouse") {
   const state = {
     warehouse: { id: "w1", name: "Склад", floors: [] },
     warehouseData: { w2: { requests: [{ id: "r1" }] } },
-    subscription: { tariff, backup: { remindEveryDays: 7, emailWeekly: false } },
+    subscription: { tariff, backup: { remindEveryDays: 7 } },
     markBackupDone,
     updateBackupSettings,
   } as unknown as EditorState;
@@ -79,22 +79,5 @@ describe("createBackupRepository", () => {
     const { repo, writes } = setup();
     expect(await repo.restoreArchive(text)).toEqual({ ok: false, error });
     expect(writes).toHaveLength(0);
-  });
-
-  it("копию на почту не включить на тарифе без неё", async () => {
-    const { repo, updateBackupSettings } = setup("start");
-    expect(await repo.setWeeklyEmail(true)).toEqual({ ok: false, error: "backup.err.tariff" });
-    expect(updateBackupSettings).not.toHaveBeenCalled();
-  });
-
-  it("на «Складе» копия на почту включается", async () => {
-    const { repo, updateBackupSettings } = setup("warehouse");
-    expect((await repo.setWeeklyEmail(true)).ok).toBe(true);
-    expect(updateBackupSettings).toHaveBeenCalledWith({ emailWeekly: true });
-  });
-
-  it("отправка на почту без сервера — честный отказ", async () => {
-    const { repo } = setup();
-    expect(await repo.sendByEmail()).toEqual({ ok: false, error: "backup.err.noServer" });
   });
 });

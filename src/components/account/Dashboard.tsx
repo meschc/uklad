@@ -2,7 +2,7 @@ import { UkladAppTile } from "@/components/brand/UkladLockup";
 import { useIsDark } from "@/lib/useIsDark";
 import { useState } from "react";
 import { ArrowRight, Info, LogOut, MapPin, Moon, Pencil, Plus, Settings, Sun } from "lucide-react";
-import { selectRole, useEditor } from "@/lib/store";
+import { selectIsOwner, selectRole, useEditor } from "@/lib/store";
 import { authRepository } from "@/lib/data/authRepository";
 import { leaveServerSession } from "@/lib/store/leave";
 import { BackupReminder } from "./BackupReminder";
@@ -67,7 +67,7 @@ export function Dashboard() {
   // а кнопка „Выйти“ должна быть»). Писать он всё равно ничего не может.
   const viewer = useEditor((s) => s.session.readOnly === true);
   const readOnly = seller || viewer;
-  const onServer = useEditor((s) => s.session.source === "server");
+  const owner = useEditor(selectIsOwner);
   const t = useT();
   const logout = async () => {
     const res = await authRepository.logout();
@@ -151,9 +151,10 @@ export function Dashboard() {
         <DeletionBanner />
         <IntroCard />
 
-        {/* Пока складов нет, копировать нечего. С сервером копии делает он сам
-            каждую ночь — «скачайте копию» там только пугает (ревизия 14.11). */}
-        {!readOnly && !onServer && warehouses.length > 0 && <BackupReminder />}
+        {/* Пока складов нет, копировать нечего. С сервером — только владельцу
+            (Кирилл 29.11: свой архив должен быть у каждого кабинета, мало ли
+            что будет с серверами); срок и архив — его дело, как и тариф. */}
+        {!readOnly && owner && warehouses.length > 0 && <BackupReminder />}
 
         {/* Список складов — карточки в стиле проектов Figma */}
         <section>

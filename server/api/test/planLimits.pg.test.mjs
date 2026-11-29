@@ -196,7 +196,7 @@ test("функции тарифа с ручным включением из ад
   assert.equal(r.status, 200);
   assert.equal(r.json.tariff, "start");
   assert.equal(r.json.features.analytics_full, true, "включено вручную");
-  assert.equal(r.json.features.weekly_backup, false, "на «Старте» нет");
+  assert.equal(r.json.features.migration_help, false, "на «Старте» нет");
   assert.equal(r.json.limits.staff, 10);
   assert.equal(r.json.payment.readOnly, false);
   assert.equal((await call("GET", "/api/company/features", {})).status, 401);
