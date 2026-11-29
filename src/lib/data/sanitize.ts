@@ -3,6 +3,7 @@ import {
   isExpectedShipment,
   isPallet,
   isProduct,
+  fixProduct,
   isReceivingEvent,
   isRequest,
   isDevice,
@@ -26,9 +27,12 @@ import {
  * список сознательно короткий, только то, что реально ломает экраны.
  */
 
-/** Домены, которые проверяем: ключ состояния → проверка формы записи. */
-const CHECKED: { key: string; guard: Guard<unknown> }[] = [
-  { key: "products", guard: isProduct as Guard<unknown> },
+/**
+ * Домены, которые проверяем: ключ состояния → проверка формы записи.
+ * `fix` — до проверки: дописывает поля, без которых живая запись роняет экран.
+ */
+const CHECKED: { key: string; guard: Guard<unknown>; fix?: (v: unknown) => unknown }[] = [
+  { key: "products", guard: isProduct as Guard<unknown>, fix: fixProduct },
   { key: "boxes", guard: isBox as Guard<unknown> },
   { key: "pallets", guard: isPallet as Guard<unknown> },
   { key: "expectedShipments", guard: isExpectedShipment as Guard<unknown> },
@@ -44,9 +48,10 @@ const CHECKED: { key: string; guard: Guard<unknown> }[] = [
 ];
 
 function checkLists(obj: Record<string, unknown>, prefix: string) {
-  for (const { key, guard } of CHECKED) {
+  for (const { key, guard, fix } of CHECKED) {
     if (!(key in obj)) continue;
-    obj[key] = keepValid(obj[key], guard, prefix + key).items;
+    const list = fix && Array.isArray(obj[key]) ? (obj[key] as unknown[]).map(fix) : obj[key];
+    obj[key] = keepValid(list, guard, prefix + key).items;
   }
 }
 
