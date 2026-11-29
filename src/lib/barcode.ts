@@ -442,6 +442,12 @@ export interface HonestSignScan {
   gtin: string; // мок, выводится детерминированно из raw
   serial: string; // мок
   isMocked: true;
+  /**
+   * Код узнан как настоящий DataMatrix «Честного знака» (`01…21…`): серийник
+   * взят из кода и у каждой штуки свой. `false` — обычный штрихкод товара
+   * (EAN), серийник выдуман из строки и у всех штук одного товара одинаков.
+   */
+  marked: boolean;
 }
 
 /** Максимальная длина сырого кода, которую вообще принимаем к разбору. */
@@ -480,13 +486,14 @@ export function parseHonestSignMock(raw: string): HonestSignScan {
       gtin: structured[1],
       serial: structured[2],
       isMocked: true,
+      marked: true,
     };
   }
 
   const h = hashString(clean || "empty");
   const gtin = String(h).padStart(14, "0").slice(-14);
   const serial = h.toString(36).toUpperCase().padStart(6, "0").slice(-6);
-  return { raw: clean, gtin, serial, isMocked: true };
+  return { raw: clean, gtin, serial, isMocked: true, marked: false };
 }
 
 /**
