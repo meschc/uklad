@@ -535,8 +535,11 @@ function applyRecvCargo(data, body, staffRef) {
  */
 const MAX_EMPTY_TOTES = 30;
 const toteId = (eventId) => `${eventId}-t`;
+// Пустая тара со стола (`-t`) считается и на месте: иначе цикл «завести →
+// поставить пустой → завести» обходил бы потолок. Чужая пустая тара на
+// полке (товар разобрали) — обычное дело склада, её не считаем.
 const emptyTote = (data, b) =>
-  !b.address &&
+  (!b.address || String(b.id).endsWith("-t")) &&
   !b.sealed &&
   list(b.lines).every((l) => !(Number(l.qty) > 0)) &&
   !collecting(data, b.id);

@@ -47,4 +47,9 @@ test("пустой тары без места больше 30 не заводя�
   const r = applyRecvTote(data, body());
   assert.equal(r.flag, undefined);
   assert.equal(applyRecvTote(r.data, body("tote-2")).flag, "busy");
+  // Свою пустую тару поставили в ячейку — она всё равно в счёте.
+  const placedOwn = r.data.boxes.map((b) =>
+    b.id === "tote-1-t" ? { ...b, address: { floorId: "f" } } : b,
+  );
+  assert.equal(applyRecvTote({ ...r.data, boxes: placedOwn }, body("tote-2")).flag, "busy");
 });
