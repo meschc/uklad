@@ -126,4 +126,21 @@ describe("authRepository", () => {
     expect(gone).toHaveBeenCalledTimes(1);
     setUnauthorizedHandler(null);
   });
+  it("права спрашиваются в выбранной компании: без неё сервер их не отдаёт", async () => {
+    // Начальник вошёл паролем: без `?org=` сервер отвечает `current: null`,
+    // а сессия без прав — владелец. Права — только из ответа с компанией.
+    const { permissionsIn } = await load();
+    const fetch = reply(200, {
+      kind: "password",
+      orgs: [],
+      current: { orgId: "o 2", memberId: "m", warehouseId: "w", permissions: ["staff.read"] },
+    });
+    vi.stubGlobal("fetch", fetch);
+    expect(await permissionsIn("o 2")).toEqual(["staff.read"]);
+    expect(String(fetch.mock.calls[0][0])).toContain("/auth/me?org=o%202");
+    vi.stubGlobal("fetch", reply(200, { kind: "password", orgs: [], current: null }));
+    expect(await permissionsIn("o2")).toBeNull();
+    vi.stubGlobal("fetch", reply(500, { ok: false }));
+    expect(await permissionsIn("o2")).toBeNull();
+  });
 });
