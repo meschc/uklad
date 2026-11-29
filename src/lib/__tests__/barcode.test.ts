@@ -7,6 +7,7 @@ import {
   isLoadUnit,
   matchesProductCode,
   normalizeCode,
+  parseHonestSignMock,
   parseVehicle,
   toteByCode,
   vehicleCode,
@@ -200,5 +201,21 @@ describe("toteByCode", () => {
   });
   it("код товара — не тара", () => {
     expect(toteByCode(boxes, pallets, "4600000000017")).toBeNull();
+  });
+});
+
+// Прогон FBS 29.11: сборка не давала взять вторую футболку — повтор того же
+// EAN считался «той же маркированной штукой», потому что разбор придумывал
+// серийник из любой строки.
+describe("parseHonestSignMock — маркировка или обычный штрихкод", () => {
+  it("DataMatrix «Честного знака» — маркировка, серийник из кода", () => {
+    const scan = parseHonestSignMock("0104601234500017215Abc-1");
+    expect(scan.marked).toBe(true);
+    expect(scan.gtin).toBe("04601234500017");
+    expect(scan.serial).toBe("5Abc-1");
+  });
+  it("EAN-13 — не маркировка: у всех штук товара он один", () => {
+    expect(parseHonestSignMock("4601234500017").marked).toBe(false);
+    expect(parseHonestSignMock("  4601234500017 ").marked).toBe(false);
   });
 });

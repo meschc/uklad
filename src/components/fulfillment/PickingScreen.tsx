@@ -222,14 +222,15 @@ export function PickingScreen({ autoStart = false }: { autoStart?: boolean } = {
     const code = mark.raw;
     const matches =
       matchesProductCode(product, raw) ||
-      (mark ? mark.gtin.endsWith(product.barcode.slice(1)) : false);
+      (mark.marked && mark.gtin.endsWith(product.barcode.slice(1)));
     if (!matches) {
       fail("pick.item.wrong", { sku: product.sku, code });
       return;
     }
     // Маркированная единица уникальна — второй скан того же серийника это не
-    // «ещё одна штука», а промах мимо коробки.
-    if (mark?.serial) {
+    // «ещё одна штука», а промах мимо коробки. Обычный штрихкод (EAN) у всех
+    // штук одного товара один и тот же: его повтор — следующая штука.
+    if (mark.marked) {
       if (seenSerials.has(mark.serial)) {
         fail("pick.item.duplicate", { code });
         return;
