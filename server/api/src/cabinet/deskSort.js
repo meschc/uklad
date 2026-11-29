@@ -22,7 +22,8 @@ const code = (v) =>
   String(v ?? "")
     .trim()
     .toUpperCase();
-const PARCEL_RE = /^UK-(OUT|LBL|ORD)-[A-Z0-9-]{1,60}$/;
+// Подчёркивание — в коде заказа из заявки продавца (`UK-ORD-C8D7_0`, id `…_0`).
+const PARCEL_RE = /^UK-(OUT|LBL|ORD)-[A-Z0-9_-]{1,60}$/;
 const SORT_RE = /^UK-SORT-([A-Z0-9]{6})-(\d{1,5})$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,100}$/;
 const MAX_PLACES = 200;
@@ -35,13 +36,34 @@ function destKey(destination) {
   return h.toString(36).toUpperCase().padStart(6, "0").slice(-6);
 }
 
+const PLATFORM = { ozon: "Ozon", wildberries: "Wildberries", "yandex-market": "Яндекс Маркет" };
+
+/** День отгрузки по Москве, «30.11» — как `shipDay` в `src/lib/sorting.ts`. */
+function shipDay(ms) {
+  const d = new Date(ms + 3 * 3600_000);
+  const two = (n) => String(n).padStart(2, "0");
+  return `${two(d.getUTCDate())}.${two(d.getUTCMonth() + 1)}`;
+}
+
+/**
+ * Куда едет заявка — как `requestDestination` в `src/lib/sorting.ts`: своё
+ * направление, иначе у заказа площадки — площадка и день отгрузки.
+ */
+function requestDestination(r) {
+  const own = String(r.note ?? "").trim();
+  if (own) return own;
+  const platform = Object.hasOwn(PLATFORM, r.source) ? PLATFORM[r.source] : "";
+  if (!platform) return "";
+  return Number.isFinite(r.truckDate) ? `${platform} · ${shipDay(r.truckDate)}` : platform;
+}
+
 /** Направление посылки: одно на все её заявки, иначе `null`. */
 function destinationOf(box, requests) {
   const ids = new Set(Array.isArray(box.requestIds) ? box.requestIds : []);
   const dests = new Set(
     requests
       .filter((r) => ids.has(r.id))
-      .map((r) => String(r.note ?? "").trim())
+      .map(requestDestination)
       .filter(Boolean),
   );
   return dests.size === 1 ? [...dests][0] : null;

@@ -122,3 +122,25 @@ test("старший вынимает любую посылку, исполни�
   const closed = applySortClose(placed, close).data;
   assert.equal(applySortUndo(closed, undo, "stf-boss", who).flag, "late");
 });
+
+test("заказ площадки без направления сортируется по площадке и дню (прогон FBS 29.11)", () => {
+  // 30.11 00:30 по Москве. Направление — как у стола: «Ozon · 30.11». Код
+  // заказа из заявки продавца кончается на `_0` (id `…_0`) — сервер его берёт.
+  const day = Date.UTC(2026, 10, 29, 21, 30);
+  const d = {
+    requests: [
+      { id: "z1", source: "ozon", truckDate: day },
+      { id: "z2", source: "ozon", truckDate: day + 86_400_000 },
+    ],
+    outboundBoxes: [
+      { id: "o1", code: "UK-ORD-C8D7_0", requestIds: ["z1"] },
+      { id: "o2", code: "UK-ORD-Z2", requestIds: ["z2"] },
+    ],
+  };
+  const place = `UK-SORT-${key("Ozon · 30.11")}-1`;
+  assert.equal(
+    applySortPlace(d, put("uk-ord-c8d7_0", place)).data.outboundBoxes[0].sortCode,
+    place,
+  );
+  assert.equal(applySortPlace(d, put("UK-ORD-Z2", place)).flag, "mixed");
+});
