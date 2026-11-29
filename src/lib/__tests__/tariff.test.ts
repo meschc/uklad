@@ -23,9 +23,12 @@ describe("тарифы кабинета совпадают с сайтом", () 
     expect(TARIFF_IDS.map((id) => TARIFF_FEATURES[id].personalManager)).toEqual(site);
   });
 
-  it("копия на почту каждую неделю", () => {
-    const site = siteRow("Автоматическая копия каждую неделю на почту").map((c) => c === YES);
-    expect(TARIFF_IDS.map((id) => TARIFF_FEATURES[id].weeklyEmailBackup)).toEqual(site);
+  it("копию на почту сайт не обещает, пока сервер её не шлёт", () => {
+    // 29.11: письма с копией сервер не отправляет, строку с сайта сняли до
+    // решения, как отправлять (Кирилл: «отправку надо обсудить»). Вернётся
+    // отправка — вернуть строку и сверку с `weeklyEmailBackup`.
+    const rows = COMPARE.flatMap((g) => g.rows).map((r) => r.label.ru);
+    expect(rows.some((label) => /копия.*почт/i.test(label))).toBe(false);
   });
 
   it("полная аналитика", () => {

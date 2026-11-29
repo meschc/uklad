@@ -41,8 +41,8 @@ const NUMBERS: { value: string; unit: Copy; body: Copy }[] = [
   },
   {
     value: chatHours,
-    unit: ru("чат в рабочие дни"),
-    body: ru("Отвечаем по московскому времени."),
+    unit: ru("поддержка в рабочие дни"),
+    body: ru("По почте и из кабинета, по московскому времени."),
   },
 ];
 

@@ -8,27 +8,25 @@ import { BREAKDOWN, MARKET, NO, YES } from "./tariffsData";
 const T = {
   title: ru("Из чего складывается цена"),
   lead: ru(
-    "В тариф входят три системы: учёт склада, кабинет для селлеров и управление сотрудниками. По отдельности они стоят от 25 000 ₽ в месяц. В Укладе они работают вместе: селлер отправил заявку, сотрудник получил задание на сборку, остатки обновились.",
+    "В тариф входят три системы: учёт склада, кабинет для селлеров и управление сотрудниками. В Укладе они работают вместе: селлер отправил заявку, сотрудник получил задание на сборку, остатки обновились.",
   ),
   lead2: ru(
-    "Подключение бесплатное: склад загружает товары из Excel и начинает работать в тот же день. Сервер на складе и лицензии не нужны.",
+    "Подключение бесплатное: склад регистрируется и загружает товары из Excel сам, а в рабочий день после заявки мы поможем с настройкой. Сервер на складе и лицензии не нужны.",
   ),
   example: ru("Тариф «Склад», в месяц"),
-  separately: ru("Отдельно на рынке"),
   total: ru("Итого"),
-  marketTotal: ru("от 25 000 ₽"),
   ours: ru("В Укладе"),
   close: ru("Закрыть"),
   compareTitle: ru("Уклад и другие решения"),
   head: [ru("Уклад"), ru("Облачная система"), ru("Коробочная система")],
-  note: ru("Средние данные рынка"),
+  note: ru("Как сравнивали"),
   noteBody: ru(
-    "По открытым тарифам облачных и коробочных систем учёта склада для фулфилмента в России, октябрь 2026 года. Цены отдельных систем могут отличаться.",
+    "По типам систем учёта склада для фулфилмента в России, а не по отдельным компаниям. Условия конкретной системы могут отличаться.",
   ),
 };
 
 const ROW =
-  "grid grid-cols-[minmax(0,1fr)_5.5rem_6.5rem] items-start gap-x-4 sm:grid-cols-[minmax(0,1fr)_6.5rem_8rem] sm:gap-x-6";
+  "grid grid-cols-[minmax(0,1fr)_6.5rem] items-start gap-x-4 sm:grid-cols-[minmax(0,1fr)_8rem] sm:gap-x-6";
 
 /**
  * Обоснование цены и сравнение с рынком — в шторке (Кирилл, 20 окт): на
@@ -75,15 +73,12 @@ export function PriceSheet({ onClose }: { onClose: () => void }) {
           <p className="wh-muted text-base leading-relaxed">{t(T.lead)}</p>
           <p className="wh-muted mt-3 text-base leading-relaxed">{t(T.lead2)}</p>
 
-          {/* Три колонки одной ширины во всех строках: цифры Уклада и рынка
-              стоят ровными столбцами (Кирилл, 20 окт). */}
+          {/* Две колонки одной ширины во всех строках: цифры стоят ровным
+              столбцом. Колонку «отдельно на рынке» убрали 29.11: цифр рынка
+              без источника на сайте нет (Кирилл). */}
           <div className={cn(ROW, "mt-8 border-b border-[var(--wh-line)] pb-3 text-[13px]")}>
             <span className="wh-muted">{t(T.example)}</span>
             <span className="wh-muted text-right">{t(T.ours)}</span>
-            <span className="wh-muted flex items-center justify-end gap-1.5 text-right">
-              {t(T.separately)}
-              <MarketNote />
-            </span>
           </div>
           {BREAKDOWN.map((part) => (
             <div key={part.title.ru} className={cn(ROW, "border-b border-[var(--wh-line)] py-4")}>
@@ -91,21 +86,15 @@ export function PriceSheet({ onClose }: { onClose: () => void }) {
               <p className="whitespace-nowrap text-right text-[17px] tabular-nums sm:row-span-2">
                 {money(part.price)} ₽
               </p>
-              <p className="wh-muted text-right text-[15px] tabular-nums sm:row-span-2">
-                {t(part.market)}
-              </p>
               {/* На телефоне описание идёт под строкой во всю ширину, на
                   компьютере — под названием, в первой колонке. */}
-              <p className="wh-muted col-span-3 mt-1 text-[15px] sm:col-span-1">{t(part.body)}</p>
+              <p className="wh-muted col-span-2 mt-1 text-[15px] sm:col-span-1">{t(part.body)}</p>
             </div>
           ))}
           <div className={cn(ROW, "py-4 font-medium")}>
             <p className="text-[17px]">{t(T.total)}</p>
             <p className="whitespace-nowrap text-right text-[17px] tabular-nums">
               {money(total)} ₽
-            </p>
-            <p className="whitespace-nowrap text-right text-[15px] tabular-nums">
-              {t(T.marketTotal)}
             </p>
           </div>
 
