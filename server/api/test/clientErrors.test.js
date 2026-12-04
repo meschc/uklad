@@ -13,6 +13,7 @@ const {
   fingerprintOf,
   errorStore,
   createClientErrors,
+  adminLink,
 } = require("../src/clientErrors");
 const { createApp, readEnv } = require("../src/server");
 const { openDb } = require("../src/db");
@@ -142,4 +143,23 @@ test("маршрут: свой источник принят, чужой — 403
   } finally {
     await new Promise((r) => (server.close(r), server.closeAllConnections()));
   }
+});
+
+test("письмо о новой ошибке ведёт прямо на запись; для туннеля — как открыть", () => {
+  const sent = [];
+  const mail = { sendLetter: async (l) => void sent.push(l) };
+  const store = errorStore(new DatabaseSync(":memory:"));
+  const errors = createClientErrors({
+    store,
+    mail,
+    adminOrigin: "http://localhost:8081",
+    log: { error() {} },
+  });
+  const e = parseClientError(err()).error;
+  errors.accept(e, T0);
+  assert.match(sent[0].text, new RegExp(`http://localhost:8081/errors/${fingerprintOf(e)}`));
+  assert.match(sent[0].text, /admin-tunnel\.sh/);
+  assert.deepEqual(adminLink("https://admin.example.ru", "/support/7"), [
+    "Админка: https://admin.example.ru/support/7",
+  ]);
 });

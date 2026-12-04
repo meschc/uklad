@@ -36,3 +36,12 @@ export function reloadForNewBuild(now = Date.now()): boolean {
   window.location.reload();
   return true;
 }
+
+/**
+ * Ошибка вне экрана (неперехваченный промис, `window.onerror`): если это
+ * устаревший кусок сборки — перезагрузить за новой и не слать отчёт.
+ * `false` — обычная ошибка или перезагрузка только что была: тогда отчёт нужен.
+ */
+export function handledAsStaleChunk(error: unknown): boolean {
+  return isStaleChunk(error) && reloadForNewBuild();
+}

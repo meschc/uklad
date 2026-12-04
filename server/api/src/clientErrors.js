@@ -160,11 +160,26 @@ function errorStore(db) {
   };
 }
 
+/**
+ * Ссылка в админку для письма. Админка в интернет не выходит (deploy/README,
+ * «Админка»): у боевого сервера адрес — localhost через SSH-туннель, и с
+ * телефона такая ссылка не откроется. Поэтому ссылка ведёт прямо на запись,
+ * а для localhost письмо говорит, как её открыть (Кирилл 04.12).
+ */
+function adminLink(adminOrigin, path) {
+  const url = `${adminOrigin}${path}`;
+  if (!/^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(adminOrigin)) return [`Админка: ${url}`];
+  return [
+    `Админка: ${url}`,
+    "Открывается на компьютере с ключом к серверу, после deploy/admin-tunnel.sh.",
+  ];
+}
+
 function newErrorLetter(e, adminOrigin) {
   const lines = ["Новая ошибка у пользователя.", "", e.message, "", `Откуда: ${e.source}`];
   lines.push(`Экран: ${e.view || "—"}`);
   if (e.stack) lines.push("", e.stack);
-  if (adminOrigin) lines.push("", `Админка: ${adminOrigin}`);
+  if (adminOrigin) lines.push("", ...adminLink(adminOrigin, `/errors/${fingerprintOf(e)}`));
   return { subject: `Уклад: новая ошибка · ${e.view || e.source}`, text: lines.join("\n") };
 }
 
@@ -221,4 +236,4 @@ function createClientErrors({ store, mail, adminOrigin = "", log = console }) {
   return { accept, digestDue };
 }
 
-module.exports = { parseClientError, fingerprintOf, errorStore, createClientErrors };
+module.exports = { parseClientError, fingerprintOf, errorStore, createClientErrors, adminLink };
