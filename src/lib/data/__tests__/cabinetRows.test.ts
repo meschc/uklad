@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
-import { diffCabinet, splitCabinet, stableJson } from "../cabinetRows";
+import { diffCabinet, splitCabinet, stableJson, withoutOwnerValues } from "../cabinetRows";
 
 /**
  * Правка «только изменённое» считается в браузере, а применяется на сервере
@@ -121,5 +121,25 @@ describe("cabinetRows", () => {
     expect(changes.slots).toEqual([{ w: "w", d: "boxes" }]);
     expect(changes.products).toEqual([{ id: "p" }]);
     expect(changes.doc).not.toHaveProperty("products");
+  });
+});
+
+describe("withoutOwnerValues", () => {
+  it("тариф и реквизиты из правки не владельца уходят, остальное остаётся", () => {
+    // Значения справочника лежат в корне кабинета, `splitCabinet` сворачивает их.
+    const base = splitCabinet({
+      subscription: { tariff: "start" },
+      boxSeq: 741,
+      account: { inn: "1" },
+    });
+    const next = splitCabinet({
+      subscription: { tariff: "operator" },
+      boxSeq: 745,
+      account: { inn: "2" },
+    });
+    const all = diffCabinet(base, next, undefined);
+    expect(all.upsert.map((r) => r.ref).sort()).toEqual(["account", "boxSeq", "subscription"]);
+    const mine = withoutOwnerValues(all);
+    expect(mine.upsert.map((r) => r.ref)).toEqual(["boxSeq"]);
   });
 });

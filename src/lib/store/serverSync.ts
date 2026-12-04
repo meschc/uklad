@@ -1,7 +1,7 @@
 import { setApiOrg, type RequestOpts } from "../data/api";
 import { makeBackup } from "../backup";
 import { SECRET_INTEGRATION_FIELDS } from "../integrations";
-import { diffCabinet, splitCabinet, type Split } from "../data/cabinetRows";
+import { diffCabinet, splitCabinet, withoutOwnerValues, type Split } from "../data/cabinetRows";
 import { mergeCabinet } from "../data/cabinetMerge";
 import { deskOps } from "../data/opQueue";
 import {
@@ -14,6 +14,7 @@ import { planRepository } from "../data/planRepository";
 import { readLocal, removeLocal, writeLocal } from "../safeStorage";
 import { readSaved, writeSaved } from "./persistStorage";
 import { PERSIST_KEY, PERSIST_VERSION, persistedState, useEditor } from "./index";
+import { selectIsOwner } from "./session.slice";
 import { blankWarehouse } from "./seed";
 import { emptyWarehouseData } from "./warehouseData";
 import { takenHere } from "../workstation";
@@ -79,6 +80,11 @@ interface SyncMeta {
 
 const SYNC_KEY = "uklad-sync-v1";
 /** Сюда откладываются незаписанные правки, если сервер оказался новее. */
+
+/** Реквизиты и тариф в правке шлёт только владелец (`withoutOwnerValues`). */
+const ownerOnly: typeof withoutOwnerValues = (c) =>
+  selectIsOwner(useEditor.getState()) ? c : withoutOwnerValues(c);
+
 export const BEFORE_SYNC_KEY = `${PERSIST_KEY}.before-sync`;
 /** Сказать человеку после перезагрузки, что его правки отложены. */
 const NOTE_KEY = "uklad-sync-note";
@@ -464,7 +470,7 @@ export function startServerSync(orgId: string): () => void {
         ? await snapshotRepository.saveChanges(
             meta.version,
             PERSIST_VERSION,
-            diffCabinet(changes.split, next, data.products),
+            ownerOnly(diffCabinet(changes.split, next, data.products)),
             opts,
           )
         : await snapshotRepository.save(meta.version, PERSIST_VERSION, data, opts);
