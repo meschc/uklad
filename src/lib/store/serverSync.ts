@@ -418,7 +418,7 @@ export function startServerSync(orgId: string): () => void {
     // компания): показать её под этим входом нельзя — человек принял бы
     // демо-склады за свои. Пустой кабинет, и запись не идёт.
     const meta = readMeta();
-    if (!mine(meta)) {
+    if (!mine(meta) && !mineDesk(meta)) {
       // Отказ повторится после перезагрузки — тогда человек его и увидит.
       const current = persistedState(useEditor.getState());
       return replaceWith(blankCabinet(current, current.session.user.email), PERSIST_VERSION, {
@@ -603,6 +603,21 @@ export function startServerSync(orgId: string): () => void {
       deferIfNeeded();
       const blank = blankCabinet(current, current.session.user.email);
       return replaceWith(blank, PERSIST_VERSION, { orgId, email, version: 0, dirty: true });
+    }
+
+    if (snap.desk && !deskRef()) {
+      // Пропуск стола жив, а устройство из сохранения пропало (например,
+      // запись не влезла в хранилище). Пометить копию столом нечем: замена
+      // снимком крутилась бы перезагрузками по кругу. Копию — пустым
+      // кабинетом (версия 0 — уже пустой, второй раз не меняем) и ошибка.
+      if (mine(meta) && meta.version === 0) return forbid();
+      removeLocal(BEFORE_SYNC_KEY);
+      return replaceWith(blankCabinet(current, current.session.user.email), PERSIST_VERSION, {
+        orgId,
+        email,
+        version: 0,
+        dirty: false,
+      });
     }
 
     if (snap.desk && !mineDesk(meta)) {
