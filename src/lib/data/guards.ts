@@ -51,6 +51,28 @@ const isBoxLine = (v: unknown): boolean =>
 export const isProduct: Guard<Product> = (v): v is Product =>
   hasId(v) && isStr(v.name) && isStr(v.sku);
 
+/**
+ * Товар без штрихкода или категории — живая запись, а не мусор: так его
+ * пишут старый архив, сторонний клиент API или ручная правка. Выкидывать его
+ * нельзя (пропал бы товар с остатками), а экраны зовут `barcode.toLowerCase()`
+ * и `category.localeCompare()` без проверки. Поэтому строковые поля, которых
+ * нет, становятся пустой строкой — «кода нет» в смысле типа `Product`.
+ * Сервер такой товар принимает: снимок кабинета он не разбирает по полям.
+ */
+export function fixProduct(v: unknown): unknown {
+  if (!isRec(v)) return v;
+  const codesOk = v.codes === undefined || (Array.isArray(v.codes) && v.codes.every(isStr));
+  if (isStr(v.barcode) && isStr(v.category) && codesOk) return v;
+  const out: Rec = {
+    ...v,
+    barcode: isStr(v.barcode) ? v.barcode : "",
+    category: isStr(v.category) ? v.category : "",
+  };
+  if (Array.isArray(v.codes)) out.codes = v.codes.filter(isStr);
+  else delete out.codes;
+  return out;
+}
+
 export const isBox: Guard<Box> = (v): v is Box =>
   hasId(v) &&
   isStr(v.barcode) &&
