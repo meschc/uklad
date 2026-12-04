@@ -44,3 +44,6 @@ deploy/.watchdog-state
 
 # Выгрузка текстов для правки (`npm run texts:export`) — живёт в общей папке проекта, не в репо
 /texts/
+
+# История вливаний записей changes/ для образа (deploy/deploy.sh)
+.changes-history.txt

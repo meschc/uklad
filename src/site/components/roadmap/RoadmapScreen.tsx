@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Lightbulb } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { c, useT } from "../../lib/copy";
 import { RoadmapBoard } from "./RoadmapBoard";
-import { RoadmapChangelog } from "./RoadmapChangelog";
 import { RoadmapAsk } from "./RoadmapAsk";
 import { SiteBar } from "../frame/SiteNav";
 import { RoadmapAccount } from "./RoadmapAccount";
@@ -12,6 +11,14 @@ import { RoadmapDialogs } from "./RoadmapAccount";
 import { RoadmapMyIdeas } from "./RoadmapMyIdeas";
 import { openDialog } from "../../lib/roadmap/store";
 import { Button } from "@/components/ui/button";
+
+/**
+ * Журнал обновлений грузится, только когда открыли вкладку: в нём текст всех
+ * записей `changes/`, и тащить его в бандл каждой страницы витрины незачем.
+ */
+const RoadmapChangelog = lazy(() =>
+  import("./RoadmapChangelog").then((m) => ({ default: m.RoadmapChangelog })),
+);
 
 const T = {
   tabBoard: c("Дорожная карта", "Roadmap"),
@@ -127,7 +134,15 @@ export function RoadmapScreen() {
             <RoadmapMyIdeas />
           </aside>
 
-          <div className="min-w-0">{tab === "board" ? <RoadmapBoard /> : <RoadmapChangelog />}</div>
+          <div className="min-w-0">
+            {tab === "board" ? (
+              <RoadmapBoard />
+            ) : (
+              <Suspense fallback={null}>
+                <RoadmapChangelog />
+              </Suspense>
+            )}
+          </div>
         </div>
       </main>
       <RoadmapAsk />
