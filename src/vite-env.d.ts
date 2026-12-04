@@ -26,3 +26,12 @@ interface ImportMetaEnv {
   /** «1» — собрать витрину складов открытой, несмотря на паузу (`src/lib/features.ts`). */
   readonly VITE_MARKET_OPEN?: string;
 }
+
+/**
+ * Журнал обновлений витрины, разобранный по дням при сборке (`vite.config.ts`,
+ * `changelogPlugin`; правила — `src/site/lib/changes.ts`).
+ */
+declare module "virtual:changelog" {
+  const days: import("./site/lib/changes").ChangeDay[];
+  export default days;
+}

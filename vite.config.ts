@@ -1,6 +1,9 @@
-import { defineConfig, type BuildOptions } from "vite";
+import { defineConfig, type BuildOptions, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { groupByDay, parseChangelog, type MergedAt } from "./src/site/lib/changes";
 
 /**
  * Кабинет отдельно — под поддомен app.u-klad.ru (ADR 0008, `npm run build:app`).
@@ -17,8 +20,74 @@ const CABINET_BUILD: BuildOptions = {
   },
 };
 
+/**
+ * Когда влили каждую запись `changes/` — для журнала обновлений на витрине
+ * (`src/site/lib/changes.ts`). Берётся из истории git при сборке: имя файла
+ * пишут при создании ветки, а вливают PR в другом порядке. В образе Docker
+ * `.git` нет — тогда тот же вывод `git log` заранее кладёт в
+ * `.changes-history.txt` `deploy/deploy.sh`. Нет ни того, ни другого (или клон
+ * неполный) — `null`, и журнал обходится датой из имени и без номеров версий.
+ */
+const HISTORY_ARGS = [
+  "log",
+  "--reverse",
+  "--diff-filter=A",
+  "--format=@%ct",
+  "--name-only",
+  "--",
+  "changes/",
+];
+const HISTORY_FILE = ".changes-history.txt";
+
+function readHistory(): string | null {
+  try {
+    const git = (...args: string[]) =>
+      execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    if (git("rev-parse", "--is-shallow-repository").trim() === "true") return null;
+    return git(...HISTORY_ARGS);
+  } catch {
+    return existsSync(HISTORY_FILE) ? readFileSync(HISTORY_FILE, "utf8") : null;
+  }
+}
+
+function changesMergedAt(): MergedAt {
+  const log = readHistory();
+  if (!log) return null;
+  const out: Record<string, number> = {};
+  let at = 0;
+  for (const line of log.split("\n")) {
+    if (line.startsWith("@")) at = Number(line.slice(1));
+    else if (line.startsWith("changes/")) out[line.slice("changes/".length)] ??= at;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/**
+ * `virtual:changelog` — журнал обновлений, уже разобранный по дням. Разбор
+ * идёт здесь, при сборке, а не в браузере: в бандл уходят только готовые
+ * строки, и текст записей «Безопасность» на сайт не попадает вовсе.
+ */
+function changelogPlugin(): Plugin {
+  const id = "virtual:changelog";
+  return {
+    name: "uklad-changelog",
+    resolveId: (source) => (source === id ? `\0${id}` : null),
+    load(resolved) {
+      if (resolved !== `\0${id}`) return null;
+      const names = readdirSync("changes").filter((n) => n.endsWith(".md") && n !== "README.md");
+      for (const n of names) this.addWatchFile(path.resolve("changes", n));
+      this.addWatchFile(path.resolve("CHANGELOG.md"));
+      const files = names.map((name) => ({ name, text: readFileSync(`changes/${name}`, "utf8") }));
+      const base = JSON.parse(readFileSync("package.json", "utf8")).version as string;
+      const legacy = parseChangelog(readFileSync("CHANGELOG.md", "utf8"));
+      const days = groupByDay(files, changesMergedAt(), base, legacy);
+      return `export default ${JSON.stringify(days)};`;
+    },
+  };
+}
+
 export default defineConfig(({ isSsrBuild, mode }) => ({
-  plugins: [react()],
+  plugins: [react(), changelogPlugin()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

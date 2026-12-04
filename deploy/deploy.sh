@@ -50,6 +50,15 @@ if [ -f data/uklad.db ]; then
   ./backup.sh || { rc=$?; [ "$rc" -eq 3 ] || exit "$rc"; echo "Внимание: копия не ушла в S3"; }
 fi
 
+# Когда влили каждую запись changes/ — для журнала обновлений на витрине. В
+# образ .git не попадает, поэтому историю кладём файлом (vite.config.ts,
+# changesMergedAt). Неполный клон — файла нет, журнал обойдётся без версий.
+if [ "$(git -C .. rev-parse --is-shallow-repository)" = "false" ]; then
+  git -C .. log --reverse --diff-filter=A --format=@%ct --name-only -- changes/ > ../.changes-history.txt
+else
+  rm -f ../.changes-history.txt
+fi
+
 UKLAD_TAG=$TAG docker compose build
 UKLAD_TAG=$TAG docker compose up -d
 echo "$TAG" >> .deploy-tags
