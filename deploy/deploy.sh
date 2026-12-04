@@ -60,6 +60,8 @@ else
 fi
 
 UKLAD_TAG=$TAG docker compose build
+# Журналы уходящей версии — в файл, пока контейнеры не пересоздались.
+./save-logs.sh
 UKLAD_TAG=$TAG docker compose up -d
 echo "$TAG" >> .deploy-tags
 
