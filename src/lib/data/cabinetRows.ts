@@ -224,3 +224,26 @@ export function diffCabinet(base: Split, next: Split, nextProducts: unknown): Ch
   }
   return out;
 }
+
+/**
+ * Настройки компании, которые пишет только владелец (как `OWNER_VALUES` в
+ * `managerScope.js`): реквизиты и тариф.
+ */
+const OWNER_VALUES = new Set(["account", "subscription"]);
+
+/**
+ * Правка не владельца — без реквизитов и тарифа. Тариф каждому сотруднику
+ * приходит из админки (`setPlanFeatures`), и после смены тарифа он у всех
+ * «изменился». Сервер отклоняет такую правку руководителя целиком (403), и
+ * кабинет начальника склада переставал записываться вовсе: тара с «Наклеек»
+ * до столов не доходила (staging 04.12). Тариф в копию пишет владелец.
+ */
+export function withoutOwnerValues(changes: Changes): Changes {
+  const own = (r: Slot & { ref: string }) =>
+    r.w === COMPANY && r.d === "companySettings" && OWNER_VALUES.has(r.ref);
+  return {
+    ...changes,
+    upsert: changes.upsert.filter((r) => !own(r)),
+    remove: changes.remove.filter((r) => !own(r)),
+  };
+}
