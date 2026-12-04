@@ -15,6 +15,9 @@ f="logs/$(date -u +%Y-%m-%dT%H%MZ)-$(cat .deploy-tags 2>/dev/null | tail -n 1 ||
 # Файл только для владельца: в журнале бывают адреса почты из ошибок входа.
 (umask 077 && docker compose logs --timestamps --no-color api web > "$f" 2>&1) \
   || echo "Внимание: журналы контейнеров не сохранились"
+# Срок — не дольше 30 дней (политика ПДн): при редких выкладках «десять
+# последних» пролежали бы месяцами. Без выкладок чистит cron — README.
+find logs -name '*.log' -mtime +30 -delete 2>/dev/null
 # shellcheck disable=SC2012
 ls -1t logs/*.log 2>/dev/null | tail -n +11 | while read -r old; do rm -f "$old"; done
 exit 0
