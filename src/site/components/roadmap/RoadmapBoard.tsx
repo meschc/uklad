@@ -30,7 +30,6 @@ const T = {
     "Nothing found. Suggest it as an idea below",
   ),
   releasedIn: c("Вышло в {version}", "Shipped in {version}"),
-  unreleased: c("Ждёт выпуска", "Awaiting release"),
 
   showAll: c("Показать всё готовое: {count}", "Show everything done: {count}"),
   mine: c("Мои голоса", "My votes"),
@@ -273,14 +272,11 @@ function Column({
 
 function Card({ item, my, count }: { item: RoadmapItem; my: 0 | 1 | -1; count: number }) {
   const t = useT();
-  // Готовому без версии подпись нужна не меньше, чем выпущенному: иначе
-  // «готово» читается как «уже у вас», хотя выложено этого ещё не было.
+  // Каждое вливание сразу выкладывается, поэтому «готово» и есть «уже у вас».
+  // Номер выпуска — только там, где он записан у пункта; прежней подписи
+  // «Ждёт выпуска» нет: она врала про всё, что сделано после 0.1.0.
   const note =
-    item.status === "done"
-      ? item.version
-        ? t(T.releasedIn, { version: item.version })
-        : t(T.unreleased)
-      : null;
+    item.status === "done" && item.version ? t(T.releasedIn, { version: item.version }) : null;
 
   return (
     <article className="r-window relative h-full border border-[var(--wh-line)] bg-[var(--wh-tile)] p-4 transition-colors hover:border-[var(--wh-blue)]">

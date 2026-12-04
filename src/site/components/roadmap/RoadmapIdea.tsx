@@ -21,7 +21,7 @@ const T = {
   stage: c("Этап", "Stage"),
   topics: c("Темы", "Topics"),
   releasedIn: c("Вышло в {version}", "Shipped in {version}"),
-  unreleased: c("Готово, ждёт выпуска", "Done, awaiting release"),
+  done: c("Работает в продукте", "Works in the product"),
   noDate: c("Без срока", "No date"),
 };
 
@@ -49,7 +49,7 @@ export function RoadmapIdea({
     item.status === "done"
       ? item.version
         ? t(T.releasedIn, { version: item.version })
-        : t(T.unreleased)
+        : t(T.done)
       : t(T.noDate);
 
   return (
