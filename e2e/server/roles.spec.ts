@@ -259,6 +259,10 @@ async function bindDesk(page: Page, name: string) {
 test("стол: копия владельца и прежнего склада не остаются после привязки", async ({ page }) => {
   await login(page, "owner");
   await open(page, "warehouse", "dashboard");
+  // Открытый склад общий на компанию: после прошлого прогона это может быть
+  // склад 2. Стол заводится на открытом складе — выбираем склад 1 явно.
+  await page.getByText("Склад MARKW1").first().click();
+  await page.waitForLoadState("networkidle");
   await bindDesk(page, "Стол MARKW1");
   await deskReady(page);
   expect(leaks("keeper", "стол склада 1", await stored(page))).toEqual([]);
@@ -268,7 +272,12 @@ test("стол: копия владельца и прежнего склада �
   await page.locator('input[type="email"]').fill(world.people.owner.email);
   await page.locator('input[type="password"]').fill(world.password);
   await page.getByRole("button", { name: "Отвязать устройство" }).last().click();
-  await inside(page);
+  // Отвязка открыла вход владельца: копия стола сменится его полной копией
+  // (пометка без `desk`), и только тогда он увидит второй склад.
+  await page.waitForFunction((email) => {
+    const meta = localStorage.getItem("uklad-sync-v1") ?? "";
+    return meta.includes(`"${email}"`) && !meta.includes('"desk"');
+  }, world.people.owner.email);
   await page.waitForLoadState("networkidle");
   await open(page, "warehouse", "dashboard");
   await page.getByText("Склад MARKW2").first().click();
