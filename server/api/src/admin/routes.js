@@ -249,6 +249,13 @@ function createRoutes({ store, cfg, invoices }) {
       const state = views.ERROR_STATES.includes(st) ? st : "";
       return page(views.errorsList({ session: s, errors: store.clientErrors(state), state }));
     }
+    // Одна ошибка — сюда ведёт ссылка из письма о новой ошибке.
+    const errOne = /^\/errors\/([0-9a-f]{16})$/.exec(path);
+    if (errOne) {
+      const e = store.clientError(errOne[1]);
+      if (!e) return notFound();
+      return page(views.errorsList({ session: s, errors: [e], state: "", single: true }));
+    }
 
     if (path === "/demos") {
       return page(
