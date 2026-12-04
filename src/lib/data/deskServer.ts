@@ -110,7 +110,7 @@ export const serverDesks: DeskServer = {
   open: async (deviceRef, name, confirm) => {
     // Динамический импорт: синхронизация живёт в сторе, а стор зависит от
     // слоя данных — прямой импорт замкнул бы круг.
-    const { flushServerSync } = await import("../store/serverSync");
+    const { flushServerSync, restartServerSync } = await import("../store/serverSync");
     if (!(await flushServerSync())) return fail("data.failed");
     const res = await attempt(() =>
       apiRequest("POST", "/cabinet/desks", { deviceRef, name, ...confirm }),
@@ -118,7 +118,11 @@ export const serverDesks: DeskServer = {
     if (!res.ok) return res;
     const { status, body } = res.data;
     if (status === 409 && body.error === "desk_warehouse") return fail("ws.deskNoWarehouse");
-    return bindAnswer(status, body);
+    const answer = bindAnswer(status, body);
+    // Стол открыт: копия кабинета руководителя (все склады) здесь больше не
+    // нужна и не положена — её сменит снимок стола.
+    if (answer.ok) await restartServerSync();
+    return answer;
   },
   checkBind: async (confirm, warehouseRef) => {
     const res = await attempt(() =>
