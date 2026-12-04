@@ -19,6 +19,7 @@ grep -qx "$TARGET" .deploy-tags || { echo "Тега $TARGET нет в .deploy-ta
 docker image inspect "uklad-api:$TARGET" >/dev/null 2>&1 \
   || { echo "Образа версии $TARGET нет на диске"; exit 1; }
 
+./save-logs.sh
 UKLAD_TAG=$TARGET docker compose up -d --no-build
 # Список — стопка: всё новее TARGET снимается. Так повторный `./rollback.sh`
 # идёт дальше назад, а не возвращает на версию, с которой только что ушли.
