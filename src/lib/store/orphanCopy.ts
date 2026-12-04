@@ -1,10 +1,8 @@
 import { hasCabinetServer } from "../data/api";
 import { authRepository } from "../data/authRepository";
 import { deskOps } from "../data/opQueue";
-import { useEditor } from "./index";
 import { wipeCompanyCopy } from "./leave";
-import { holdsCompanyCopy } from "./serverSync";
-import { boundDevice } from "./workstation.slice";
+import { holdsCompanyCopy, holdsDeskCopy } from "./serverSync";
 
 /**
  * Кабинет открыли, а сессии на сервере уже нет: копию компании на этом
@@ -15,8 +13,10 @@ import { boundDevice } from "./workstation.slice";
  * Только при открытии страницы: сессия, кончившаяся в открытой вкладке, копию
  * не трогает — за экраном тот же человек, и незаписанное уйдёт, когда он
  * войдёт снова (`sessionLost`). Нет связи или сервер ответил ошибкой — не
- * трогаем: работа без сети идёт по копии. Стол не трогаем вовсе: его очередь
- * сканов — единственная копия работы склада (`opQueue.ts`).
+ * трогаем: работа без сети идёт по копии. Копию стола не трогаем: его очередь
+ * сканов — единственная копия работы склада (`opQueue.ts`). Копию кабинета
+ * на привязанном столе (руководитель открывал полный кабинет) стираем, как
+ * любую: стол её не пишет, а склады в ней все.
  *
  * Страница перезагружается тем же адресом, а не уходит на вход: ссылка из
  * письма (`#invite=`, `?view=`) должна открыться и после стирания.
@@ -25,7 +25,7 @@ import { boundDevice } from "./workstation.slice";
  */
 export async function dropOrphanCopy(): Promise<boolean> {
   if (!hasCabinetServer || !holdsCompanyCopy()) return false;
-  if (boundDevice(useEditor.getState()) || deskOps.pending().count > 0) return false;
+  if (holdsDeskCopy() || deskOps.pending().count > 0) return false;
   const me = await authRepository.me();
   if (!me.ok || me.data !== null) return false;
   wipeCompanyCopy();

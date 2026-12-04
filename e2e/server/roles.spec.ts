@@ -232,3 +232,56 @@ test("сессия кончилась → ссылка-приглашение о
   await expect(page.getByText("Вас приглашают в Уклад")).toBeVisible();
   expect(leaks("keeper", "устройство по приглашению", await stored(page))).toEqual([]);
 });
+
+/**
+ * Стол открыт: формы привязки нет, сеть затихла. Перезагрузка — как утром,
+ * когда стол открывают заново: копия на устройстве к этому времени та, что
+ * стол хранит, а не та, что была в памяти вкладки.
+ */
+async function deskReady(page: Page) {
+  await expect(page.getByPlaceholder("Упаковка, стол 3")).toHaveCount(0);
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("button", { name: "Отвязать устройство" })).toBeVisible();
+}
+
+async function bindDesk(page: Page, name: string) {
+  await page.goto("/app/?view=workstation");
+  await page.getByPlaceholder("Упаковка, стол 3").fill(name);
+  // Владелец только что вошёл паролем — сервер привязывает без бейджа.
+  await page.getByRole("button", { name: "Привязать" }).click();
+}
+
+// Владелец привязал стол на складе 1 там же, где только что открывал весь
+// кабинет, потом отвязал его паролем и привязал заново на склад 2. На столе
+// не должно остаться ни его полной копии, ни работы первого склада.
+test("стол: копия владельца и прежнего склада не остаются после привязки", async ({ page }) => {
+  await login(page, "owner");
+  await open(page, "warehouse", "dashboard");
+  // Открытый склад общий на компанию: после прошлого прогона это может быть
+  // склад 2. Стол заводится на открытом складе — выбираем склад 1 явно.
+  await page.getByText("Склад MARKW1").first().click();
+  await page.waitForLoadState("networkidle");
+  await bindDesk(page, "Стол MARKW1");
+  await deskReady(page);
+  expect(leaks("keeper", "стол склада 1", await stored(page))).toEqual([]);
+
+  await page.getByRole("button", { name: "Отвязать устройство" }).click();
+  await page.getByText("Нет бейджа? Ввести пароль").click();
+  await page.locator('input[type="email"]').fill(world.people.owner.email);
+  await page.locator('input[type="password"]').fill(world.password);
+  await page.getByRole("button", { name: "Отвязать устройство" }).last().click();
+  // Отвязка открыла вход владельца: копия стола сменится его полной копией
+  // (пометка без `desk`), и только тогда он увидит второй склад.
+  await page.waitForFunction((email) => {
+    const meta = localStorage.getItem("uklad-sync-v1") ?? "";
+    return meta.includes(`"${email}"`) && !meta.includes('"desk"');
+  }, world.people.owner.email);
+  await page.waitForLoadState("networkidle");
+  await open(page, "warehouse", "dashboard");
+  await page.getByText("Склад MARKW2").first().click();
+  await bindDesk(page, "Стол MARKW2");
+  await deskReady(page);
+  expect(leaks("chief2", "стол склада 2", await stored(page))).toEqual([]);
+});

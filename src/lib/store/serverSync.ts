@@ -60,11 +60,19 @@ import { nowMs } from "../utils";
  * (сервер режет снимок по складу и разделам), а версия у снимка общая. По
  * одной компании копия владельца на общем компьютере доставалась следующему
  * вошедшему — начальнику другого склада (`e2e/server/roles.spec.ts`).
+ *
+ * Копия стола помечена ещё и его устройством (`desk`): сервер режет снимок
+ * стола по его складу, а почта у стола — того руководителя, что его привязал.
+ * Без этой пометки полная копия владельца после привязки оставалась на столе
+ * со всеми складами, а стол, перепривязанный на другой склад, держал работу
+ * первого, пока версия снимка не уйдёт вперёд.
  */
 interface SyncMeta {
   orgId: string;
   /** Почта вошедшего, строчными. Нет — копия с прошлой версии, считаем чужой. */
   email?: string;
+  /** Копия стола: id его устройства. Нет — копия кабинета руководителя. */
+  desk?: string;
   version: number;
   dirty: boolean;
 }
@@ -157,6 +165,7 @@ function readMeta(): SyncMeta | null {
     return {
       orgId: raw.orgId,
       ...(typeof raw.email === "string" ? { email: raw.email } : {}),
+      ...(typeof raw.desk === "string" && raw.desk ? { desk: raw.desk } : {}),
       version: raw.version,
       dirty: raw.dirty === true,
     };
@@ -185,6 +194,12 @@ export function hasUnsyncedChanges(): boolean {
  */
 export function holdsCompanyCopy(): boolean {
   return Boolean(readMeta()?.orgId);
+}
+
+/** Копия в браузере — копия этого стола (а не кабинета, открытого на нём). */
+export function holdsDeskCopy(): boolean {
+  const desk = readMeta()?.desk;
+  return Boolean(desk) && desk === useEditor.getState().thisDeviceId;
 }
 
 /** Есть ли отложенная копия — правки, проигравшие свежему снимку. */
@@ -321,6 +336,16 @@ function replaceWith(state: Record<string, unknown>, format: number, meta: SyncM
 
 let activeFlush: (() => Promise<boolean>) | null = null;
 let activeResync: (() => Promise<void>) | null = null;
+let activeRestart: (() => Promise<void>) | null = null;
+
+/**
+ * Компьютер только что стал столом: в памяти и на устройстве ещё копия
+ * кабинета руководителя со всеми складами. Сверяемся заново — сервер теперь
+ * отдаёт снимок стола, и копия заменяется им (с перезагрузкой страницы).
+ */
+export function restartServerSync(): Promise<void> {
+  return activeRestart ? activeRestart() : Promise.resolve();
+}
 
 /**
  * Стол: операцию сервер не принял или потерял — копия здесь разошлась с
@@ -338,8 +363,14 @@ export function resyncDesk(): Promise<void> {
 export function startServerSync(orgId: string): () => void {
   setApiOrg(orgId);
   const email = (useEditor.getState().session.user.email ?? "").trim().toLowerCase();
-  /** Копия этого человека в этой компании, а не чья-то ещё на том же устройстве. */
-  const mine = (m: SyncMeta | null): m is SyncMeta => m?.orgId === orgId && m.email === email;
+  const same = (m: SyncMeta | null): m is SyncMeta => m?.orgId === orgId && m.email === email;
+  /** Копия кабинета этого человека в этой компании, а не чья-то ещё и не стола. */
+  const mine = (m: SyncMeta | null): m is SyncMeta => same(m) && !m.desk;
+  /** Устройство стола — то, на котором открыта страница сейчас. */
+  const deskRef = () => useEditor.getState().thisDeviceId ?? "";
+  /** Копия этого стола: тот же вход и то же устройство. */
+  const mineDesk = (m: SyncMeta | null): m is SyncMeta =>
+    same(m) && Boolean(m.desk) && m.desk === deskRef();
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   // Запись назначена и ещё не началась: при уходе со страницы её пора отправить.
@@ -387,7 +418,7 @@ export function startServerSync(orgId: string): () => void {
     // компания): показать её под этим входом нельзя — человек принял бы
     // демо-склады за свои. Пустой кабинет, и запись не идёт.
     const meta = readMeta();
-    if (!mine(meta)) {
+    if (!mine(meta) && !mineDesk(meta)) {
       // Отказ повторится после перезагрузки — тогда человек его и увидит.
       const current = persistedState(useEditor.getState());
       return replaceWith(blankCabinet(current, current.session.user.email), PERSIST_VERSION, {
@@ -574,7 +605,44 @@ export function startServerSync(orgId: string): () => void {
       return replaceWith(blank, PERSIST_VERSION, { orgId, email, version: 0, dirty: true });
     }
 
-    if ((snap.desk || (snap.viewer && !scoped)) && mine(meta)) {
+    if (snap.desk && !deskRef()) {
+      // Пропуск стола жив, а устройство из сохранения пропало (например,
+      // запись не влезла в хранилище). Пометить копию столом нечем: замена
+      // снимком крутилась бы перезагрузками по кругу. Копию — пустым
+      // кабинетом (версия 0 — уже пустой, второй раз не меняем) и ошибка.
+      if (mine(meta) && meta.version === 0) return forbid();
+      removeLocal(BEFORE_SYNC_KEY);
+      return replaceWith(blankCabinet(current, current.session.user.email), PERSIST_VERSION, {
+        orgId,
+        email,
+        version: 0,
+        dirty: false,
+      });
+    }
+
+    if (snap.desk && !mineDesk(meta)) {
+      // Стол, а копия здесь — кабинета (руководитель привязал стол там, где
+      // работал) или другого стола (перепривязали на другой склад). Её
+      // заменяем снимком стола целиком и не откладываем: отложенную можно
+      // скачать при выходе, а писать её стол всё равно не вправе.
+      removeLocal(BEFORE_SYNC_KEY);
+      const device = devicePart(current);
+      return replaceWith(
+        {
+          ...snap.data,
+          integrations: withLocalSecrets(snap.data.integrations, current.integrations),
+          ...device,
+          // Смена и начатая упаковка — того стола, не этого.
+          stationSession: null,
+          stationLock: null,
+          packSession: null,
+        },
+        snap.format,
+        { orgId, email, desk: deskRef(), version: snap.version, dirty: false },
+      );
+    }
+
+    if ((snap.desk && mineDesk(meta)) || (snap.viewer && !scoped && mine(meta))) {
       // Стол копию не пишет, поэтому «незаписанного» у него нет.
       desk = true;
       booted = true;
@@ -623,7 +691,13 @@ export function startServerSync(orgId: string): () => void {
     if (deskOps.pending().count > 0) return false;
     if (snap.format !== PERSIST_VERSION) {
       // Другая версия формата: нужны миграции, их проходит только загрузка.
-      replaceWith(snap.data, snap.format, { orgId, email, version: snap.version, dirty: false });
+      replaceWith(snap.data, snap.format, {
+        orgId,
+        email,
+        ...(snap.desk ? { desk: deskRef() } : {}),
+        version: snap.version,
+        dirty: false,
+      });
       return true;
     }
     const current = persistedState(useEditor.getState());
@@ -637,7 +711,13 @@ export function startServerSync(orgId: string): () => void {
     const merge = persistMerge();
     if (!merge) return false;
     useEditor.setState(merge(persisted, useEditor.getState()), true);
-    writeMeta({ orgId, email, version: snap.version, dirty: false });
+    writeMeta({
+      orgId,
+      email,
+      ...(snap.desk ? { desk: deskRef() } : {}),
+      version: snap.version,
+      dirty: false,
+    });
     needsResync = false;
     return true;
   };
@@ -653,7 +733,7 @@ export function startServerSync(orgId: string): () => void {
     if (deskOps.pending().count > 0) return;
     if (!needsResync) {
       const meta = readMeta();
-      if (!v.ok || v.data.version === null || !mine(meta)) return;
+      if (!v.ok || v.data.version === null || !mineDesk(meta)) return;
       if (meta.version === v.data.version) return;
     }
     const res = await snapshotRepository.load();
@@ -791,12 +871,21 @@ export function startServerSync(orgId: string): () => void {
     needsResync = true;
     await inLane(deskTick);
   };
+  activeRestart = () =>
+    inLane(async () => {
+      clearTimeout(timer);
+      queued = false;
+      booted = false;
+      desk = false;
+      await boot();
+    });
   return () => {
     stopped = true;
     clearTimeout(timer);
     clearInterval(deskTimer);
     clearInterval(liveTimer);
     activeResync = null;
+    activeRestart = null;
     document.removeEventListener("visibilitychange", onVisible);
     document.removeEventListener("visibilitychange", onHidden);
     window.removeEventListener("pagehide", onLeave);
