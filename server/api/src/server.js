@@ -43,7 +43,7 @@ const { createRateLimit, clientIp } = require("./rateLimit");
 const { trimSlashes } = require("./trimSlashes");
 const { newToken, isToken, demoLetter, deviceOf } = require("./demo");
 const { parseReport, scrubDeep } = require("./support");
-const { parseClientError, errorStore, createClientErrors } = require("./clientErrors");
+const { parseClientError, errorStore, createClientErrors, adminLink } = require("./clientErrors");
 
 const MAX_BODY_BYTES = 32 * 1024;
 // Обращение несёт журнал и обезличенную копию склада — оно крупнее заявки.
@@ -151,7 +151,7 @@ function reportLetter(id, report, adminOrigin) {
     `Ошибок в журнале: ${report.errors}`,
     `Копия данных склада: ${report.hasSnapshot ? "есть, в админке" : "нет"}`,
   ];
-  if (adminOrigin) lines.push("", `В админке: ${adminOrigin}/support/${id}`);
+  if (adminOrigin) lines.push("", ...adminLink(adminOrigin, `/support/${id}`));
   return {
     subject: `Обращение № ${id}${report.view ? ` · ${report.view}` : ""}`,
     text: lines.join("\n"),

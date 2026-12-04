@@ -6,7 +6,7 @@ import { useEditor } from "./lib/store";
 import { describeError, journal } from "./lib/support/journal";
 import { autoReport } from "./lib/support/autoReport";
 import { installNumberLimits } from "./lib/numberLimits";
-import { reloadForNewBuild } from "./lib/staleChunk";
+import { handledAsStaleChunk } from "./lib/staleChunk";
 import { dropOrphanCopy } from "./lib/store/orphanCopy";
 import "./index.css";
 // Печать плана и наклеек — только в бандле приложения: правило прячет всё,
@@ -76,17 +76,20 @@ journal.record("view", useEditor.getState().appView);
 useEditor.subscribe((s, prev) => {
   if (s.appView !== prev.appView) journal.record("view", s.appView);
 });
-// Новая выкладка, а вкладка старая: кусок экрана не нашёлся — перезагрузить
-// страницу за новой сборкой, а не показывать «экран сломался» (`staleChunk.ts`).
-window.addEventListener("vite:preloadError", (e) => {
-  if (reloadForNewBuild()) e.preventDefault();
-});
+// Новая выкладка, а вкладка старая: кусок экрана не нашёлся. Событие
+// `vite:preloadError` намеренно НЕ отменяем: при `preventDefault` Vite вместо
+// модуля отдаёт `undefined`, и `lazy` падает на «reading 'Dashboard'» раньше,
+// чем страница успела перезагрузиться, — экран-заглушка и письмо об ошибке
+// (staging 04.12). Ошибка доходит до ErrorBoundary с понятным текстом, и он
+// перезагружает страницу сам (`staleChunk.ts`); вне экрана — обработчики ниже.
 // Те же ошибки уходят на сервер сами, обезличенно (`autoReport.ts`).
 window.addEventListener("error", (e) => {
+  if (handledAsStaleChunk(e.error ?? e.message)) return;
   journal.record("error", "window", describeError(e.error ?? e.message));
   autoReport("window", useEditor.getState().appView, e.error ?? e.message);
 });
 window.addEventListener("unhandledrejection", (e) => {
+  if (handledAsStaleChunk(e.reason)) return;
   journal.record("error", "promise", describeError(e.reason));
   autoReport("promise", useEditor.getState().appView, e.reason);
 });

@@ -11,11 +11,11 @@ const SOURCES = { window: "Окно", promise: "Обещание" };
 
 const sourceName = (s) => SOURCES[s] ?? (s.startsWith("screen:") ? "Падение экрана" : esc(s));
 
-function errorsList({ session, errors, state }) {
+function errorsList({ session, errors, state, single = false }) {
   const tab = (v, label) =>
     `<a class="${state === v ? "on" : ""}" href="/errors${v ? `?state=${v}` : ""}">${label}</a>`;
   const row = (e) => `<tr>
-    <td><details><summary>${esc(e.message.length > 90 ? `${e.message.slice(0, 90)}…` : e.message)}</summary>
+    <td><details${single ? " open" : ""}><summary>${esc(e.message.length > 90 ? `${e.message.slice(0, 90)}…` : e.message)}</summary>
       <p class="pre">${esc(e.message)}</p>
       ${e.stack ? `<pre class="pre small">${esc(e.stack)}</pre>` : `<p class="hint">Стека нет.</p>`}
     </details></td>
@@ -41,7 +41,7 @@ function errorsList({ session, errors, state }) {
     session,
     active: "/errors",
     badges: session.badges,
-    body: `${b.head("Клиенты", `Ошибки · ${errors.length}`)}
+    body: `${b.head("Клиенты", single ? "Ошибка" : `Ошибки · ${errors.length}`)}
     <p class="lede">Падения экранов и необработанные ошибки, которые кабинет присылает сам. Одинаковые склеены в одну строку со счётчиком. Если разобранная ошибка повторится, она снова станет открытой. Хранятся 90 дней.</p>
     <div class="bar"><div class="seg">${tab("", "Все")}${Object.entries(STATES)
       .map(([k, v]) => tab(k, v))

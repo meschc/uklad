@@ -574,6 +574,14 @@ test("ошибки пользователей: «разобрано», повт�
   assert.equal(errs.countOpen(), 1);
   assert.equal(errs.one(fingerprint).count, 2);
 
+  // Страница одной ошибки — по ссылке из письма: без сессии закрыта,
+  // вошедшему 200, чужой отпечаток — 404.
+  assert.equal((await app.get(`/errors/${fingerprint}`)).status, 303);
+  const one = await app.get(`/errors/${fingerprint}`, cookie);
+  assert.equal(one.status, 200);
+  assert.ok((await one.text()).includes("&lt;b&gt;упало&lt;/b&gt;"));
+  assert.equal((await app.get("/errors/0123456789abcdef", cookie)).status, 404);
+
   // Чужой отпечаток — 404, мусор вместо отпечатка — тоже.
   assert.equal(
     (await app.post("/errors/0123456789abcdef", { csrf, resolved: "1" }, cookie)).status,
