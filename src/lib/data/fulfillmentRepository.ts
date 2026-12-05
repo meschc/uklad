@@ -124,6 +124,8 @@ export function createFulfillmentRepository(
   let cargoTry: { sig: string; eventId: string; at: number } | null = null;
   // Повтор после обрыва — с тем же ключом: сервер ответит той же тарой.
   let toteTry: { by: string; eventId: string; at: number } | null = null;
+  /** Сколько повтор нажатия «новая тара» идёт тем же событием. */
+  const TOTE_RETRY_MS = 2 * 60_000;
 
   return {
     listShipments: shipments,
@@ -151,11 +153,18 @@ export function createFulfillmentRepository(
     newReceivingTote: async () => {
       const by = port.get().stationSession?.staffId;
       if (!by || !onServer(port)) return attempt(() => port.get().createBox());
-      if (toteTry?.by !== by) toteTry = { by, eventId: uid("tote"), at: nowMs() };
+      // Повтор того же нажатия — тем же событием: ответ мог потеряться, а
+      // сервер узнает повтор и не заведёт вторую тару. Но не дольше пары
+      // минут: иначе следующая тара получила бы время давнего неудачного
+      // нажатия («Заведена» 05:20 в прогоне FBS 04.12, п. 14).
+      if (toteTry?.by !== by || nowMs() - toteTry.at > TOTE_RETRY_MS) {
+        toteTry = { by, eventId: uid("tote"), at: nowMs() };
+      }
       const { eventId, at } = toteTry;
       const out = await ops.sendNow(eventId, "recv_tote", { eventId, at, staffId: by });
       if (out.kind === "local") return attempt(() => port.get().createBox());
       if (out.kind === "fail") return fail("data.failed");
+      // Сервер ответил — повторять это событие незачем, даже при отказе.
       toteTry = null;
       const made = out.result.made;
       if (out.result.reason === "busy") return fail("recv.box.tooMany");

@@ -355,6 +355,25 @@ describe("приёмка со стола на сервере уходит опе
     expect(createBox).toHaveBeenCalledWith(made);
   });
 
+  // Прогон FBS 04.12, п. 14: «Заведена» 05:20 — время давнего нажатия.
+  it("новая тара: обрыв давно — новое событие со своим временем, а не старое", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(1_000_000);
+      const q = queue();
+      q.sendNow.mockResolvedValue({ kind: "fail" } as never);
+      const repo = createFulfillmentRepository(desk({ createBox: vi.fn() }), q);
+      await repo.newReceivingTote();
+      vi.setSystemTime(1_000_000 + 60 * 60_000);
+      await repo.newReceivingTote();
+      const [first, second] = q.sendNow.mock.calls as unknown as [string, string, DeskOpBody][];
+      expect(second[0]).not.toBe(first[0]);
+      expect(second[2].at).toBe(1_000_000 + 60 * 60_000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("новая тара: пустой тары много — свой отказ; чужой ответ — отказ, в стор ничего", async () => {
     const q = queue();
     q.sendNow

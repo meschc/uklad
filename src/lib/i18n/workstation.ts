@@ -434,7 +434,7 @@ export const ru = {
   "ws.move.orders": "заказов: {n}",
   "ws.move.other": "Другая тара",
   "ws.move.done": "Переложено: {box}",
-  "ws.move.bad": "Это не тара сборки, она закрыта или та же самая",
+  "ws.move.bad": "Эта тара не подходит: она на месте хранения, закрыта или та же самая",
   "ws.move.empty": "Тара {box} пустая — перекладывать нечего",
   "ws.move.busy": "В тару {box} ещё собирают. Переложите, когда сборщик её закроет",
   "ws.opMoveRejected":
@@ -1188,7 +1188,7 @@ export const en: Record<keyof typeof ru, string> = {
   "ws.move.orders": "orders: {n}",
   "ws.move.other": "Another tote",
   "ws.move.done": "Moved: {box}",
-  "ws.move.bad": "This is not a picking tote, it is closed or the same one",
+  "ws.move.bad": "This tote will not do: it is in a storage location, closed or the same one",
   "ws.move.empty": "Tote {box} is empty — nothing to move",
   "ws.move.busy": "Tote {box} is still being picked. Move it once the picker closes it",
   "ws.opMoveRejected": "The server didn't accept the tote move: the senior at the desk moves totes",
