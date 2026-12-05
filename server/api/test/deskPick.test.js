@@ -411,3 +411,15 @@ test("сверка: положить отменённое в тару снимк
   assert.equal(w.data.requests[0].putBackQty, undefined);
   assert.notDeepEqual(w.mismatch, []);
 });
+
+test("отменённое без места положили в тару — поздний скан не даёт заявке тару и не задваивает (замечание #369)", () => {
+  const { mergeDeskWrite } = require("../src/cabinet/desks");
+  const d = loose();
+  d.requests[0].qty = 3;
+  const w = mergeDeskWrite(d, applyCancelPutBack(d, put()).data, senior);
+  assert.equal(applyPickUnit(w.data, unit(), "stf-ivan").flag, "late");
+  const forged = structuredClone(w.data);
+  Object.assign(forged.requests[0], { pickedQty: 3, toteId: "t9" });
+  const req = mergeDeskWrite(w.data, forged, senior).data.requests[0];
+  assert.deepEqual([req.pickedQty, req.putBackQty, req.toteId], [2, 2, undefined]);
+});

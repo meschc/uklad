@@ -94,6 +94,10 @@ function applyPickUnit(data, body, staffRef) {
   // тара по учёту пуста, а кружка в ней лежит.
   const lateCancel = req.status === "cancelled" && !req.packedAt && !req.shipmentId;
   if (!OPEN.has(req.status) && !lateCancel) return { flag: "bad" };
+  // Отменённую, собранную без тары (кроссдок), в тару не собирают: её штуки
+  // уже у старшего или в таре через `cancel_putback`, и тара заявке задвоила
+  // бы их в учёте и в «Вернуть на полку» (замечание «Безопасности», #369).
+  if (lateCancel && !req.toteId && (Number(req.pickedQty) || 0) > 0) return { flag: "late" };
   const picked = Number(req.pickedQty) || 0;
   if (picked >= (Number(req.qty) || 0)) return { flag: "stock" };
   // Начатая заявка собирается в свою тару.

@@ -260,6 +260,8 @@ function lateCancelPick(r, n, boxes, products) {
   const was = Number(r.pickedQty) || 0;
   const want = Number(n.pickedQty);
   if (!Number.isFinite(want) || want <= was) return r;
+  // Собранную без тары (кроссдок) в тару не переводим: см. `applyPickUnit`.
+  if (!r.toteId && was > 0) return r;
   const toteId = r.toteId ?? n.toteId;
   const tote = (Array.isArray(boxes) ? boxes : []).find((b) => isObject(b) && b.id === toteId);
   if (!tote || tote.address || tote.sealed) return r;
