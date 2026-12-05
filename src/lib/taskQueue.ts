@@ -1,3 +1,4 @@
+import { cancelledLoose } from "./cancelledLoose";
 import type {
   Box,
   Dispute,
@@ -230,16 +231,29 @@ function workItems(tasks: readonly WarehouseTask[]): QueueItem[] {
     }));
 }
 
-function approvalItems(disputes: readonly Dispute[]): QueueItem[] {
-  return disputes
-    .filter((d) => !d.resolvedAt)
-    .map((d) => ({
-      key: d.id,
-      label: d.kind,
-      units: d.qty,
-      since: d.raisedAt,
-      active: !!d.writeOffRequest,
-    }));
+function approvalItems(
+  disputes: readonly Dispute[],
+  requests: readonly FulfillmentRequest[],
+): QueueItem[] {
+  return [
+    ...disputes
+      .filter((d) => !d.resolvedAt)
+      .map((d) => ({
+        key: d.id,
+        label: d.kind,
+        units: d.qty,
+        since: d.raisedAt,
+        active: !!d.writeOffRequest,
+      })),
+    // Отменённое без места (кроссдок): решает старший, как спорное (Кирилл 05.12).
+    ...cancelledLoose(requests).map(({ request, qty }) => ({
+      key: `loose:${request.id}`,
+      label: "cancel_loose",
+      units: qty,
+      since: request.updatedAt,
+      active: false,
+    })),
+  ];
 }
 
 /** Сначала то, у чего ближе срок; без срока — что ждёт дольше. */
@@ -257,7 +271,7 @@ export function taskQueue(input: QueueInput, now: number): QueueGroup[] {
     shipping: shippingItems(input),
     inventory: inventoryItems(input.boxes, now),
     work: workItems(input.tasks),
-    approvals: approvalItems(input.disputes),
+    approvals: approvalItems(input.disputes, input.requests),
   };
   return QUEUE_PROCESSES.map((process) => ({
     process,

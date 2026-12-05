@@ -23,7 +23,13 @@
 
 const { applyPackEvent, applyPackDone } = require("./deskPack");
 const { applyToteMerge, applyToteMove } = require("./deskMerge");
-const { applyPickUnit, applyPickDone, applyPickUndo, applyPickMissing } = require("./deskPick");
+const {
+  applyPickUnit,
+  applyPickDone,
+  applyPickUndo,
+  applyPickMissing,
+  applyCancelPutBack,
+} = require("./deskPick");
 const {
   applyRecvUnit,
   applyRecvUndo,
@@ -80,7 +86,7 @@ const INV_KINDS = new Set(["inv_count", "inv_cell"]);
  */
 const TASK_KINDS = new Set(["task_take", "task_done"]);
 /** Действия старшего: право решать по товару, только того, кто сейчас за столом. */
-const SENIOR_KINDS = new Set(["pack_move"]);
+const SENIOR_KINDS = new Set(["pack_move", "cancel_putback"]);
 const NOW_ONLY = new Set(["dispute_resolve", ...SENIOR_KINDS]);
 /** Какое право роли нужно операции (миграция 024). */
 const OP_PERM = new Map([
@@ -138,6 +144,7 @@ const WORK = new Map([
   ["sort_undo", applySortUndo],
   ["sort_close", applySortClose],
   ["dispute_resolve", applyDisputeResolve],
+  ["cancel_putback", applyCancelPutBack],
   ["inv_count", applyInvCount],
   ["inv_cell", applyInvCell],
   ["task_take", applyTaskTake],

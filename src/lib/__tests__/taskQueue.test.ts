@@ -247,4 +247,16 @@ describe("taskQueue", () => {
       { key: "putback:b1", label: "UK-BOX-743", units: 1, since: NOW - 5, active: false },
     ]);
   });
+
+  // Кирилл 05.12: отменённый кроссдок (собран без тары) не теряется — он у
+  // старшего в «Подтверждениях», пока его не положат в тару.
+  it("отменённое без места — в «Подтверждения»; положенное в тару — уже нет", () => {
+    const loose = req({ id: "r5", status: "cancelled", qty: 2, pickedQty: 2, updatedAt: NOW - 3 });
+    const g = groupOf({ requests: [loose] }, "approvals");
+    expect(g?.items).toEqual([
+      { key: "loose:r5", label: "cancel_loose", units: 2, since: NOW - 3, active: false },
+    ]);
+    expect(groupOf({ requests: [{ ...loose, putBackQty: 2 }] }, "approvals")).toBeUndefined();
+    expect(groupOf({ requests: [loose] }, "putback")).toBeUndefined();
+  });
 });

@@ -399,4 +399,56 @@ function stepBack(r, picked, at) {
   return out;
 }
 
-module.exports = { applyPickUnit, applyPickDone, applyPickUndo, applyPickMissing, cellKey };
+/**
+ * Отменённое без места → в тару (`cancel_putback`, Кирилл 05.12): заявку,
+ * собранную без тары (кроссдок), отменили — товар ни в таре, ни в посылке.
+ * Старший (право `goods.decide`, проверяет `deskOps.js`) кладёт его в
+ * открытую тару без адреса; дальше её размещают, возвращают продавцу или
+ * списывают как обычно. Собранное (`pickedQty`) не уменьшается — сборка была
+ * и остаётся в счёте; растёт `putBackQty`, и общая сверка видит переезд
+ * «заявка → тара» без прироста из ничего.
+ */
+function applyCancelPutBack(data, body) {
+  if (!isId(body.requestId) || !isId(body.toBoxId)) return { flag: "bad" };
+  const requests = list(data.requests);
+  const req = requests.find((r) => r.id === body.requestId);
+  if (!req || req.status !== "cancelled" || req.toteId || req.packedAt || req.shipmentId) {
+    return { flag: "late" };
+  }
+  const qty = (Number(req.pickedQty) || 0) - (Number(req.putBackQty) || 0);
+  // Уже положено (повтор другим ключом) — это то же решение.
+  if (qty <= 0) return Number(req.putBackQty) > 0 ? { data } : { flag: "late" };
+  const boxes = list(data.boxes);
+  const to = boxes.find((b) => b.id === body.toBoxId);
+  const frozen = list(data.disputes).some(
+    (d) => !d.resolution && INVENTORY_KINDS.has(d.kind) && d.boxId === body.toBoxId,
+  );
+  if (!to || to.sealed || to.address || frozen) return { flag: "place" };
+  // Одна тара — один продавец, как у тары сборки (`toteProblem`).
+  const partner = new Map(list(data.products).map((p) => [p.id, p.partnerId ?? ""]));
+  const seller = (id) => (partner.has(id) ? partner.get(id) : `?${id}`);
+  const own = seller(req.productId);
+  if (list(to.lines).some((l) => Number(l.qty) > 0 && seller(l.productId) !== own)) {
+    return { flag: "place" };
+  }
+  return {
+    data: {
+      ...data,
+      requests: requests.map((r) =>
+        r === req ? { ...r, putBackQty: (Number(r.putBackQty) || 0) + qty, updatedAt: body.at } : r,
+      ),
+      boxes: boxes.map((b) =>
+        b === to ? { ...b, lines: addLine(b.lines, req.productId, qty) } : b,
+      ),
+    },
+  };
+}
+
+module.exports = {
+  applyPickUnit,
+  applyPickDone,
+  applyPickUndo,
+  applyPickMissing,
+  applyCancelPutBack,
+  cellKey,
+};

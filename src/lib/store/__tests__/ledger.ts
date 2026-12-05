@@ -47,8 +47,10 @@ function place(s: Stock, m: Map<string, Balance>) {
   for (const r of s.requests) {
     // Собранное в тару лежит в таре (и потом в коробе отгрузки) — второй
     // раз его не считаем.
-    if (r.toteId || !r.pickedQty) continue;
-    add(m, r.productId, r.status === "shipped" ? "gone" : "stock", r.pickedQty);
+    // Положенное старшим обратно в тару (`putBackQty`) лежит уже в таре.
+    const held = (r.pickedQty ?? 0) - (r.putBackQty ?? 0);
+    if (r.toteId || held <= 0) continue;
+    add(m, r.productId, r.status === "shipped" ? "gone" : "stock", held);
   }
   for (const p of Object.keys(s.placements ?? {})) add(m, p, "stock", 1);
   for (const d of s.disputes ?? []) {
