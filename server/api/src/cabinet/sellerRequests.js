@@ -165,12 +165,18 @@ function readCancel(b) {
   return isObject(b) && typeof b.id === "string" && ID_RE.test(b.id) ? { id: b.id } : null;
 }
 
-/** Можно ли продавцу отменить заявку: `null` — можно, иначе причина отказа. */
+/**
+ * Можно ли продавцу отменить заявку: `null` — можно, иначе причина отказа.
+ *
+ * Продавец отменяет так же, как площадка, — на любом шаге, пока заказ на
+ * складе (Кирилл 05.12). Собранное остаётся в таре, упакованное — посылкой:
+ * стол упаковки, сортировка и погрузка такой заказ не пропустят, а очередь
+ * склада покажет «вернуть на полку» (`cancelledInTote`, `taskQueue.ts`).
+ * Уехавший заказ отменой уже не вернуть — это возврат.
+ */
 function cancelProblem(r) {
   if (r.by !== "seller") return "not_yours";
-  if (r.status !== "new" || (Number(r.pickedQty) || 0) > 0) return "started";
-  // Статус ещё «новая», а тару уже сняли или посылку собрали — тоже начата.
-  if (r.startedAt || r.toteId || r.packedAt || r.shipmentId) return "started";
+  if (r.status === "shipped" || r.shipmentId) return "shipped";
   if (r.reservedShipmentId) return "reserved";
   return null;
 }
@@ -293,9 +299,9 @@ function createSellerRequests({ auth, send, log, now = () => Date.now() }) {
 
   /**
    * Отмена своей заявки (Кирилл, вопрос 1 треда 28.11 — рекомендация): только
-   * заведённой продавцом, пока она «новая» и сборщик ничего не снял. Взятую в
-   * работу, с бронью под поставку, площадочную и заведённую складом отменяет
-   * склад. Уже отменённая — повтор, ответ тот же.
+   * заведённой продавцом, на любом шаге до отгрузки (`cancelProblem`). С бронью
+   * под поставку, площадочную и заведённую складом отменяет склад. Уже
+   * отменённая — повтор, ответ тот же.
    */
   const cancel = (req, res) =>
     run(req, res, readCancel, async (c, ctx, { full, view, ref, own }, b, at) => {

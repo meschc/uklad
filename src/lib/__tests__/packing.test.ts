@@ -4,7 +4,14 @@ import { createWorkstationSlice } from "../store/workstation.slice";
 import { createDisputesSlice } from "../store/disputes.slice";
 import type { DisputesSlice, EditorState, WorkstationSlice } from "../store/state";
 import { badgeCode } from "../workstation";
-import { boxesHolding, explainScan, packSummary, pickToteProblem, toteOrders } from "../packing";
+import {
+  boxesHolding,
+  cancelledInTote,
+  explainScan,
+  packSummary,
+  pickToteProblem,
+  toteOrders,
+} from "../packing";
 import type { Box, FulfillmentRequest, Product } from "../types";
 
 const slice = createWorkstationSlice as unknown as StateCreator<
@@ -550,5 +557,27 @@ describe("тара сборки", () => {
     expect(pickToteProblem({ tote: empty, request: lost, requests: [lost], products })).toBe(
       "tote_started",
     );
+  });
+});
+
+describe("cancelledInTote", () => {
+  it("отменили на середине сборки: в таре ждём собранное, а не заказанное", () => {
+    const box = {
+      id: "b1",
+      barcode: "UK-BOX-1",
+      createdAt: 0,
+      lines: [{ productId: "p1", qty: 1 }],
+    };
+    const r = {
+      id: "r1",
+      productId: "p1",
+      qty: 3,
+      pickedQty: 1,
+      toteId: "b1",
+      status: "cancelled",
+      createdAt: 0,
+      updatedAt: 0,
+    } as FulfillmentRequest;
+    expect(cancelledInTote([r], box)[0].need.get("p1")).toBe(1);
   });
 });

@@ -79,10 +79,12 @@ export const createRequestsSlice: SliceCreator<RequestsSlice> = (set, get) => ({
   },
 
   updateRequestStatus: (id, status) => {
-    // Собранное уже снято с полки: отмена молча оставила бы его «в заявке»,
-    // которой нет. Вернуть товар на место — решение старшего, не кнопка.
+    // Отменить можно на любом шаге, пока заказ на складе (Кирилл 05.12, как у
+    // площадки). Собранное остаётся в таре, а не пропадает: стол упаковки его
+    // не пакует (`cancelledInTote`), очередь склада зовёт вернуть на полку.
+    // Уехавшую отменой не вернуть — это возврат.
     const cur = get().requests.find((r) => r.id === id);
-    if (status === "cancelled" && (cur?.pickedQty ?? 0) > 0) return;
+    if (status === "cancelled" && (cur?.status === "shipped" || cur?.shipmentId)) return;
     set((s) => ({
       requests: s.requests.map((r) => {
         if (r.id !== id) return r;

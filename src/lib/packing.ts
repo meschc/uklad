@@ -282,7 +282,9 @@ export function cancelledInTote(
   const byOrder = new Map<string, CancelledOrder>();
   for (const r of requests) {
     if (r.toteId !== box.id || r.status !== "cancelled" || r.packedAt) continue;
-    const n = r.partial ? (r.pickedQty ?? 0) : r.qty;
+    // Сколько сняли, а не сколько заказали: отменили на середине сборки —
+    // в таре только собранное, остальное ждать нечего (прогон FBS 05.12).
+    const n = r.pickedQty ?? r.qty;
     if (n <= 0) continue;
     const key = r.externalId ? `${r.source ?? ""}:${r.externalId.trim().toLowerCase()}` : r.id;
     const o = byOrder.get(key) ?? { id: r.id, need: new Map<string, number>() };

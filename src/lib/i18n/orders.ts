@@ -41,6 +41,7 @@ export const ru = {
   "queue.process.receiving": "Приёмка",
   "queue.process.picking": "Сборка",
   "queue.process.packing": "Упаковка",
+  "queue.process.putback": "Вернуть на полку",
   "queue.process.sorting": "Сортировка",
   "queue.process.shipping": "Отгрузка",
   "queue.process.inventory": "Пересчёт",
@@ -132,7 +133,8 @@ export const ru = {
   "seller.err.tooMany": "Открытых заявок слишком много. Дождитесь, пока склад их соберёт",
   "seller.err.noPartner": "Склад больше не принимает от вас заявки. Напишите складу",
   "seller.err.rate": "Слишком много заявок за минуту. Подождите немного и отправьте ещё раз",
-  "seller.err.started": "Склад уже начал собирать заявку. Чтобы отменить её, напишите складу",
+  "seller.err.shipped": "Заказ уже уехал со склада, отменить его нельзя. Оформите возврат",
+  "seller.err.reserved": "Заявка ждёт товар из поставки. Чтобы отменить её, напишите складу",
   "seller.err.notYours": "Эту заявку завели не вы. Отменить её может только склад",
   "seller.cancel": "Отменить",
   "seller.cancelSure": "Отменить заявку?",
@@ -257,6 +259,7 @@ export const en: Record<keyof typeof ru, string> = {
   "queue.process.receiving": "Receiving",
   "queue.process.picking": "Picking",
   "queue.process.packing": "Packing",
+  "queue.process.putback": "Put back on shelf",
   "queue.process.sorting": "Sorting",
   "queue.process.shipping": "Shipping",
   "queue.process.inventory": "Recount",
@@ -350,8 +353,10 @@ export const en: Record<keyof typeof ru, string> = {
   "seller.err.tooMany": "Too many open requests. Wait until the warehouse picks them",
   "seller.err.noPartner": "The warehouse no longer takes your requests. Message the warehouse",
   "seller.err.rate": "Too many requests in a minute. Wait a little and send again",
-  "seller.err.started":
-    "The warehouse has started picking this request. Message the warehouse to cancel it",
+  "seller.err.shipped":
+    "This order has already left the warehouse and can't be cancelled. Arrange a return",
+  "seller.err.reserved":
+    "This request is waiting for goods from a supply. Message the warehouse to cancel it",
   "seller.err.notYours": "You didn't create this request. Only the warehouse can cancel it",
   "seller.cancel": "Cancel",
   "seller.cancelSure": "Cancel the request?",

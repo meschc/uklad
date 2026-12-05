@@ -309,3 +309,47 @@ test("«нет на месте»: только открытая своя зая�
   ];
   assert.equal(applyPickMissing(held, missing(), "stf-ivan").data.disputes.at(-1).qty, 1);
 });
+
+test("отменили, пока стол был без связи: снятое проводится, товар в таре, заявка отменена (прогон FBS 04.12)", () => {
+  const { mergeDeskWrite } = require("../src/cabinet/desks");
+  const d = data();
+  d.warehouse = { staff: [{ id: "stf-ivan", role: "Кладовщик" }] };
+  d.requests[0].status = "cancelled";
+  const who = { staff: "stf-ivan", prev: null };
+  let cur = d;
+  for (const id of ["ev-1", "ev-2"]) {
+    const r = applyPickUnit(cur, unit({ eventId: id }), "stf-ivan");
+    assert.equal(r.flag, undefined);
+    const w = mergeDeskWrite(cur, r.data, who);
+    assert.deepEqual(w.mismatch, []);
+    cur = w.data;
+  }
+  const req = cur.requests[0];
+  assert.deepEqual([req.status, req.pickedQty, req.toteId], ["cancelled", 2, "t1"]);
+  assert.deepEqual(cur.boxes[1].lines, [{ productId: "p1", qty: 2 }]);
+  assert.deepEqual(cur.boxes[0].lines, []);
+  // «Собрана» по отменённой — не пометка, а тихое «принято»: сборщик прав.
+  const done = applyPickDone(cur, { requestId: "r1", at: AT });
+  assert.equal(done.flag, undefined);
+  assert.equal(done.data.requests[0].status, "cancelled");
+});
+
+test("в упакованную или уехавшую отменённую заявку собирать нельзя", () => {
+  for (const over of [{ packedAt: AT }, { shipmentId: "s1" }]) {
+    const d = data();
+    Object.assign(d.requests[0], { status: "cancelled", ...over });
+    assert.equal(applyPickUnit(d, unit(), "stf-ivan").flag, "bad");
+  }
+});
+
+test("сверка: отменённой заявке стол не уменьшит собранное и не сменит тару", () => {
+  const { mergeDeskWrite } = require("../src/cabinet/desks");
+  const d = data();
+  d.warehouse = { staff: [{ id: "stf-ivan", role: "Кладовщик" }] };
+  Object.assign(d.requests[0], { status: "cancelled", pickedQty: 1, toteId: "t1" });
+  const forged = structuredClone(d);
+  Object.assign(forged.requests[0], { pickedQty: 0, toteId: "t9", status: "new" });
+  const w = mergeDeskWrite(d, forged, { staff: "stf-ivan", prev: null });
+  const req = w.data.requests[0];
+  assert.deepEqual([req.status, req.pickedQty, req.toteId], ["cancelled", 1, "t1"]);
+});

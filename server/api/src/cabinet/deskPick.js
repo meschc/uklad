@@ -42,7 +42,9 @@ function toteProblem(data, tote, request) {
   // принятое и не разложенное в заказ не уходит (`pickToteProblem`).
   const collecting = list(data.requests).some(
     (r) =>
-      r.toteId === tote.id && !r.packedAt && r.status !== "shipped" && r.status !== "cancelled",
+      r.toteId === tote.id &&
+      !r.packedAt &&
+      (r.id === request.id || (r.status !== "shipped" && r.status !== "cancelled")),
   );
   if (list(tote.lines).some((l) => Number(l.qty) > 0) && !collecting) return "tote";
   const partner = new Map(list(data.products).map((p) => [p.id, p.partnerId ?? ""]));
@@ -84,7 +86,14 @@ function applyPickUnit(data, body, staffRef) {
   }
   const requests = list(data.requests);
   const req = requests.find((r) => r.id === body.requestId);
-  if (!req || req.productId !== body.productId || !OPEN.has(req.status)) return { flag: "bad" };
+  if (!req || req.productId !== body.productId) return { flag: "bad" };
+  // Отменили, пока стол был без связи (прогон FBS 04.12): штуку уже сняли с
+  // полки и положили в тару — это факт, его не выбросить. Сервер проводит
+  // скан, заявка остаётся отменённой, товар числится в таре, и очередь склада
+  // зовёт вернуть его на полку (`cancelledInTote`, `taskQueue.ts`). Иначе
+  // тара по учёту пуста, а кружка в ней лежит.
+  const lateCancel = req.status === "cancelled" && !req.packedAt && !req.shipmentId;
+  if (!OPEN.has(req.status) && !lateCancel) return { flag: "bad" };
   const picked = Number(req.pickedQty) || 0;
   if (picked >= (Number(req.qty) || 0)) return { flag: "stock" };
   // Начатая заявка собирается в свою тару.
@@ -139,7 +148,7 @@ function applyPickUnit(data, body, staffRef) {
             ...r,
             pickedQty: picked + 1,
             toteId: tote.id,
-            status: "in_progress",
+            status: lateCancel ? "cancelled" : "in_progress",
             startedAt: r.startedAt ?? at,
             updatedAt: at,
           }
@@ -188,6 +197,10 @@ function applyPickDone(data, body) {
   if (!req) return { flag: "bad" };
   // Уже собрана (пришло снимком) — это она.
   if (req.status === "done" && Boolean(req.partial) === Boolean(body.partial)) return { data };
+  // Отменили, пока стол был без связи: собранное лежит в таре (`applyPickUnit`),
+  // заявка остаётся отменённой — «собрана» ей ставить не нужно, но и
+  // пометкой стол не пугаем: сборщик всё сделал верно.
+  if (req.status === "cancelled" && !req.shipmentId) return { data };
   if (!OPEN.has(req.status)) return { flag: "bad" };
   const picked = Number(req.pickedQty) || 0;
   const qty = Number(req.qty) || 0;

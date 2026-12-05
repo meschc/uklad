@@ -29,7 +29,13 @@ const OPEN: Partial<Record<TaskListRow["process"], AppView>> = {
   approvals: "approvals",
 };
 
-const AT_DESK = new Set<TaskListRow["process"]>(["packing", "sorting", "shipping", "inventory"]);
+const AT_DESK = new Set<TaskListRow["process"]>([
+  "packing",
+  "putback",
+  "sorting",
+  "shipping",
+  "inventory",
+]);
 
 /** Название задания: вид работы и спорного — словами, остальное — из данных. */
 export function useTaskTitle(): (row: TaskListRow) => string {
@@ -48,6 +54,7 @@ const NO_LABEL: Record<TaskListRow["process"], MsgKey> = {
   receiving: "queue.noLabel.receiving",
   picking: "tasks.noTarget",
   packing: "queue.noLabel.tote",
+  putback: "queue.noLabel.tote",
   sorting: "tasks.noTarget",
   shipping: "tasks.noTarget",
   inventory: "queue.noLabel.packing",

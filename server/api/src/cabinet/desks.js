@@ -204,6 +204,7 @@ function mergeRequests(current, incoming, people, boxes) {
   const next = byId(incoming);
   return (Array.isArray(current) ? current : []).map((r) => {
     const n = isObject(r) ? next.get(r.id) : undefined;
+    if (n && r.status === "cancelled") return lateCancelPick(r, n, boxes);
     if (!n || r.status === "shipped" || r.status === "cancelled") return r;
     const out = { ...r };
     for (const f of REQUEST_WORK) {
@@ -241,6 +242,32 @@ function mergeRequests(current, incoming, people, boxes) {
     }
     return out;
   });
+}
+
+/**
+ * Отменённая заявка со стола (прогон FBS 04.12): отменили, пока стол был без
+ * связи, а сборщик уже снял штуки в тару. Это факт, и его не выбросить, иначе
+ * тара по учёту пуста, а товар в ней лежит. Принимается только он: собранное
+ * растёт (не больше заказанного) и тара — своя тара сборки. Статус остаётся
+ * «отменена», упакованную и уехавшую не трогаем. Товар в таре сверяет
+ * `deskStock.js`, вернуть его на полку зовёт очередь склада (`taskQueue.ts`).
+ */
+function lateCancelPick(r, n, boxes) {
+  if (r.packedAt || r.shipmentId) return r;
+  const qty = Number(r.qty) || 0;
+  const was = Number(r.pickedQty) || 0;
+  const want = Number(n.pickedQty);
+  if (!Number.isFinite(want) || want <= was) return r;
+  const toteId = r.toteId ?? n.toteId;
+  const tote = (Array.isArray(boxes) ? boxes : []).find((b) => isObject(b) && b.id === toteId);
+  if (!tote || tote.address || tote.sealed) return r;
+  return {
+    ...r,
+    pickedQty: Math.min(want, qty),
+    toteId,
+    ...(r.startedAt || !Number.isFinite(n.startedAt) ? {} : { startedAt: n.startedAt }),
+    updatedAt: Number.isFinite(n.updatedAt) ? n.updatedAt : r.updatedAt,
+  };
 }
 
 /**

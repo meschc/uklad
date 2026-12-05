@@ -70,18 +70,18 @@ test("повтор с тем же ключом даёт те же id; неопл
   assert.ok(!UNPAID_ALLOWED.some((re) => re.test("/api/requests")));
 });
 
-test("отмена: «новая» с тарой, посылкой или началом сборки — уже начата", () => {
+test("отмена продавцом: на любом шаге до отгрузки, как у площадки (Кирилл 05.12)", () => {
   const r = { by: "seller", status: "new" };
   assert.equal(cancelProblem(r), null);
   for (const over of [
-    { toteId: "box-1" },
-    { startedAt: 1 },
-    { packedAt: 1 },
-    { shipmentId: "s" },
+    { toteId: "box-1", startedAt: 1, status: "in_progress", pickedQty: 1 },
+    { status: "done", pickedQty: 2, toteId: "box-1" },
+    { status: "done", packedAt: 1 },
   ]) {
-    assert.equal(cancelProblem({ ...r, ...over }), "started");
+    assert.equal(cancelProblem({ ...r, ...over }), null);
   }
-  assert.equal(cancelProblem({ ...r, pickedQty: 1 }), "started");
+  assert.equal(cancelProblem({ ...r, status: "shipped" }), "shipped");
+  assert.equal(cancelProblem({ ...r, status: "done", shipmentId: "s" }), "shipped");
   assert.equal(cancelProblem({ ...r, reservedShipmentId: "exp" }), "reserved");
   assert.equal(cancelProblem({ ...r, by: undefined }), "not_yours");
 });
