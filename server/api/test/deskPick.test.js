@@ -353,3 +353,15 @@ test("сверка: отменённой заявке стол не уменьш
   const req = w.data.requests[0];
   assert.deepEqual([req.status, req.pickedQty, req.toteId], ["cancelled", 1, "t1"]);
 });
+
+test("сверка: отменённую заявку не положить в тару с товаром другого продавца", () => {
+  const { mergeDeskWrite } = require("../src/cabinet/desks");
+  const d = data();
+  d.warehouse = { staff: [{ id: "stf-ivan", role: "Кладовщик" }] };
+  d.requests[0].status = "cancelled";
+  const forged = structuredClone(d);
+  Object.assign(forged.requests[0], { pickedQty: 1, toteId: "t9" });
+  const w = mergeDeskWrite(d, forged, { staff: "stf-ivan", prev: null });
+  const req = w.data.requests[0];
+  assert.deepEqual([req.pickedQty, req.toteId], [undefined, undefined]);
+});
