@@ -79,7 +79,7 @@ export const ru = {
   "ops.task.filter.done": "Сделанные",
   "ops.task.empty": "Заданий нет",
   "ops.task.emptyBody":
-    "Заведите задание на маркировку, упаковку или возврат. Приёмку, сборку и отгрузку система считает сама.",
+    "Заведите задание на маркировку, переупаковку или возврат. Приёмку, сборку, упаковку заказа и отгрузку система считает сама.",
   "ops.task.noKinds":
     "Все операции, которые выполняются заданием, выключены — включите нужные на вкладке «Услуги».",
 
@@ -220,7 +220,7 @@ export const en: Record<keyof typeof ru, string> = {
   "ops.task.filter.done": "Done",
   "ops.task.empty": "No tasks",
   "ops.task.emptyBody":
-    "Create a task for labelling, packing or a return. Receiving, picking and dispatch are counted automatically.",
+    "Create a task for labelling, repacking or a return. Receiving, picking, order packing and dispatch are counted automatically.",
   "ops.task.noKinds": "Every task-based operation is off — turn on the ones you need in Services.",
 
   "ops.report.period.7": "7 days",
