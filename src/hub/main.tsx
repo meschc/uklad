@@ -8,6 +8,7 @@ import {
   FolderTree,
   History,
   Languages,
+  Brain,
   Network,
   Rocket,
   Sparkles,
@@ -34,7 +35,16 @@ import "../site/site.css";
  */
 
 type Tab =
-  "nodes" | "tree" | "board" | "launch" | "sessions" | "tables" | "texts" | "docs" | "updates";
+  | "nodes"
+  | "tree"
+  | "board"
+  | "launch"
+  | "sessions"
+  | "tables"
+  | "texts"
+  | "docs"
+  | "memory"
+  | "updates";
 const TABS: { value: Tab; label: string; icon: React.ReactNode }[] = [
   { value: "nodes", label: "Узлы", icon: <Network /> },
   { value: "tree", label: "Карта", icon: <FolderTree /> },
@@ -44,9 +54,11 @@ const TABS: { value: Tab; label: string; icon: React.ReactNode }[] = [
   { value: "tables", label: "Таблицы", icon: <Database /> },
   { value: "texts", label: "Тексты", icon: <Languages /> },
   { value: "docs", label: "Документы", icon: <FileText /> },
+  { value: "memory", label: "Память", icon: <Brain /> },
   { value: "updates", label: "Обновления", icon: <Sparkles /> },
 ];
 /** Вкладки, которые показывают узел карты: при переходе между ними узел сохраняется. */
+const MEMORY_HOME = "hub:memory/MEMORY.md";
 const MAP_TABS: Tab[] = ["nodes", "tree", "board", "launch"];
 
 function readHash(): { tab: Tab; node: string } {
@@ -147,6 +159,14 @@ function Hub() {
         )}
         {tab === "texts" && <Texts at={node} onGo={(n) => nav("texts", n)} />}
         {tab === "docs" && <Docs at={node} onGo={openDoc} />}
+        {tab === "memory" && (
+          // Копия памяти Claude по проекту — uklad-hub/memory, только чтение.
+          <Docs
+            at={node === "root" ? MEMORY_HOME : node}
+            onGo={(n) => nav("memory", n)}
+            only="hub:memory/"
+          />
+        )}
         {tab === "updates" && status && <Updates status={status} />}
       </main>
     </div>
