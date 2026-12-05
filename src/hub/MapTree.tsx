@@ -14,7 +14,7 @@ const DOT: Record<NodeStatus, string> = {
   done: "bg-success",
 };
 
-function Dot({ s }: { s?: NodeStatus }) {
+export function Dot({ s }: { s?: NodeStatus }) {
   return (
     <span className={cn("inline-block size-2 shrink-0 rounded-full", s ? DOT[s] : "bg-border")} />
   );

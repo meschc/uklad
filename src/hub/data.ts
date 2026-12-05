@@ -19,6 +19,8 @@ export type MapNode = {
   url?: string;
   files?: string[];
   refs?: string;
+  /** Половина карты: слева разработка, справа смысл (рынок, продукт). */
+  side?: "dev" | "sense";
 };
 
 type MapLink = { id: string; from: string; to: string; kind?: string; note?: string };
@@ -32,10 +34,28 @@ type Stage = {
   order?: number;
 };
 
+/**
+ * Отсечка сессии (`map/checkpoints/<id>.json`): что сделано и что дальше.
+ * `id` — имя файла, по нему отсечку находят; `sessionId` и `url` — ссылка на
+ * сам тред, если сессия её записала.
+ */
+export type Checkpoint = {
+  id: string;
+  date?: string;
+  session?: string;
+  sessionId?: string;
+  url?: string;
+  summary?: string;
+  done?: string[];
+  next?: string[];
+  questions?: string[];
+};
+
 export type HubMap = {
   nodes: MapNode[];
   links: MapLink[];
   stages: Stage[];
+  checkpoints: Checkpoint[];
   meta: { version?: string; launchVersion?: string; updated?: string };
 };
 
