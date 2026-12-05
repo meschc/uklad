@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Link2 } from "lucide-react";
 
 /**
- * Ссылки продукта — кнопкой в шапке, поэтому доступны с любой вкладки.
+ * Ссылки продукта — кнопкой внизу меню слева, поэтому доступны с любой вкладки;
+ * список раскрывается вверх.
  * Список задаёт сервер пульта (`LINKS` в `vite.hub.config.ts`).
  */
 export function LinksMenu({ links }: { links: { title: string; url: string }[] }) {
@@ -35,7 +36,7 @@ export function LinksMenu({ links }: { links: { title: string; url: string }[] }
         Ссылки
       </button>
       {isOpen && (
-        <ul className="r-window absolute right-0 top-11 z-20 w-72 border border-[var(--wh-line)] bg-background p-1.5 text-sm shadow-lg">
+        <ul className="r-window absolute bottom-11 left-0 z-20 w-72 border border-[var(--wh-line)] bg-background p-1.5 text-sm shadow-lg">
           {links.map((l) => (
             <li key={l.url}>
               <a
