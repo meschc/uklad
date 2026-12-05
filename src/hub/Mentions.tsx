@@ -6,6 +6,8 @@ import { grepDocs, type Doc, type HubMap, type Table } from "./data";
  * упомянута по имени (`products` или `uklad.products`). Клик открывает узел
  * на карте или документ во вкладке «Документы».
  */
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export function Mentions({
   table,
   map,
@@ -26,7 +28,7 @@ export function Mentions({
     };
   }, [table.id]);
 
-  const word = new RegExp(`\\b(${table.id.replace(".", "\\.")}|${table.name})\\b`);
+  const word = new RegExp(`\\b(${esc(table.id)}|${esc(table.name)})\\b`);
   const nodes = (map?.nodes ?? []).filter((n) =>
     word.test(`${n.title} ${n.note ?? ""} ${[n.files ?? []].flat().join(" ")}`),
   );
