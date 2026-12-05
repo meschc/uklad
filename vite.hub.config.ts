@@ -10,7 +10,7 @@ import { buildExport, listDocs, readDoc, readSchema, readTexts } from "./src/hub
  * Только дев-сервер: в сборку сайта и кабинета не входит. Данные карты лежат
  * не здесь (репозиторий открытый), а в закрытой папке `UKLAD_HUB_DATA`
  * (по умолчанию `../uklad-hub`): `map/nodes/<id>.json`, `map/links/<id>.json`,
- * `map/stages/<id>.json`, `map/meta.json`. При запуске обе папки
+ * `map/stages/<id>.json`, `map/checkpoints/<id>.json`, `map/meta.json`. При запуске обе папки
  * подтягивают свежий main, карта — ещё и раз в минуту, поэтому пульт всегда показывает то, что в GitHub.
  */
 
@@ -45,6 +45,7 @@ function readMap() {
     nodes: readDir(path.join(dir, "nodes")),
     links: readDir(path.join(dir, "links")),
     stages: readDir(path.join(dir, "stages")),
+    checkpoints: readDir(path.join(dir, "checkpoints")),
     meta: fs.existsSync(metaFile) ? JSON.parse(fs.readFileSync(metaFile, "utf8")) : {},
   };
 }

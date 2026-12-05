@@ -1,13 +1,29 @@
 import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
-import { Download, Terminal } from "lucide-react";
+import {
+  Columns3,
+  Database,
+  Download,
+  FileText,
+  FolderTree,
+  History,
+  Languages,
+  Network,
+  Rocket,
+  Sparkles,
+  Terminal,
+} from "lucide-react";
 import { Segmented } from "@/components/ui/segmented";
+import { UkladLockup } from "@/components/brand/UkladLockup";
 import { loadMap, loadStatus, openTerminal, type HubMap, type HubStatus } from "./data";
 import { MapBoard } from "./MapBoard";
 import { LaunchLeft, MapTree } from "./MapTree";
 import { Tables } from "./Tables";
 import { Texts } from "./Texts";
 import { Docs } from "./Docs";
+import { MapNodes } from "./MapNodes";
+import { Sessions } from "./Sessions";
+import { LinksMenu } from "./LinksMenu";
 import "../index.css";
 import "../site/site.css";
 
@@ -17,16 +33,21 @@ import "../site/site.css";
  * Уклада и витрины (`.wh`), отдельной палитры нет.
  */
 
-type Tab = "tree" | "board" | "launch" | "tables" | "texts" | "docs" | "updates";
-const TABS: { value: Tab; label: string }[] = [
-  { value: "tree", label: "Карта" },
-  { value: "board", label: "Доска" },
-  { value: "launch", label: "До запуска" },
-  { value: "tables", label: "Таблицы" },
-  { value: "texts", label: "Тексты" },
-  { value: "docs", label: "Документы" },
-  { value: "updates", label: "Обновления" },
+type Tab =
+  "nodes" | "tree" | "board" | "launch" | "sessions" | "tables" | "texts" | "docs" | "updates";
+const TABS: { value: Tab; label: string; icon: React.ReactNode }[] = [
+  { value: "nodes", label: "Узлы", icon: <Network /> },
+  { value: "tree", label: "Карта", icon: <FolderTree /> },
+  { value: "board", label: "Доска", icon: <Columns3 /> },
+  { value: "launch", label: "До запуска", icon: <Rocket /> },
+  { value: "sessions", label: "Сессии", icon: <History /> },
+  { value: "tables", label: "Таблицы", icon: <Database /> },
+  { value: "texts", label: "Тексты", icon: <Languages /> },
+  { value: "docs", label: "Документы", icon: <FileText /> },
+  { value: "updates", label: "Обновления", icon: <Sparkles /> },
 ];
+/** Вкладки, которые показывают узел карты: при переходе между ними узел сохраняется. */
+const MAP_TABS: Tab[] = ["nodes", "tree", "board", "launch"];
 
 function readHash(): { tab: Tab; node: string } {
   // Узел может содержать «/» (путь документа), поэтому делим только по первому.
@@ -34,7 +55,7 @@ function readHash(): { tab: Tab; node: string } {
   const cut = raw.indexOf("/");
   const tab = cut < 0 ? raw : raw.slice(0, cut);
   const node = cut < 0 ? "" : decodeURIComponent(raw.slice(cut + 1));
-  return { tab: (TABS.some((t) => t.value === tab) ? tab : "tree") as Tab, node: node || "root" };
+  return { tab: (TABS.some((t) => t.value === tab) ? tab : "nodes") as Tab, node: node || "root" };
 }
 
 function Hub() {
@@ -65,11 +86,16 @@ function Hub() {
     <div className="wh min-h-screen">
       <header className="sticky top-0 z-10 border-b border-[var(--wh-line)] bg-[var(--wh-ground)]">
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-4 px-4 py-3">
-          <strong className="font-heading text-lg">Пульт Уклада</strong>
+          <a href="#nodes/root" className="flex items-center gap-2" aria-label="Пульт Уклада">
+            <UkladLockup />
+            <span className="rounded-full bg-[var(--wh-soft)] px-2 py-0.5 text-xs text-muted-foreground">
+              пульт
+            </span>
+          </a>
           <Segmented
             value={tab}
             options={TABS}
-            onChange={(t) => nav(t, ["tree", "board", "launch"].includes(t) ? node : "root")}
+            onChange={(t) => nav(t, MAP_TABS.includes(t) ? node : "root")}
             size="md"
             ariaLabel="Раздел"
           />
@@ -81,6 +107,7 @@ function Hub() {
             {status ? `v${status.version}` : ""}
             {status?.commit && ` · ${status.commit.date} · ${status.commit.subject}`}
           </span>
+          {status && <LinksMenu links={status.links} />}
           <a
             href="/api/export"
             title="Карта, таблицы и список документов одним файлом"
@@ -101,6 +128,8 @@ function Hub() {
       </header>
       <main className="mx-auto max-w-[1400px] px-4 py-6">
         {error && <p className="text-sm text-destructive">Карта не загрузилась: {error}</p>}
+        {map && tab === "nodes" && <MapNodes map={map} onOpen={open} />}
+        {map && tab === "sessions" && <Sessions map={map} />}
         {map && tab === "tree" && <MapTree map={map} selected={node} onOpen={open} />}
         {map && tab === "board" && <MapBoard map={map} onOpen={open} />}
         {map && tab === "launch" && <LaunchLeft map={map} onOpen={open} />}
@@ -147,22 +176,10 @@ function Updates({ status }: { status: HubStatus }) {
         )}
       </section>
       <aside>
-        <h2 className="border-b border-border pb-2 text-base font-heading">Ссылки</h2>
-        <ul className="mt-2 flex flex-col gap-2 text-sm">
-          {status.links.map((l) => (
-            <li key={l.url}>
-              <a
-                href={l.url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-[var(--wh-blue)] hover:underline"
-              >
-                {l.title}
-              </a>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-6 text-xs text-muted-foreground">Данные карты: {status.dataDir}</p>
+        <p className="text-xs text-muted-foreground">
+          Ссылки — кнопкой «Ссылки» в шапке, с любой вкладки.
+        </p>
+        <p className="mt-2 text-xs text-muted-foreground">Данные карты: {status.dataDir}</p>
       </aside>
     </div>
   );

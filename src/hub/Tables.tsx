@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { loadSchema, type Table } from "./data";
+import { demoRows, hasDemo } from "./demoRows";
 import { Crumbs, FolderTile, SearchBox, TILES } from "./ui";
 
 /**
@@ -101,7 +102,7 @@ function TableTiles({ list, onGo }: { list: Table[]; onGo: (to: string) => void 
         <li key={t.id}>
           <FolderTile
             title={title(t)}
-            hint={t.id}
+            hint={hasDemo(t.id) ? `${t.id} · есть пример из демо` : t.id}
             count={t.columns.length}
             onOpen={() => onGo(t.id)}
           />
@@ -129,7 +130,9 @@ function TableView({
         {table.id} · заведена в {table.from}
       </p>
       {table.note && <p className="mt-3 max-w-3xl whitespace-pre-line text-sm">{table.note}</p>}
-      <table className="mt-4 w-full max-w-4xl text-sm">
+      <DemoTable table={table} />
+      <h3 className="mt-6 text-sm font-heading">Поля</h3>
+      <table className="mt-2 w-full max-w-4xl text-sm">
         <thead className="text-left text-xs text-muted-foreground">
           <tr className="border-b border-border">
             <th className="py-2 pr-4 font-normal">Поле</th>
@@ -169,5 +172,49 @@ function TableView({
         </>
       )}
     </div>
+  );
+}
+
+/** Строки из посева демо — как таблица выглядела бы с данными. */
+function DemoTable({ table }: { table: Table }) {
+  const demo = demoRows(table);
+  if (!demo?.columns.length) return null;
+  return (
+    <section className="mt-6">
+      <h3 className="text-sm font-heading">
+        Пример из демо{" "}
+        <span className="font-normal text-muted-foreground">
+          · {Math.min(demo.rows.length, demo.total)} из {demo.total}, данные посева, не склада
+        </span>
+      </h3>
+      <div className="r-window mt-2 overflow-x-auto border border-[var(--wh-line)] bg-[var(--wh-tile)]">
+        <table className="w-full text-xs">
+          <thead className="bg-[var(--wh-soft)] text-left text-muted-foreground">
+            <tr>
+              {demo.columns.map((c) => (
+                <th key={c} className="whitespace-nowrap px-3 py-2 font-mono font-normal">
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {demo.rows.map((r, i) => (
+              <tr key={i} className="border-t border-[var(--wh-line)]">
+                {r.map((v, j) => (
+                  <td
+                    key={demo.columns[j]}
+                    className="max-w-[240px] truncate whitespace-nowrap px-3 py-1.5 tabular-nums"
+                    title={v}
+                  >
+                    {v}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
