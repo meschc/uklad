@@ -14,7 +14,7 @@ import { planRepository } from "../data/planRepository";
 import { readLocal, removeLocal, writeLocal } from "../safeStorage";
 import { readSaved, writeSaved } from "./persistStorage";
 import { PERSIST_KEY, PERSIST_VERSION, persistedState, useEditor } from "./index";
-import { selectIsOwner } from "./session.slice";
+import { selectIsOwner, selectRole } from "./session.slice";
 import { blankWarehouse } from "./seed";
 import { emptyWarehouseData } from "./warehouseData";
 import { takenHere } from "../workstation";
@@ -389,6 +389,12 @@ export function startServerSync(orgId: string): () => void {
   let rejected: Rejected | null = null;
   // Сервер отдал снимок столу: писать его не нужно и нельзя.
   let desk = false;
+  // Тот же режим, но это не стол, а кабинет только для чтения (продавец,
+  // роль без записи): версию он спрашивает у кабинета, а не у стола —
+  // `/api/desk/version` ему 404, и снимок ему приходит без пометки `desk`
+  // (прогон FBS 04.12: продавец не видел ни сборки, ни своей отмены до
+  // перезагрузки).
+  let viewer = false;
   // Копия стола разошлась с сервером: забрать серверную, как только очередь пуста.
   let needsResync = false;
   // Что лежит на сервере на версии `version`, разложенное по строкам: от
@@ -651,6 +657,7 @@ export function startServerSync(orgId: string): () => void {
     if ((snap.desk && mineDesk(meta)) || (snap.viewer && !scoped && mine(meta))) {
       // Стол копию не пишет, поэтому «незаписанного» у него нет.
       desk = true;
+      viewer = !snap.desk;
       booted = true;
       if (meta.dirty) writeMeta({ ...meta, dirty: false });
       if (meta.version !== snap.version) applyDeskCopy(snap);
@@ -731,6 +738,9 @@ export function startServerSync(orgId: string): () => void {
   /** Один заход стола: версия ушла вперёд или копия разошлась — забрать снимок. */
   const deskTick = async () => {
     if (stopped || !desk || !booted) return;
+    // Свой заход у кабинета только для чтения — в `liveTick`; здесь только
+    // просьба забрать снимок сейчас (`resyncDesk` после отмены продавцом).
+    if (viewer) return needsResync ? viewerTick() : undefined;
     // Версию спрашиваем и с неотправленной работой: в том же ответе сервер
     // говорит, что вход этого стола перехвачен другим (миграция 049).
     const v = await snapshotRepository.version();
@@ -744,6 +754,21 @@ export function startServerSync(orgId: string): () => void {
     }
     const res = await snapshotRepository.load();
     if (stopped || !res.ok || !res.data?.desk) return;
+    applyDeskCopy(res.data);
+  };
+  /** Заход кабинета только для чтения: версия кабинета ушла вперёд — забрать снимок. */
+  const viewerTick = async () => {
+    const meta = readMeta();
+    if (!mine(meta)) return;
+    if (!needsResync) {
+      const v = await snapshotRepository.liveVersion();
+      if (stopped || !v.ok || v.data === null || v.data === meta.version) return;
+    }
+    const res = await snapshotRepository.load();
+    // Просьба забрать снимок исполнена; не вышло — следующий заход сверит версию.
+    needsResync = false;
+    if (stopped || !res.ok || !res.data?.viewer || res.data.desk) return;
+    markReadOnly(true, res.data.writable);
     applyDeskCopy(res.data);
   };
   const deskTimer = setInterval(() => {
@@ -760,6 +785,9 @@ export function startServerSync(orgId: string): () => void {
    */
   let liveLoadedAt = 0;
   const liveTick = async () => {
+    // Кабинет только для чтения видит работу склада так же быстро, как
+    // руководитель: заказ собирают — продавец видит это без перезагрузки.
+    if (viewer && booted && !stopped) return viewerTick();
     if (stopped || desk || !booted || inflight) return;
     const meta = readMeta();
     if (!mine(meta)) return;
@@ -835,7 +863,10 @@ export function startServerSync(orgId: string): () => void {
   // сразу и пишет в копию, остальные — с копией. Нет права — ничего не меняем.
   void boot().then(async () => {
     if (stopped) return;
-    // Тариф и функции — от сервера (админка Уклада), для любого сотрудника.
+    // Тариф и функции — от сервера (админка Уклада), для любого сотрудника
+    // кабинета. Столу и продавцу этот маршрут закрыт (403 на каждой загрузке,
+    // прогон FBS 04.12): функции у них приходят готовыми в снимке.
+    if ((desk && !viewer) || selectRole(useEditor.getState()) === "seller") return;
     const plan = await planRepository.features();
     if (stopped || !plan.ok || !plan.data) return;
     useEditor
@@ -883,6 +914,7 @@ export function startServerSync(orgId: string): () => void {
       queued = false;
       booted = false;
       desk = false;
+      viewer = false;
       await boot();
     });
   return () => {
