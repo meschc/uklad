@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";
 import { execFile, execFileSync } from "node:child_process";
@@ -157,7 +158,7 @@ function hubApi(): Plugin {
           res.end(JSON.stringify(body));
         };
         const url = new URL(req.url ?? "/", "http://localhost");
-        const roots = { repo: ROOT, hub: DATA };
+        const roots = { repo: ROOT, hub: DATA, mac: path.join(os.homedir(), ".claude/projects") };
         if (url.pathname === "/api/map") return send(readMap());
         if (url.pathname === "/api/schema") return send(readSchema(ROOT));
         if (url.pathname === "/api/texts") return send(await readTexts(ROOT));

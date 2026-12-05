@@ -154,8 +154,34 @@ function walk(dir: string, out: string[] = []) {
   return out;
 }
 
-/** Корни документов: id = «корень:путь», файл вне корней не отдаём. */
-export type Roots = { repo: string; hub: string };
+/**
+ * Корни документов: id = «корень:путь», файл вне корней не отдаём.
+ * `mac` — папка сессий Claude Code на Mac (`~/.claude/projects`): из неё берём
+ * только заметки памяти (папка memory в каждом проекте). Читается с диска,
+ * в git не попадает.
+ */
+export type Roots = { repo: string; hub: string; mac: string };
+type Root = keyof Roots;
+
+/** Заметки памяти сессий на Mac: `<проект>/memory/*.md`. */
+function macMemory(dir: string): string[] {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).flatMap((p) => {
+    const mem = path.join(dir, p, "memory");
+    return fs.existsSync(mem)
+      ? fs
+          .readdirSync(mem)
+          .filter((f) => f.endsWith(".md"))
+          .map((f) => path.join(mem, f))
+      : [];
+  });
+}
+
+function groupOf(r: Root, dir: string): string {
+  if (r === "mac") return `память Mac/${dir.split(path.sep)[0].split("-").slice(-2).join("-")}`;
+  if (r === "hub") return `закрытые${dir === "." ? "" : `/${dir}`}`;
+  return dir === "." ? "корень" : dir;
+}
 
 export function listDocs(roots: Roots): Doc[] {
   const repo = [
@@ -165,14 +191,17 @@ export function listDocs(roots: Roots): Doc[] {
     ...walk(path.join(roots.repo, "docs")),
   ].map((f) => ["repo", f] as const);
   const hub = walk(roots.hub).map((f) => ["hub", f] as const);
-  return [...repo, ...hub].map(([r, f]) => {
+  const mac = macMemory(roots.mac).map((f) => ["mac", f] as const);
+  return [...repo, ...hub, ...mac].map(([r, f]) => {
     const rel = path.relative(roots[r], f);
     const dir = path.dirname(rel);
     const text = /\.(md|html)$/.test(f);
-    const head = text ? /^#\s+(.+)$/m.exec(fs.readFileSync(f, "utf8").slice(0, 2000))?.[1] : "";
+    const top = text ? fs.readFileSync(f, "utf8").slice(0, 2000) : "";
+    // Заголовок — первый «# …», у заметки памяти — поле name из шапки.
+    const head = /^#\s+(.+)$/m.exec(top)?.[1] || /^name:\s*(.+)$/m.exec(top)?.[1];
     return {
       id: `${r}:${rel}`,
-      group: r === "hub" ? `закрытые${dir === "." ? "" : `/${dir}`}` : dir === "." ? "корень" : dir,
+      group: groupOf(r, dir),
       title: head || path.basename(rel),
       kind: f.endsWith(".html") ? "html" : text ? "md" : "file",
       changed: fs.statSync(f).mtime.toISOString().slice(0, 16).replace("T", " "),
@@ -183,7 +212,7 @@ export function listDocs(roots: Roots): Doc[] {
 /** Путь файла документа по id, только внутри своего корня и с разрешённым расширением. */
 function docFile(roots: Roots, id: string, ext: RegExp): string | null {
   const [r, ...rest] = id.split(":");
-  const base = r === "repo" || r === "hub" ? roots[r] : undefined;
+  const base = r === "repo" || r === "hub" || r === "mac" ? roots[r] : undefined;
   if (!base) return null;
   const file = path.resolve(base, rest.join(":"));
   if (!ext.test(file) || !fs.existsSync(file)) return null;
