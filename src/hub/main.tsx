@@ -64,6 +64,7 @@ function Hub() {
             ariaLabel="Раздел"
           />
           <span className="ml-auto text-sm text-muted-foreground tabular-nums">
+            {status?.changed && `Карта изменена ${status.changed} · `}
             {status ? `v${status.version}` : ""}
             {status?.commit && ` · ${status.commit.date} · ${status.commit.subject}`}
           </span>

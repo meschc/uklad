@@ -45,6 +45,8 @@ export type HubStatus = {
   pulls: { number: number; title: string; merged: boolean; url: string; at: string }[];
   links: { title: string; url: string }[];
   dataDir: string;
+  /** Когда последний раз менялись файлы карты, до минуты. */
+  changed: string;
 };
 
 async function getJson<T>(url: string): Promise<T> {

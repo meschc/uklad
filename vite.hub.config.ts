@@ -48,6 +48,24 @@ function readMap() {
   };
 }
 
+/** Время последней правки файлов карты — самый свежий mtime в папке данных. */
+function lastChange(dir: string): number {
+  if (!fs.existsSync(dir)) return 0;
+  let max = 0;
+  for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, f.name);
+    max = Math.max(max, f.isDirectory() ? lastChange(p) : fs.statSync(p).mtimeMs);
+  }
+  return max;
+}
+
+const minute = (ms: number) => {
+  if (!ms) return "";
+  const d = new Date(ms);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(d.getDate())}.${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`;
+};
+
 const git = (cwd: string, ...args: string[]) => {
   try {
     return execFileSync("git", args, {
@@ -128,6 +146,7 @@ function hubApi(): Plugin {
             pulls: await recentPulls(),
             links: LINKS,
             dataDir: DATA,
+            changed: minute(lastChange(path.join(DATA, "map"))),
           });
         }
         if (req.url === "/api/terminal" && req.method === "POST") {
