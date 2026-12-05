@@ -18,6 +18,18 @@ const sellerMayCancel = (r: FulfillmentRequest) =>
   !r.reservedShipmentId;
 
 /**
+ * Что спросить перед отменой. Сборка и упаковка — работа склада, она остаётся
+ * в счёте и после отмены (`operations.ts`: сборка по `pickedQty`, упаковка по
+ * `packedAt`), поэтому продавец узнаёт об этом до нажатия (Кирилл 05.12).
+ */
+const cancelQuestion = (r: FulfillmentRequest) =>
+  r.packedAt
+    ? "seller.cancelSurePacked"
+    : (r.pickedQty ?? 0) > 0 || r.status === "done"
+      ? "seller.cancelSurePicked"
+      : "seller.cancelSure";
+
+/**
  * Отмена своей заявки продавцом — в строке, без окна: первое нажатие
  * спрашивает «Отменить заявку?», второе отменяет. Собранное склад вернёт на
  * полку сам; уехавшую отменить нельзя (`sellerRequests.js`, `shipped`).
@@ -46,7 +58,7 @@ export function SellerCancel({ request }: { request: FulfillmentRequest }) {
   }
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-2xs">
-      <span className="text-muted-foreground">{t("seller.cancelSure")}</span>
+      <span className="text-muted-foreground">{t(cancelQuestion(request))}</span>
       <Button size="sm" variant="destructive" disabled={cancel.pending} onClick={run}>
         {t("seller.cancelYes")}
       </Button>

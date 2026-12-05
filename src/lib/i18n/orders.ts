@@ -138,6 +138,9 @@ export const ru = {
   "seller.err.notYours": "Эту заявку завели не вы. Отменить её может только склад",
   "seller.cancel": "Отменить",
   "seller.cancelSure": "Отменить заявку?",
+  "seller.cancelSurePicked": "Склад уже собирал этот заказ: сборка останется в счёте. Отменить?",
+  "seller.cancelSurePacked":
+    "Склад уже собрал и упаковал заказ: сборка и упаковка останутся в счёте. Отменить?",
   "seller.cancelYes": "Да, отменить",
   "req.bySeller": "от продавца",
   "seller.pickProduct": "Добавить позицию",
@@ -360,6 +363,10 @@ export const en: Record<keyof typeof ru, string> = {
   "seller.err.notYours": "You didn't create this request. Only the warehouse can cancel it",
   "seller.cancel": "Cancel",
   "seller.cancelSure": "Cancel the request?",
+  "seller.cancelSurePicked":
+    "The warehouse has already picked this order: picking stays on the bill. Cancel?",
+  "seller.cancelSurePacked":
+    "The warehouse has already picked and packed this order: picking and packing stay on the bill. Cancel?",
   "seller.cancelYes": "Yes, cancel",
   "req.bySeller": "from seller",
   "seller.pickProduct": "Add a line",

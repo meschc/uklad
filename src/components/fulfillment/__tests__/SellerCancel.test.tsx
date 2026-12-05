@@ -57,4 +57,19 @@ describe("отмена заявки продавцом", () => {
       unmount();
     }
   });
+
+  // Кирилл 05.12: продавца предупреждаем, что работа склада останется в счёте.
+  test("перед поздней отменой говорит, что сборка и упаковка останутся в счёте", () => {
+    const cases: [FulfillmentRequest, RegExp][] = [
+      [req(), /^Отменить заявку\?$/],
+      [req({ status: "in_progress", pickedQty: 1, toteId: "box-1" }), /сборка останется в счёте/],
+      [req({ status: "done", packedAt: 5 }), /сборка и упаковка останутся в счёте/],
+    ];
+    for (const [r, text] of cases) {
+      const { unmount } = render(<SellerCancel request={r} />);
+      fireEvent.click(screen.getByRole("button", { name: "Отменить" }));
+      expect(screen.getByText(text)).toBeTruthy();
+      unmount();
+    }
+  });
 });
