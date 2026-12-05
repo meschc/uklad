@@ -59,6 +59,12 @@ async function getJson<T>(url: string): Promise<T> {
 
 export const loadMap = () => getJson<HubMap>("/api/map");
 export const loadStatus = () => getJson<HubStatus>("/api/status");
+export type { Doc, Table, TextRow } from "./api";
+export const loadSchema = () => getJson<import("./api").Table[]>("/api/schema");
+export const loadTexts = () => getJson<import("./api").TextRow[]>("/api/texts");
+export const loadDocs = () => getJson<import("./api").Doc[]>("/api/docs");
+export const loadDoc = (id: string) =>
+  getJson<{ text: string }>(`/api/doc?id=${encodeURIComponent(id)}`);
 export const openTerminal = () => fetch("/api/terminal", { method: "POST" });
 
 /** Колонки — те же, что на /roadmap сайта: статус узла → колонка доски. */

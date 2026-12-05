@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import path from "node:path";
 import fs from "node:fs";
 import { execFile, execFileSync } from "node:child_process";
+import { buildExport, listDocs, readDoc, readSchema, readTexts } from "./src/hub/api";
 
 /**
  * Пульт Уклада — локальная страница для Кирилла (`npm run hub`, порт 5178).
@@ -112,6 +113,17 @@ async function recentPulls() {
 
 let stale: string[] = [];
 
+function productVersion() {
+  try {
+    return execFileSync("node", ["scripts/release.mjs", "version"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    }).trim();
+  } catch {
+    return JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version as string;
+  }
+}
+
 function hubApi(): Plugin {
   return {
     name: "uklad-hub-api",
@@ -126,7 +138,25 @@ function hubApi(): Plugin {
           res.setHeader("Content-Type", "application/json; charset=utf-8");
           res.end(JSON.stringify(body));
         };
-        if (req.url === "/api/map") return send(readMap());
+        const url = new URL(req.url ?? "/", "http://localhost");
+        const roots = { repo: ROOT, hub: DATA };
+        if (url.pathname === "/api/map") return send(readMap());
+        if (url.pathname === "/api/schema") return send(readSchema(ROOT));
+        if (url.pathname === "/api/texts") return send(await readTexts(ROOT));
+        if (url.pathname === "/api/docs") return send(listDocs(roots));
+        if (url.pathname === "/api/doc") {
+          const text = readDoc(roots, url.searchParams.get("id") ?? "");
+          return text === null ? send({ error: "нет такого документа" }, 404) : send({ text });
+        }
+        if (url.pathname === "/api/export") {
+          const md = buildExport(readMap(), readSchema(ROOT), listDocs(roots), productVersion());
+          res.setHeader("Content-Type", "text/markdown; charset=utf-8");
+          res.setHeader(
+            "Content-Disposition",
+            `attachment; filename="uklad-pult-${new Date().toISOString().slice(0, 10)}.md"`,
+          );
+          return res.end(md);
+        }
         if (req.url === "/api/status") {
           const [sha, subject, date] = git(
             ROOT,
@@ -135,15 +165,7 @@ function hubApi(): Plugin {
             "--format=%h%x1f%s%x1f%cd",
             "--date=format:%d.%m %H:%M",
           ).split("\x1f");
-          let version = "";
-          try {
-            version = execFileSync("node", ["scripts/release.mjs", "version"], {
-              cwd: ROOT,
-              encoding: "utf8",
-            }).trim();
-          } catch {
-            version = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
-          }
+          const version = productVersion();
           return send({
             version,
             commit: sha ? { sha, subject, date } : null,
