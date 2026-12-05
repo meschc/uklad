@@ -22,6 +22,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 
 const { applyPackEvent, applyPackDone } = require("./deskPack");
+const { withRejected } = require("./deskRejected");
 const { applyToteMerge, applyToteMove } = require("./deskMerge");
 const {
   applyPickUnit,
@@ -234,6 +235,14 @@ function applyDeskOps(data, ops, who, now, received = new Map(), verify = null) 
   const accepted = new Map(received);
   let staffRef = null;
   const flag = (op, reason) => results.push({ op, status: "flagged", reason, staffRef });
+  // Отказ операции о сделанном руками — спорное у старшего (`deskRejected.js`).
+  const noteRejected = (op, reason) => {
+    const next = withRejected(state, op, reason, staffRef);
+    if (next !== state) {
+      state = next;
+      changed = true;
+    }
+  };
   const lastMark = (ref) =>
     events.reduce(
       (m, e) =>
@@ -294,6 +303,7 @@ function applyDeskOps(data, ops, who, now, received = new Map(), verify = null) 
       const r = WORK.get(op.kind)(before, body, staffRef, who);
       if (r.flag) {
         flag(op, r.flag);
+        noteRejected(op, r.flag);
         continue;
       }
       let next = r.data;
@@ -301,6 +311,7 @@ function applyDeskOps(data, ops, who, now, received = new Map(), verify = null) 
         const w = verify(before, next);
         if (!w.ok) {
           flag(op, "stock");
+          noteRejected(op, "stock");
           continue;
         }
         next = w.data;

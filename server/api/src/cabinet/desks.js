@@ -149,6 +149,7 @@ const RESOLUTIONS_BY_KIND = {
   receive_overage: new Set(["accepted", "written_off"]),
   inventory_short: new Set(["returned", "written_off"]),
   inventory_over: new Set(["returned", "accepted"]),
+  op_rejected: new Set(["returned"]),
 };
 const OTHER_RES = new Set(["returned", "moved", "written_off"]);
 

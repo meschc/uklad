@@ -1262,7 +1262,13 @@ test(
     assert.deepEqual(box.t2.address, undefined);
     assert.deepEqual(
       snap.data.disputes.map((d) => [d.kind, d.boxId, d.productId, d.qty, d.raisedBy]),
-      [["inventory_over", "t1", "pr1", 2, "stf-boss"]],
+      [
+        // Отклонённый пересчёт о найденном руками — спорное у старшего (`deskRejected.js`).
+        ["op_rejected", "t2", "pr1", 2, "stf-boss"],
+        ["op_rejected", "tx", "pr1", 2, "stf-boss"],
+        ["op_rejected", "t1", "pr1", 2, "stf-boss"],
+        ["inventory_over", "t1", "pr1", 2, "stf-boss"],
+      ],
     );
     assert.equal(snap.data.warehouseData.wh_2.boxes[0].address, undefined);
     const moves = await db.root.query(
