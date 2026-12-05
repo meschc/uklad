@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { loadSchema, type Table } from "./data";
+import { loadSchema, type HubMap, type Table } from "./data";
+import { Mentions } from "./Mentions";
 import { coresOf, refOf, tableTitle } from "./core";
 import { demoRows, hasDemo } from "./demoRows";
 import { TablesCore } from "./TablesCore";
@@ -21,7 +22,15 @@ const SCHEMA_TITLE: Record<string, string> = {
 
 const title = tableTitle;
 
-export function Tables({ at, onGo }: { at: string; onGo: (to: string) => void }) {
+type Props = {
+  at: string;
+  onGo: (to: string) => void;
+  map: HubMap | null;
+  onNode: (id: string) => void;
+  onDoc: (id: string) => void;
+};
+
+export function Tables({ at, onGo, map, onNode, onDoc }: Props) {
   const [tables, setTables] = useState<Table[] | null>(null);
   const [q, setQ] = useState("");
   useEffect(() => void loadSchema().then(setTables), [at]);
@@ -50,7 +59,7 @@ export function Tables({ at, onGo }: { at: string; onGo: (to: string) => void })
       {s ? (
         <TableTiles list={found} onGo={onGo} />
       ) : table ? (
-        <TableView table={table} all={tables} onGo={onGo} />
+        <TableView table={table} all={tables} onGo={onGo} map={map} onNode={onNode} onDoc={onDoc} />
       ) : schema ? (
         <TableTiles list={tables.filter((t) => t.schema === schema)} onGo={onGo} />
       ) : (
@@ -97,11 +106,11 @@ function TableView({
   table,
   all,
   onGo,
+  ...xref
 }: {
   table: Table;
   all: Table[];
-  onGo: (to: string) => void;
-}) {
+} & Omit<Props, "at">) {
   const incoming = all.filter(
     (t) => t.id !== table.id && t.columns.some((c) => refOf(c)?.target === table.id),
   );
@@ -159,6 +168,7 @@ function TableView({
           <TableTiles list={incoming} onGo={onGo} />
         </>
       )}
+      <Mentions table={table} {...xref} />
     </div>
   );
 }

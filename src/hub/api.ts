@@ -243,3 +243,10 @@ export function buildExport(
   );
   return lines.join("\n");
 }
+
+/** Документы, где встречается слово (имя таблицы) — для перекрёстных ссылок. */
+export function grepDocs(roots: Roots, word: string): Doc[] {
+  if (!/^[\w.]{3,64}$/.test(word)) return [];
+  const re = new RegExp(`\\b${word.replace(/\./g, "\\.")}\\b`);
+  return listDocs(roots).filter((d) => re.test(readDoc(roots, d.id) ?? ""));
+}

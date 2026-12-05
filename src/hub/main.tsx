@@ -81,6 +81,7 @@ function Hub() {
 
   const nav = (t: Tab, n = node) => (location.hash = `${t}/${encodeURIComponent(n)}`);
   const open = (id: string) => nav("tree", id);
+  const openDoc = (id: string) => nav("docs", id);
 
   return (
     <div className="wh min-h-screen">
@@ -130,12 +131,22 @@ function Hub() {
         {error && <p className="text-sm text-destructive">Карта не загрузилась: {error}</p>}
         {map && tab === "nodes" && <MapNodes map={map} onOpen={open} />}
         {map && tab === "sessions" && <Sessions map={map} />}
-        {map && tab === "tree" && <MapTree map={map} selected={node} onOpen={open} />}
+        {map && tab === "tree" && (
+          <MapTree map={map} selected={node} onOpen={open} onDoc={openDoc} />
+        )}
         {map && tab === "board" && <MapBoard map={map} onOpen={open} />}
         {map && tab === "launch" && <LaunchLeft map={map} onOpen={open} />}
-        {tab === "tables" && <Tables at={node} onGo={(n) => nav("tables", n)} />}
+        {tab === "tables" && (
+          <Tables
+            at={node}
+            onGo={(n) => nav("tables", n)}
+            map={map}
+            onNode={open}
+            onDoc={openDoc}
+          />
+        )}
         {tab === "texts" && <Texts at={node} onGo={(n) => nav("texts", n)} />}
-        {tab === "docs" && <Docs at={node} onGo={(n) => nav("docs", n)} />}
+        {tab === "docs" && <Docs at={node} onGo={openDoc} />}
         {tab === "updates" && status && <Updates status={status} />}
       </main>
     </div>

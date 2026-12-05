@@ -19,6 +19,8 @@ export type MapNode = {
   url?: string;
   files?: string[];
   refs?: string;
+  /** Сессия, которая последней правила узел (`session_…`). */
+  session?: string;
   /** Половина карты: слева разработка, справа смысл (рынок, продукт). */
   side?: "dev" | "sense";
 };
@@ -82,6 +84,11 @@ export const loadStatus = () => getJson<HubStatus>("/api/status");
 export type { Doc, Table, TextRow } from "./api";
 export const loadSchema = () => getJson<import("./api").Table[]>("/api/schema");
 export const loadTexts = () => getJson<import("./api").TextRow[]>("/api/texts");
+export const grepDocs = (q: string) =>
+  getJson<import("./api").Doc[]>(`/api/grep?q=${encodeURIComponent(q)}`);
+/** Ссылка на тред по id сессии (`session_…`) или уже готовая ссылка. */
+export const sessionUrl = (s: string) =>
+  s.startsWith("http") ? s : /^session_\w+$/.test(s) ? `https://claude.ai/code/${s}` : "";
 export const loadDocs = () => getJson<import("./api").Doc[]>("/api/docs");
 export const loadDoc = (id: string) =>
   getJson<{ text: string }>(`/api/doc?id=${encodeURIComponent(id)}`);

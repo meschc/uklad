@@ -1,7 +1,21 @@
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { STATUS_WORD, branchOf, byOrder, type HubMap, type MapNode, type NodeStatus } from "./data";
+import {
+  STATUS_WORD,
+  branchOf,
+  byOrder,
+  sessionUrl,
+  type HubMap,
+  type MapNode,
+  type NodeStatus,
+} from "./data";
+
+/** Файл узла — документ репозитория? Тогда его можно открыть во вкладке «Документы». */
+function docIdOf(file: string) {
+  const m = /(?:^|\/Сервис уклад\/)((?:docs\/.+|CLAUDE|README)\.(?:md|html))$/.exec(file);
+  return m ? `repo:${m[1].replace(/^(CLAUDE|README)$/, "$1.md")}` : "";
+}
 
 /** Цвет точки статуса — по роли из ДС: блокер красный, проверка жёлтая, готово зелёное. */
 const DOT: Record<NodeStatus, string> = {
@@ -32,10 +46,12 @@ export function MapTree({
   map,
   selected,
   onOpen,
+  onDoc,
 }: {
   map: HubMap;
   selected: string;
   onOpen: (id: string) => void;
+  onDoc: (id: string) => void;
 }) {
   const kids = useMemo(() => {
     const m = new Map<string, MapNode[]>();
@@ -93,6 +109,16 @@ export function MapTree({
               <span>{node.launch === "before" ? "до запуска" : "после запуска"}</span>
             )}
             {node.updated && <span className="tabular-nums">правка {node.updated}</span>}
+            {node.session && (
+              <a
+                href={sessionUrl(node.session) || undefined}
+                target="_blank"
+                rel="noreferrer"
+                className="text-primary hover:underline"
+              >
+                сессия
+              </a>
+            )}
             {node.url && (
               <a
                 href={node.url}
@@ -111,11 +137,24 @@ export function MapTree({
           )}
           {!!node.files?.length && (
             <ul className="mt-4">
-              {node.files.map((f) => (
-                <li key={f} className="font-mono text-xs text-muted-foreground">
-                  {f}
-                </li>
-              ))}
+              {[node.files].flat().map((f) => {
+                const doc = docIdOf(f);
+                return (
+                  <li key={f} className="font-mono text-xs text-muted-foreground">
+                    {doc ? (
+                      <button
+                        type="button"
+                        onClick={() => onDoc(doc)}
+                        className="text-primary hover:underline"
+                      >
+                        {f}
+                      </button>
+                    ) : (
+                      f
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
           <Links map={map} id={node.id} byId={byId} onOpen={onOpen} />
