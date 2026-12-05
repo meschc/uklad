@@ -126,3 +126,15 @@ export function dependents(core: Core, all: Table[]): Dependent[] {
     return [{ table: t, via: hits.map((h) => h.name), isDeclared: hits.some((h) => h.isDeclared) }];
   });
 }
+
+/**
+ * Перекрёстные ссылки: к каким ядрам относится таблица. Своя таблица ядра —
+ * к своему ядру; зависимая — ко всем ядрам, на которые у неё есть ссылка
+ * (движение товара — и к товару, и к людям, и к складу).
+ */
+export function coresOf(table: Table): Core[] {
+  const targets = new Set(table.columns.flatMap((c) => refOf(c)?.target ?? []));
+  return CORE.filter(
+    (core) => core.tables.includes(table.id) || core.tables.some((id) => targets.has(id)),
+  );
+}

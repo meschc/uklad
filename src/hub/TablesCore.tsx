@@ -1,12 +1,18 @@
 import { ChevronRight, Package, Store, Users, Warehouse } from "lucide-react";
 import type { Table } from "./data";
-import { CORE, dependents, tableTitle, type Core } from "./core";
+import { CORE, coresOf, dependents, tableTitle, type Core } from "./core";
 import { hasDemo } from "./demoRows";
 
 /**
  * Вход в таблицы — от ядра: главная таблица сущности и всё, что на неё
  * ссылается. Схемы базы (uklad / auth / meta) — ниже, для тех, кто ищет по ним.
+ * Перекрёстные ссылки: у зависимой таблицы — чипы других ядер, на которые она
+ * тоже ссылается; клик прокручивает к карточке того ядра.
  */
+
+const anchor = (id: string) => `core-${id}`;
+const jump = (id: string) =>
+  document.getElementById(anchor(id))?.scrollIntoView({ behavior: "smooth", block: "start" });
 
 const ICON: Record<string, typeof Package> = {
   product: Package,
@@ -33,7 +39,10 @@ function CoreCard({ core, all, onGo }: { core: Core; all: Table[]; onGo: (to: st
     tableTitle(a.table).localeCompare(tableTitle(b.table), "ru"),
   );
   return (
-    <article className="r-window border border-[var(--wh-line)] bg-[var(--wh-tile)] p-4 text-sm">
+    <article
+      id={anchor(core.id)}
+      className="scroll-mt-4 r-window border border-[var(--wh-line)] bg-[var(--wh-tile)] p-4 text-sm"
+    >
       <header className="flex items-center gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
           <Icon className="size-5" />
@@ -64,26 +73,39 @@ function CoreCard({ core, all, onGo }: { core: Core; all: Table[]; onGo: (to: st
       <h4 className="mt-4 text-xs text-muted-foreground">Внутри · {deps.length}</h4>
       <ul className="mt-1 divide-y divide-[var(--wh-line)]">
         {deps.map((d) => (
-          <li key={d.table.id}>
+          <li key={d.table.id} className="flex items-center gap-2 py-1.5">
             <button
               type="button"
               onClick={() => onGo(d.table.id)}
-              className="flex w-full items-center gap-2 py-1.5 text-left hover:text-[var(--wh-blue)]"
+              className="min-w-0 flex-1 truncate text-left hover:text-[var(--wh-blue)]"
             >
-              <span className="min-w-0 flex-1 truncate">{tableTitle(d.table)}</span>
-              <span
-                title={
-                  d.isDeclared
-                    ? "Связь в базе (references)"
-                    : "Связь по имени поля — база её не проверяет"
-                }
-                className="truncate font-mono text-xs text-muted-foreground"
-              >
-                {d.via.join(", ")}
-                {!d.isDeclared && " · по имени"}
-              </span>
-              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+              {tableTitle(d.table)}
             </button>
+            {coresOf(d.table)
+              .filter((c) => c.id !== core.id)
+              .map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => jump(c.id)}
+                  title={`Тоже ссылается на ядро «${c.title}»`}
+                  className="shrink-0 rounded-full bg-[var(--wh-soft)] px-2 text-xs leading-5 text-muted-foreground hover:text-[var(--wh-blue)]"
+                >
+                  {c.title}
+                </button>
+              ))}
+            <span
+              title={
+                d.isDeclared
+                  ? "Связь в базе (references)"
+                  : "Связь по имени поля — база её не проверяет"
+              }
+              className="max-w-[40%] truncate font-mono text-xs text-muted-foreground"
+            >
+              {d.via.join(", ")}
+              {!d.isDeclared && " · по имени"}
+            </span>
+            <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
           </li>
         ))}
       </ul>

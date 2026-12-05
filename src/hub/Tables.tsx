@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { loadSchema, type Table } from "./data";
-import { refOf, tableTitle } from "./core";
+import { coresOf, refOf, tableTitle } from "./core";
 import { demoRows, hasDemo } from "./demoRows";
 import { TablesCore } from "./TablesCore";
 import { Crumbs, FolderTile, SearchBox, TILES } from "./ui";
@@ -112,6 +112,7 @@ function TableView({
       <p className="mt-1 text-sm text-muted-foreground">
         {table.id} · заведена в {table.from}
       </p>
+      <CoreChips table={table} onGo={onGo} />
       {table.note && <p className="mt-3 max-w-3xl whitespace-pre-line text-sm">{table.note}</p>}
       <DemoTable table={table} />
       <h3 className="mt-6 text-sm font-heading">Поля</h3>
@@ -159,6 +160,27 @@ function TableView({
         </>
       )}
     </div>
+  );
+}
+
+/** Перекрёстные ссылки: к каким ядрам продукта относится таблица. */
+function CoreChips({ table, onGo }: { table: Table; onGo: (to: string) => void }) {
+  const cores = coresOf(table);
+  if (!cores.length) return null;
+  return (
+    <p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-xs text-muted-foreground">Ядро:</span>
+      {cores.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          onClick={() => onGo(c.tables[0])}
+          className="inline-flex h-8 items-center rounded-full border border-[var(--wh-blue)] px-3 font-medium text-[var(--wh-blue)]"
+        >
+          {c.title}
+        </button>
+      ))}
+    </p>
   );
 }
 
