@@ -236,11 +236,13 @@ function applyDeskOps(data, ops, who, now, received = new Map(), verify = null) 
   let staffRef = null;
   const flag = (op, reason) => results.push({ op, status: "flagged", reason, staffRef });
   // Отказ операции о сделанном руками — спорное у старшего (`deskRejected.js`).
+  let rejectedHere = 0;
   const noteRejected = (op, reason) => {
-    const next = withRejected(state, op, reason, staffRef);
+    const next = withRejected(state, op, reason, staffRef, now, rejectedHere);
     if (next !== state) {
       state = next;
       changed = true;
+      rejectedHere += 1;
     }
   };
   const lastMark = (ref) =>

@@ -1263,9 +1263,9 @@ test(
     assert.deepEqual(
       snap.data.disputes.map((d) => [d.kind, d.boxId, d.productId, d.qty, d.raisedBy]),
       [
-        // Отклонённый пересчёт о найденном руками — спорное у старшего (`deskRejected.js`).
+        // Отклонённый пересчёт о найденном руками — спорное у старшего
+        // (`deskRejected.js`); чужая тара (`bad`) — мусор, спорного нет.
         ["op_rejected", "t2", "pr1", 2, "stf-boss"],
-        ["op_rejected", "tx", "pr1", 2, "stf-boss"],
         ["op_rejected", "t1", "pr1", 2, "stf-boss"],
         ["inventory_over", "t1", "pr1", 2, "stf-boss"],
       ],

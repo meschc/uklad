@@ -13,6 +13,8 @@ const { applyDisputeResolve } = require("../src/cabinet/deskShip");
 
 const NOW = 1_800_000_000_000;
 const CELL = { floorId: "f1", moduleId: "m1", shelfIndex: 0, cellIndex: 0 };
+// Отменённая заявка, собранная без тары (кроссдок): сборку в тару сервер не
+// проведёт (`late`), а штука у сотрудника уже в руках.
 const data = (status = "cancelled") => ({
   products: [{ id: "p1", partnerId: "s1" }],
   boxes: [
@@ -20,7 +22,11 @@ const data = (status = "cancelled") => ({
     { id: "t1", barcode: "UK-BOX-7", lines: [] },
   ],
   placements: {},
-  requests: [{ id: "r1", productId: "p1", qty: 2, status }],
+  requests: [
+    status === "cancelled"
+      ? { id: "r1", productId: "p1", qty: 2, status, pickedQty: 1 }
+      : { id: "r1", productId: "p1", qty: 2, status },
+  ],
   staffEvents: [],
 });
 const who = {
@@ -46,8 +52,7 @@ const pick = (key, eventId, over = {}) => ({
 const rejected = (d) => (d.disputes ?? []).filter((x) => x.kind === "op_rejected");
 
 test("отклонённая сборка заводит одно спорное: что, сколько, кто, тара", () => {
-  // Заявку отменили, а стол без связи уже снял штуку: сервер сборку не провёл.
-  const r = applyDeskOps(data("returned"), [pick("k-000001", "ev1")], who, NOW);
+  const r = applyDeskOps(data(), [pick("k-000001", "ev1")], who, NOW);
   assert.equal(r.results[0].status, "flagged");
   assert.equal(r.changed, true);
   assert.deepEqual(rejected(r.data), [
@@ -68,7 +73,7 @@ test("отклонённая сборка заводит одно спорное
 });
 
 test("повтор той же операции второго спорного не заводит", () => {
-  const once = applyDeskOps(data("returned"), [pick("k-000001", "ev1")], who, NOW).data;
+  const once = applyDeskOps(data(), [pick("k-000001", "ev1")], who, NOW).data;
   const twice = applyDeskOps(once, [pick("k-000001", "ev1")], who, NOW);
   assert.equal(rejected(twice.data).length, 1);
   assert.equal(twice.changed, false);
@@ -80,14 +85,45 @@ test("прошедшая сборка спорного не заводит", () 
   assert.deepEqual(rejected(r.data), []);
 });
 
-test("отказ не о сделанном руками (повтор, не та работа) спорного не заводит", () => {
-  assert.equal(rejectedDispute(pick("k-1", "e"), "duplicate", "ivan"), null);
-  assert.equal(rejectedDispute({ key: "k-2", kind: "pick_done", body: {} }, "bad", "ivan"), null);
-  assert.equal(rejectedDispute(pick("k-3", "e"), "bad", null), null);
+test("мусор, повтор, не та работа и отказ по праву спорного не заводят", () => {
+  for (const reason of ["duplicate", "bad", "not_yours", "station", "nobody"]) {
+    assert.equal(rejectedDispute(pick("k-1", "e"), reason, "ivan"), null, reason);
+  }
+  assert.equal(rejectedDispute({ key: "k-2", kind: "pick_done", body: {} }, "late", "ivan"), null);
+  assert.equal(rejectedDispute(pick("k-3", "e"), "late", null), null);
+  // Мусорная сборка (нет такой заявки) — пометка, но не спорное.
+  const r = applyDeskOps(data(), [pick("k-000009", "ev9", { requestId: "nope" })], who, NOW);
+  assert.equal(r.results[0].reason, "bad");
+  assert.deepEqual(rejected(r.data), []);
+});
+
+test("ссылки — только на своё: чужая тара и выдуманный товар не попадают", () => {
+  const d = rejectedDispute(
+    pick("k-1", "e", { toteId: "tx-other", productId: "p-fake", at: "x" }),
+    "late",
+    "ivan",
+    data(),
+    NOW,
+  );
+  assert.equal(d.boxId, undefined);
+  assert.equal(d.productId, undefined);
+  assert.equal(d.raisedAt, NOW);
+});
+
+test("потолок: не больше пяти за пачку и двухсот открытых на склад", () => {
+  const many = Array.from({ length: 12 }, (_, i) => pick(`k-${100000 + i}`, `e${i}`));
+  const r = applyDeskOps(data(), many, who, NOW);
+  assert.equal(r.results.filter((x) => x.status === "flagged").length, 12);
+  assert.equal(rejected(r.data).length, 5);
+  const full = {
+    ...data(),
+    disputes: Array.from({ length: 200 }, (_, i) => ({ id: `rej-old-${i}`, kind: "op_rejected" })),
+  };
+  assert.equal(rejected(applyDeskOps(full, [pick("k-000001", "ev1")], who, NOW).data).length, 200);
 });
 
 test("старший закрывает только «сверил»: списать или переложить по нему нельзя", () => {
-  const d = applyDeskOps(data("returned"), [pick("k-000001", "ev1")], who, NOW).data;
+  const d = applyDeskOps(data(), [pick("k-000001", "ev1")], who, NOW).data;
   const olga = { staff: "olga", perms: who.perms };
   const res = (resolution) =>
     applyDisputeResolve(
