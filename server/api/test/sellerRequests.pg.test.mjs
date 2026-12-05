@@ -279,6 +279,16 @@ test("продавец отменяет только свою новую зая�
       createdAt: 1,
       updatedAt: 1,
     },
+    {
+      id: "req-gone",
+      productId: "p-r",
+      qty: 1,
+      by: "seller",
+      status: "shipped",
+      shipmentId: "sh-1",
+      createdAt: 1,
+      updatedAt: 1,
+    },
   );
   await writeCabinet(boss, data);
   const romashka = await invite(boss, "romashka-c@example.com", "ptr-r");
@@ -295,9 +305,13 @@ test("продавец отменяет только свою новую зая�
   // Чужой продавец заявку не видит и не отменит; склад этим маршрутом — тоже.
   assert.equal((await cancel(lyutik, id)).status, 404);
   assert.equal((await cancel(boss, id)).status, 403);
-  // Заведённую складом и начатую сборщиком продавец не отменяет.
+  // Заведённую складом и уехавшую продавец не отменяет; начатую сборщиком —
+  // отменяет, как площадка (Кирилл 05.12): собранное остаётся в таре.
   assert.equal((await cancel(romashka, "req-wh")).json.error, "not_yours");
-  assert.equal((await cancel(romashka, "req-going")).json.error, "started");
+  assert.equal((await cancel(romashka, "req-gone")).json.error, "shipped");
+  const going = await cancel(romashka, "req-going");
+  assert.equal(going.status, 200, JSON.stringify(going.json));
+  assert.deepEqual([going.json.request.status, going.json.request.pickedQty], ["cancelled", 1]);
   assert.equal((await cancel(romashka, "../x")).status, 400);
 
   const done = await cancel(romashka, id);
