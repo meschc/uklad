@@ -25,6 +25,8 @@ export const resolutionsFor = (d: Pick<Dispute, "kind">): DisputeResolution[] =>
   if (d.kind === "receive_overage") return ["accepted", "written_off"];
   if (d.kind === "inventory_short") return ["returned", "written_off"];
   if (d.kind === "inventory_over") return ["returned", "accepted"];
+  // Отказ операции стола: товар не двигаем, старший сверяет руками и закрывает.
+  if (d.kind === "op_rejected") return ["returned"];
   return ["returned", "moved", "written_off"];
 };
 

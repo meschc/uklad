@@ -11,6 +11,7 @@ const KIND_KEY: Record<DisputeKind, MsgKey> = {
   receive_overage: "disputes.kind.receive_overage",
   inventory_short: "disputes.kind.inventory_short",
   inventory_over: "disputes.kind.inventory_over",
+  op_rejected: "disputes.kind.op_rejected",
 };
 
 /** Подпись вида: «нет на месте» из сборки (`mis-…`) — своей строкой. */

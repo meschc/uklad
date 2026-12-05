@@ -174,6 +174,8 @@ const RESOLUTIONS_BY_KIND = {
   receive_overage: ["accepted", "written_off"],
   inventory_short: ["returned", "written_off"],
   inventory_over: ["returned", "accepted"],
+  // Отказ операции (`deskRejected.js`): старший сверил руками и закрыл.
+  op_rejected: ["returned"],
 };
 
 function applyDisputeResolve(data, body, staffRef, who) {

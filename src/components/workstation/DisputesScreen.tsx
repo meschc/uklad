@@ -40,6 +40,7 @@ function actKey(d: Dispute, r: DisputeResolution): MsgKey {
     if (r === "accepted") return "disputes.act.inventoryAdopt";
     return "disputes.act.inventoryWriteOff";
   }
+  if (d.kind === "op_rejected") return "disputes.act.rejectedClose";
   if (r === "written_off") {
     return d.kind === "receive_overage" ? "disputes.act.overageOff" : "disputes.act.written_off";
   }
@@ -368,6 +369,7 @@ function Line({
     <>
       <Td>
         <p className="font-medium">{name}</p>
+        {d.kind === "op_rejected" && <RejectedOp d={d} />}
         {d.writeOffRequest && (
           <p className="text-xs font-medium">
             {t("disputes.writeOffAsked", { who: askedBy ?? "—", note: d.writeOffRequest.note })}
@@ -393,3 +395,24 @@ function Line({
     </>
   );
 }
+
+/** Что не прошло и почему: операция стола словами, причина отказа сервера. */
+function RejectedOp({ d }: { d: Dispute }) {
+  const t = useT();
+  const op = REJECTED_OP[d.opKind ?? ""];
+  return (
+    <p className="text-xs text-muted-foreground">
+      {op ? t(op) : d.opKind} · {t("disputes.rejected.hint")}
+    </p>
+  );
+}
+
+const REJECTED_OP: Record<string, MsgKey> = {
+  pick_unit: "disputes.rejected.pick_unit",
+  pack_done: "disputes.rejected.pack_done",
+  recv_unit: "disputes.rejected.recv_unit",
+  recv_place: "disputes.rejected.recv_place",
+  sort_place: "disputes.rejected.sort_place",
+  inv_count: "disputes.rejected.inv_count",
+  inv_cell: "disputes.rejected.inv_count",
+};
