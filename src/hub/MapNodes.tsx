@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TRACK_COLORS } from "@/site/components/roadmap/roadmapColors";
 import { STATUS_WORD, byOrder, type HubMap, type MapNode } from "./data";
-import { Dot } from "./MapTree";
+import { Dot } from "./NodeCard";
 
 /**
  * Карта узлами — как была в артефакте: корень в центре, слева разработка,

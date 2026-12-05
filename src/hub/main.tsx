@@ -1,22 +1,21 @@
 import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import {
+  Brain,
   Columns3,
   Database,
-  Download,
   FileText,
   FolderTree,
   History,
   Languages,
-  Brain,
   Network,
   Rocket,
   Sparkles,
-  Terminal,
+  X,
 } from "lucide-react";
-import { Segmented } from "@/components/ui/segmented";
-import { UkladLockup } from "@/components/brand/UkladLockup";
-import { loadMap, loadStatus, openTerminal, type HubMap, type HubStatus } from "./data";
+import { Button } from "@/components/ui/button";
+import { DialogHeader, DialogShell } from "@/components/ui/dialog-shell";
+import { loadMap, loadStatus, type HubMap, type HubStatus } from "./data";
 import { MapBoard } from "./MapBoard";
 import { LaunchLeft, MapTree } from "./MapTree";
 import { Tables } from "./Tables";
@@ -24,7 +23,8 @@ import { Texts } from "./Texts";
 import { Docs } from "./Docs";
 import { MapNodes } from "./MapNodes";
 import { Sessions } from "./Sessions";
-import { LinksMenu } from "./LinksMenu";
+import { HubNav, type NavGroup } from "./HubNav";
+import { NodeCard } from "./NodeCard";
 import "../index.css";
 import "../site/site.css";
 
@@ -45,21 +45,35 @@ type Tab =
   | "docs"
   | "memory"
   | "updates";
-const TABS: { value: Tab; label: string; icon: React.ReactNode }[] = [
-  { value: "nodes", label: "Узлы", icon: <Network /> },
-  { value: "tree", label: "Карта", icon: <FolderTree /> },
-  { value: "board", label: "Доска", icon: <Columns3 /> },
-  { value: "launch", label: "До запуска", icon: <Rocket /> },
-  { value: "sessions", label: "Сессии", icon: <History /> },
-  { value: "tables", label: "Таблицы", icon: <Database /> },
-  { value: "texts", label: "Тексты", icon: <Languages /> },
-  { value: "docs", label: "Документы", icon: <FileText /> },
-  { value: "memory", label: "Память", icon: <Brain /> },
-  { value: "updates", label: "Обновления", icon: <Sparkles /> },
+/** Меню слева группами, как в кабинете: карта продукта, данные, прочее. */
+const GROUPS: NavGroup<Tab>[] = [
+  {
+    title: "Карта",
+    items: [
+      { value: "nodes", label: "Узлы", icon: Network },
+      { value: "tree", label: "Карта", icon: FolderTree },
+      { value: "board", label: "Доска", icon: Columns3 },
+      { value: "launch", label: "До запуска", icon: Rocket },
+      { value: "sessions", label: "Сессии", icon: History },
+    ],
+  },
+  {
+    title: "Данные",
+    items: [
+      { value: "tables", label: "Таблицы", icon: Database },
+      { value: "texts", label: "Тексты", icon: Languages },
+      { value: "docs", label: "Документы", icon: FileText },
+      { value: "memory", label: "Память", icon: Brain },
+    ],
+  },
+  { title: "Продукт", items: [{ value: "updates", label: "Обновления", icon: Sparkles }] },
 ];
+const TABS = GROUPS.flatMap((g) => g.items);
 /** Вкладки, которые показывают узел карты: при переходе между ними узел сохраняется. */
 const MEMORY_HOME = "hub:memory/MEMORY.md";
 const MAP_TABS: Tab[] = ["nodes", "tree", "board", "launch"];
+/** Вкладки-обзоры: узел открывается панелью справа, а не уводит на «Карту». */
+const PANEL_TABS: Tab[] = ["nodes", "board", "launch"];
 
 function readHash(): { tab: Tab; node: string } {
   // Узел может содержать «/» (путь документа), поэтому делим только по первому.
@@ -93,61 +107,28 @@ function Hub() {
 
   const nav = (t: Tab, n = node) => (location.hash = `${t}/${encodeURIComponent(n)}`);
   const open = (id: string) => nav("tree", id);
+  // На обзорах узел — панелью справа поверх, обзор остаётся на месте.
+  const peek = (id: string) => nav(tab, id);
+  const isPanel = PANEL_TABS.includes(tab) && node !== "root";
   const openDoc = (id: string) => nav("docs", id);
 
   return (
-    <div className="wh min-h-screen">
-      <header className="sticky top-0 z-10 border-b border-[var(--wh-line)] bg-[var(--wh-ground)]">
-        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-4 px-4 py-3">
-          <a href="#nodes/root" className="flex items-center gap-2" aria-label="Пульт Уклада">
-            <UkladLockup />
-            <span className="rounded-full bg-[var(--wh-soft)] px-2 py-0.5 text-xs text-muted-foreground">
-              пульт
-            </span>
-          </a>
-          <Segmented
-            value={tab}
-            options={TABS}
-            onChange={(t) => nav(t, MAP_TABS.includes(t) ? node : "root")}
-            size="md"
-            ariaLabel="Раздел"
-          />
-          <span className="ml-auto text-sm text-muted-foreground tabular-nums">
-            {!!status?.stale.length && (
-              <span className="text-warning-ink">Не обновилось: {status.stale.join(", ")} · </span>
-            )}
-            {status?.changed && `Карта изменена ${status.changed} · `}
-            {status ? `v${status.version}` : ""}
-            {status?.commit && ` · ${status.commit.date} · ${status.commit.subject}`}
-          </span>
-          {status && <LinksMenu links={status.links} />}
-          <a
-            href="/api/export"
-            title="Карта, таблицы и список документов одним файлом"
-            className="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--wh-soft)] px-4 text-sm font-medium hover:text-[var(--wh-blue)]"
-          >
-            <Download className="size-4" />
-            Экспорт
-          </a>
-          <button
-            type="button"
-            onClick={() => void openTerminal()}
-            className="inline-flex h-9 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground"
-          >
-            <Terminal className="size-4" />
-            Терминал
-          </button>
-        </div>
-      </header>
-      <main className="mx-auto max-w-[1400px] px-4 py-6">
+    <div className="wh flex min-h-screen">
+      <HubNav
+        groups={GROUPS}
+        value={tab}
+        onChange={(t) => nav(t, MAP_TABS.includes(t) && !PANEL_TABS.includes(t) ? node : "root")}
+        status={status}
+      />
+      <main className="min-w-0 flex-1 px-6 py-6">
         {error && <p className="text-sm text-destructive">Карта не загрузилась: {error}</p>}
-        {map && tab === "nodes" && <MapNodes map={map} onOpen={open} />}
+        {map && tab === "nodes" && <MapNodes map={map} onOpen={peek} />}
         {map && tab === "sessions" && <Sessions map={map} />}
         {map && tab === "tree" && (
           <MapTree map={map} selected={node} onOpen={open} onDoc={openDoc} />
         )}
-        {map && tab === "board" && <MapBoard map={map} onOpen={open} />}
-        {map && tab === "launch" && <LaunchLeft map={map} onOpen={open} />}
+        {map && tab === "board" && <MapBoard map={map} onOpen={peek} />}
+        {map && tab === "launch" && <LaunchLeft map={map} onOpen={peek} />}
         {tab === "tables" && (
           <Tables
             at={node}
@@ -169,6 +150,25 @@ function Hub() {
         )}
         {tab === "updates" && status && <Updates status={status} />}
       </main>
+      {map && isPanel && (
+        <DialogShell size="xl" scroll onClose={() => nav(tab, "root")}>
+          <DialogHeader>
+            <h2 className="text-sm font-semibold">Узел карты</h2>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Закрыть"
+              onClick={() => nav(tab, "root")}
+            >
+              <X />
+            </Button>
+          </DialogHeader>
+          <div className="overflow-y-auto px-5 py-4">
+            <NodeCard map={map} id={node} onOpen={peek} onDoc={openDoc} />
+          </div>
+        </DialogShell>
+      )}
     </div>
   );
 }
@@ -208,7 +208,7 @@ function Updates({ status }: { status: HubStatus }) {
       </section>
       <aside>
         <p className="text-xs text-muted-foreground">
-          Ссылки — кнопкой «Ссылки» в шапке, с любой вкладки.
+          Ссылки — кнопкой «Ссылки» внизу меню слева, с любой вкладки.
         </p>
         <p className="mt-2 text-xs text-muted-foreground">Данные карты: {status.dataDir}</p>
       </aside>
