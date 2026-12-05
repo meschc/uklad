@@ -435,29 +435,34 @@ function shipmentPlaces(
     }
     const ob = outbound.get(code);
     if (ob) {
-      // Грузовое место закрытой сортировки (`place`) своих строк не знает:
-      // в нём лежат посылки этого места сортировки. Состав — по ним.
-      const inside = ob.place
-        ? (f.outboundBoxes ?? []).filter(
-            (b) =>
-              !b.place &&
-              b.sortCode &&
-              normalizeCode(b.sortCode) === normalizeCode(ob.sortCode ?? ""),
-          )
-        : [ob];
-      const requestIds = inside.flatMap((b) => b.requestIds);
+      if (ob.place) {
+        // Грузовое место закрытой сортировки своих строк не знает: в нём едут
+        // посылки и короба этого места сортировки, и каждый из них уже в счёте
+        // своим видом (посылка, короб). Место сверху — второй счёт за тот же
+        // груз (прогон FBS 04.12: «Отгрузка посылки 1» и «Отгрузка короба 1»).
+        // Место сортировки служит каждый день, поэтому состав — только эта
+        // машина, а не вся история места («Безопасность» #364).
+        const inside = (f.outboundBoxes ?? []).some(
+          (b) =>
+            !b.place &&
+            b.shipmentId === s.id &&
+            b.sortCode &&
+            normalizeCode(b.sortCode) === normalizeCode(ob.sortCode ?? ""),
+        );
+        if (inside) continue;
+        // Состав неизвестен — место считаем само, своим видом.
+        const kind = ob.place === "pallet" ? "ship_pallet" : "ship_box";
+        out.push({ ...base, id, kind, qty: 1, partnerId: onlySeller });
+        continue;
+      }
       const onlyParcels =
-        requestIds.length > 0 &&
-        requestIds.every((r) => {
+        ob.requestIds.length > 0 &&
+        ob.requestIds.every((r) => {
           const req = requestById.get(r);
           return req ? orderKey(req) !== null : false;
         });
-      // Прогон FBS 04.12: заказ ехал посылкой в месте «короб 1», и в счёт шли
-      // и посылка, и короб. За посылки продавец уже платит — место не считаем.
       if (onlyParcels) continue;
-      const kind = ob.place === "pallet" ? "ship_pallet" : "ship_box";
-      const lines = inside.flatMap((b) => b.lines);
-      out.push({ ...base, id, kind, qty: 1, partnerId: sellerOfLines(lines) });
+      out.push({ ...base, id, kind: "ship_box", qty: 1, partnerId: sellerOfLines(ob.lines) });
       continue;
     }
     const box = boxByCode.get(code);

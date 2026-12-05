@@ -9,7 +9,7 @@ import {
   taskKinds,
 } from "../operations";
 import type { OperationFacts } from "../operations";
-import type { FulfillmentRequest, ServiceSettings } from "../types";
+import type { FulfillmentRequest, OutboundBox, ServiceSettings } from "../types";
 import { makeProduct } from "./fixtures";
 
 /**
@@ -328,7 +328,49 @@ describe("отгрузка местами", () => {
     expect(kinds(log)).toEqual([["ship_parcel", "seller-a"]]);
   });
 
-  it("место сортировки с поставкой считается своим видом: паллета — паллетой", () => {
+  it("место сортировки служит каждый день: вчерашний короб поставки не делает сегодняшнее место платным", () => {
+    const box = (over: Partial<OutboundBox> & { id: string; code: string }): OutboundBox => ({
+      lines: [],
+      requestIds: [],
+      packedBy: [],
+      createdAt: 1,
+      updatedAt: 1,
+      sortCode: "UK-SORT-A-1",
+      ...over,
+    });
+    const log = operationLog(
+      facts({
+        requests: [
+          { ...base, id: "r0", productId: "p-b", qty: 4, shipmentId: "day1" },
+          { ...base, id: "r1", productId: "p-a", qty: 1, source: "ozon", externalId: "1" },
+        ],
+        outboundBoxes: [
+          // День 1: короб поставки продавца B через то же место.
+          box({
+            id: "fbo",
+            code: "UK-OUT-F",
+            lines: [{ productId: "p-b", qty: 4 }],
+            requestIds: ["r0"],
+            shipmentId: "day1",
+          }),
+          box({ id: "pl1", code: "UK-OUT-A-1-1", place: "box", shipmentId: "day1" }),
+          // День 2: только посылка Ozon.
+          box({
+            id: "ob",
+            code: "UK-ORD-1",
+            lines: [{ productId: "p-a", qty: 1 }],
+            requestIds: ["r1"],
+            shipmentId: "t",
+          }),
+          box({ id: "pl2", code: "UK-OUT-A-1-1", place: "box", shipmentId: "t" }),
+        ],
+        shipments: [ship({ requestIds: ["r1"], units: ["UK-ORD-1", "UK-OUT-A-1-1"] })],
+      }),
+    );
+    expect(kinds(log)).toEqual([["ship_parcel", "seller-a"]]);
+  });
+
+  it("короб поставки в месте сортировки — коробом, само место сверху не считается", () => {
     const log = operationLog(
       facts({
         requests: [{ ...base, id: "r1", productId: "p-b", qty: 4 }],
@@ -342,6 +384,7 @@ describe("отгрузка местами", () => {
             createdAt: 1,
             updatedAt: 1,
             sortCode: "UK-SORT-B-1",
+            shipmentId: "t",
           },
           {
             id: "pl",
@@ -357,6 +400,30 @@ describe("отгрузка местами", () => {
           },
         ],
         shipments: [ship({ requestIds: ["r1"], units: ["UK-OUT-B-1-1"] })],
+      }),
+    );
+    expect(kinds(log)).toEqual([["ship_box", "seller-b"]]);
+  });
+
+  it("место без известного состава считается своим видом: паллета — паллетой", () => {
+    const log = operationLog(
+      facts({
+        requests: [{ ...base, id: "r1", productId: "p-b", qty: 4 }],
+        outboundBoxes: [
+          {
+            id: "pl",
+            code: "UK-OUT-C-1-1",
+            lines: [],
+            requestIds: [],
+            packedBy: [],
+            createdAt: 2,
+            updatedAt: 2,
+            sortCode: "UK-SORT-C-1",
+            place: "pallet",
+            shipmentId: "t",
+          },
+        ],
+        shipments: [ship({ requestIds: ["r1"], units: ["UK-OUT-C-1-1"] })],
       }),
     );
     expect(kinds(log)).toEqual([["ship_pallet", "seller-b"]]);
