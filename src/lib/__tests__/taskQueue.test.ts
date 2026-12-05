@@ -184,4 +184,67 @@ describe("taskQueue", () => {
     ]);
     expect(q[1].items.map((i) => i.key)).toEqual(["d1"]);
   });
+
+  it("вернуть на полку: собранное по отменённому заказу и посылка отменённого (прогон FBS 04.12)", () => {
+    const tote: Box = {
+      id: "b1",
+      barcode: "UK-BOX-743",
+      createdAt: 0,
+      lines: [{ productId: "p1", qty: 1 }],
+    };
+    const shelved: Box = {
+      ...tote,
+      id: "b2",
+      barcode: "UK-BOX-2",
+      address: {
+        floorId: "f",
+        moduleId: "m",
+        shelfIndex: 0,
+        cellIndex: 0,
+      },
+    };
+    const parcel: OutboundBox = {
+      id: "ob",
+      code: "UK-ORD-9",
+      lines: [{ productId: "p1", qty: 2 }],
+      requestIds: ["r3"],
+      packedBy: [],
+      createdAt: 0,
+      updatedAt: 0,
+    };
+    const g = groupOf(
+      {
+        boxes: [tote, shelved],
+        outboundBoxes: [parcel],
+        requests: [
+          // Отменили на середине: заказано 3, снято 1 — вернуть 1.
+          req({
+            id: "r1",
+            status: "cancelled",
+            qty: 3,
+            pickedQty: 1,
+            toteId: "b1",
+            updatedAt: NOW - 5,
+          }),
+          // Тару уже поставили в ячейку — вернули, задания нет.
+          req({ id: "r2", status: "cancelled", pickedQty: 1, toteId: "b2" }),
+          req({
+            id: "r3",
+            status: "cancelled",
+            qty: 2,
+            pickedQty: 2,
+            packedAt: 1,
+            updatedAt: NOW - 9,
+          }),
+          // Отменённая до сборки — на полке и так.
+          req({ id: "r4", status: "cancelled" }),
+        ],
+      },
+      "putback",
+    );
+    expect(g?.items).toEqual([
+      { key: "putback:parcel:ob", label: "UK-ORD-9", units: 2, since: NOW - 9, active: false },
+      { key: "putback:b1", label: "UK-BOX-743", units: 1, since: NOW - 5, active: false },
+    ]);
+  });
 });

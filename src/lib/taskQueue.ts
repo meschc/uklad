@@ -31,6 +31,7 @@ const QUEUE_PROCESSES = [
   "receiving",
   "picking",
   "packing",
+  "putback",
   "sorting",
   "shipping",
   "inventory",
@@ -125,6 +126,50 @@ function packingItems(input: QueueInput): QueueItem[] {
   }));
 }
 
+/**
+ * Вернуть на полку — товар отменённых заказов, который уже снят с полки
+ * (прогон FBS 04.12: отмена после сборки, и о кружке в таре никто не знал).
+ * Тара сборки с отменённой заявкой, пока тару не поставили в ячейку и товар
+ * в ней есть, и посылка отменённого заказа, пока не уехала: её вскрывают в
+ * тару (`parcelCard.ts`). Единица — штуки.
+ */
+function putbackItems(input: QueueInput): QueueItem[] {
+  const boxById = new Map(input.boxes.map((b) => [b.id, b]));
+  const byTote = new Map<string, { units: number; since: number }>();
+  for (const r of input.requests) {
+    if (r.status !== "cancelled" || r.packedAt || !r.toteId) continue;
+    const tote = boxById.get(r.toteId);
+    if (!tote || tote.address) continue;
+    const inTote = tote.lines.find((l) => l.productId === r.productId)?.qty ?? 0;
+    const n = Math.min(r.pickedQty ?? r.qty, inTote);
+    if (n <= 0) continue;
+    const cur = byTote.get(tote.id) ?? { units: 0, since: r.updatedAt };
+    byTote.set(tote.id, { units: cur.units + n, since: Math.min(cur.since, r.updatedAt) });
+  }
+  const cancelled = new Map(
+    input.requests.filter((r) => r.status === "cancelled").map((r) => [r.id, r]),
+  );
+  const parcels = input.outboundBoxes
+    .filter((b) => !b.shipmentId && !b.place && b.requestIds.some((id) => cancelled.has(id)))
+    .map((b) => ({
+      key: `putback:parcel:${b.id}`,
+      label: b.code,
+      units: sum(b.lines.map((l) => l.qty)),
+      since: earliest(b.requestIds.flatMap((id) => cancelled.get(id)?.updatedAt ?? [])),
+      active: false,
+    }));
+  return [
+    ...[...byTote].map(([toteId, v]) => ({
+      key: `putback:${toteId}`,
+      label: boxById.get(toteId)?.barcode ?? null,
+      units: v.units,
+      since: v.since,
+      active: false,
+    })),
+    ...parcels,
+  ];
+}
+
 /** Сортировка — по направлению: посылки одного направления едут на одно место. */
 function sortingItems(input: QueueInput): QueueItem[] {
   const byDest = new Map<string, OutboundBox[]>();
@@ -207,6 +252,7 @@ export function taskQueue(input: QueueInput, now: number): QueueGroup[] {
     receiving: receivingItems(input),
     picking: pickingItems(input.requests),
     packing: packingItems(input),
+    putback: putbackItems(input),
     sorting: sortingItems(input),
     shipping: shippingItems(input),
     inventory: inventoryItems(input.boxes, now),

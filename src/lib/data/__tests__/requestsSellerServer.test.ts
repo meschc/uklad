@@ -107,10 +107,10 @@ describe("отмена своей заявки продавцом через с�
 
   it("начатую сборщиком отменяет склад — понятный отказ", async () => {
     const { repo } = port("server", "seller");
-    apiRequest.mockResolvedValue({ status: 409, body: { ok: false, error: "started" } });
+    apiRequest.mockResolvedValue({ status: 409, body: { ok: false, error: "shipped" } });
     expect(await repo.setStatus("req_s1", "cancelled")).toEqual({
       ok: false,
-      error: "seller.err.started",
+      error: "seller.err.shipped",
     });
   });
 });

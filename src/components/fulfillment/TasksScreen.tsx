@@ -49,6 +49,7 @@ const PROCESSES: QueueProcess[] = [
   "receiving",
   "picking",
   "packing",
+  "putback",
   "sorting",
   "shipping",
   "inventory",

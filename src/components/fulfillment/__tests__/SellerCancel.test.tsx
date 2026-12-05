@@ -4,7 +4,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { FulfillmentRequest } from "@/lib/types";
 
 /**
- * Отмена своей заявки продавцом: кнопка только у своей новой заявки, и
+ * Отмена своей заявки продавцом: кнопка у своей заявки на любом шаге до
+ * отгрузки (Кирилл 05.12, как у площадки), и
  * отменяет второе нажатие, а не первое — без окна, но и не случайным кликом.
  */
 const setStatus = vi.fn(async () => ({ ok: true as const, data: undefined }));
@@ -32,13 +33,24 @@ describe("отмена заявки продавцом", () => {
     await vi.waitFor(() => expect(setStatus).toHaveBeenCalledOnce());
   });
 
-  test("заведённую складом, начатую и с бронью — кнопки нет", () => {
+  test("собранную и упакованную — можно отменить (прогон FBS 05.12, п. 20)", () => {
+    for (const r of [
+      req({ status: "in_progress", pickedQty: 1, toteId: "box-1" }),
+      req({ status: "done", pickedQty: 2, toteId: "box-1" }),
+      req({ status: "done", packedAt: 5 }),
+    ]) {
+      const { unmount } = render(<SellerCancel request={r} />);
+      expect(screen.getByRole("button", { name: "Отменить" })).toBeTruthy();
+      unmount();
+    }
+  });
+
+  test("заведённую складом, уехавшую, отменённую и с бронью — кнопки нет", () => {
     for (const r of [
       req({ by: undefined }),
-      req({ status: "in_progress" }),
-      req({ pickedQty: 1 }),
+      req({ status: "shipped", shipmentId: "s" }),
+      req({ status: "cancelled" }),
       req({ reservedShipmentId: "exp-1" }),
-      req({ toteId: "box-1" }),
     ]) {
       const { container, unmount } = render(<SellerCancel request={r} />);
       expect(container.textContent).toBe("");

@@ -6,18 +6,21 @@ import { useT } from "@/lib/i18n";
 import type { FulfillmentRequest } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 
-/** Можно ли продавцу отменить заявку сам: своя, новая, ничего не снято, без брони. */
+/**
+ * Можно ли продавцу отменить заявку сам: своя, ещё на складе, без брони.
+ * Как площадка — на любом шаге до отгрузки (Кирилл 05.12, `cancelProblem`).
+ */
 const sellerMayCancel = (r: FulfillmentRequest) =>
   r.by === "seller" &&
-  r.status === "new" &&
-  !r.pickedQty &&
-  !r.reservedShipmentId &&
-  !(r.startedAt || r.toteId || r.packedAt || r.shipmentId);
+  r.status !== "cancelled" &&
+  r.status !== "shipped" &&
+  !r.shipmentId &&
+  !r.reservedShipmentId;
 
 /**
  * Отмена своей заявки продавцом — в строке, без окна: первое нажатие
- * спрашивает «Отменить заявку?», второе отменяет. Начатую склад отменяет
- * сам: сервер такую не отменит (`sellerRequests.js`, `started`).
+ * спрашивает «Отменить заявку?», второе отменяет. Собранное склад вернёт на
+ * полку сам; уехавшую отменить нельзя (`sellerRequests.js`, `shipped`).
  */
 export function SellerCancel({ request }: { request: FulfillmentRequest }) {
   const t = useT();

@@ -25,8 +25,8 @@ const SELLER_ERRORS: Record<string, MsgKey> = {
   too_many: "seller.err.tooMany",
   partner: "seller.err.noPartner",
   rate: "seller.err.rate",
-  started: "seller.err.started",
-  reserved: "seller.err.started",
+  shipped: "seller.err.shipped",
+  reserved: "seller.err.reserved",
   not_yours: "seller.err.notYours",
 };
 
