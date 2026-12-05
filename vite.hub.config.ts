@@ -3,7 +3,15 @@ import react from "@vitejs/plugin-react";
 import path from "node:path";
 import fs from "node:fs";
 import { execFile, execFileSync } from "node:child_process";
-import { buildExport, grepDocs, listDocs, readDoc, readSchema, readTexts } from "./src/hub/api";
+import {
+  buildExport,
+  grepDocs,
+  listDocs,
+  readDoc,
+  readRaw,
+  readSchema,
+  readTexts,
+} from "./src/hub/api";
 
 /**
  * Пульт Уклада — локальная страница для Кирилла (`npm run hub`, порт 5178).
@@ -159,6 +167,14 @@ function hubApi(): Plugin {
         if (url.pathname === "/api/doc") {
           const text = readDoc(roots, url.searchParams.get("id") ?? "");
           return text === null ? send({ error: "нет такого документа" }, 404) : send({ text });
+        }
+        if (url.pathname === "/api/raw") {
+          const raw = readRaw(roots, url.searchParams.get("id") ?? "");
+          if (!raw) return send({ error: "нет такого файла" }, 404);
+          res.setHeader("Content-Type", raw.type);
+          // Тип строго из списка: браузер не угадывает его по содержимому.
+          res.setHeader("X-Content-Type-Options", "nosniff");
+          return res.end(raw.body);
         }
         if (url.pathname === "/api/export") {
           const md = buildExport(readMap(), readSchema(ROOT), listDocs(roots), productVersion());

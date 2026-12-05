@@ -136,9 +136,12 @@ export type Doc = {
   id: string;
   group: string;
   title: string;
-  kind: "md" | "html";
+  /** md и html читаем текстом, остальное (`file`) отдаём как есть — `/api/raw`. */
+  kind: "md" | "html" | "file";
   changed: string;
 };
+
+const DOC_EXT = /\.(md|html|pdf|xlsx|csv|txt)$/i;
 
 function walk(dir: string, out: string[] = []) {
   if (!fs.existsSync(dir)) return out;
@@ -146,7 +149,7 @@ function walk(dir: string, out: string[] = []) {
     if (f.name.startsWith(".") || f.name === "node_modules" || f.name === "map") continue;
     const p = path.join(dir, f.name);
     if (f.isDirectory()) walk(p, out);
-    else if (/\.(md|html)$/.test(f.name)) out.push(p);
+    else if (DOC_EXT.test(f.name)) out.push(p);
   }
   return out;
 }
@@ -165,26 +168,47 @@ export function listDocs(roots: Roots): Doc[] {
   return [...repo, ...hub].map(([r, f]) => {
     const rel = path.relative(roots[r], f);
     const dir = path.dirname(rel);
-    const head = /^#\s+(.+)$/m.exec(fs.readFileSync(f, "utf8").slice(0, 2000))?.[1];
+    const text = /\.(md|html)$/.test(f);
+    const head = text ? /^#\s+(.+)$/m.exec(fs.readFileSync(f, "utf8").slice(0, 2000))?.[1] : "";
     return {
       id: `${r}:${rel}`,
       group: r === "hub" ? `закрытые${dir === "." ? "" : `/${dir}`}` : dir === "." ? "корень" : dir,
-      title: head ?? path.basename(rel),
-      kind: f.endsWith(".html") ? "html" : "md",
+      title: head || path.basename(rel),
+      kind: f.endsWith(".html") ? "html" : text ? "md" : "file",
       changed: fs.statSync(f).mtime.toISOString().slice(0, 16).replace("T", " "),
     };
   });
 }
 
-export function readDoc(roots: Roots, id: string): string | null {
+/** Путь файла документа по id, только внутри своего корня и с разрешённым расширением. */
+function docFile(roots: Roots, id: string, ext: RegExp): string | null {
   const [r, ...rest] = id.split(":");
   const base = r === "repo" || r === "hub" ? roots[r] : undefined;
   if (!base) return null;
   const file = path.resolve(base, rest.join(":"));
-  if (!/\.(md|html)$/.test(file) || !fs.existsSync(file)) return null;
+  if (!ext.test(file) || !fs.existsSync(file)) return null;
   // Сравниваем настоящие пути: симлинк внутри папки не выведет наружу.
   if (!fs.realpathSync(file).startsWith(fs.realpathSync(base) + path.sep)) return null;
-  return fs.readFileSync(file, "utf8");
+  return file;
+}
+
+export function readDoc(roots: Roots, id: string): string | null {
+  const file = docFile(roots, id, /\.(md|html)$/);
+  return file && fs.readFileSync(file, "utf8");
+}
+
+const RAW_TYPE: Record<string, string> = {
+  pdf: "application/pdf",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  csv: "text/plain; charset=utf-8",
+  txt: "text/plain; charset=utf-8",
+};
+
+/** Файл как есть (PDF, таблица, текст) — для предпросмотра во вкладке «Документы». */
+export function readRaw(roots: Roots, id: string): { type: string; body: Buffer } | null {
+  const file = docFile(roots, id, DOC_EXT);
+  const ext = file?.split(".").pop()?.toLowerCase() ?? "";
+  return file && RAW_TYPE[ext] ? { type: RAW_TYPE[ext], body: fs.readFileSync(file) } : null;
 }
 
 // ── Экспорт: весь пульт одним Markdown-файлом ───────────────────────────────
