@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
-import { Terminal } from "lucide-react";
+import { Download, Terminal } from "lucide-react";
 import { Segmented } from "@/components/ui/segmented";
 import { loadMap, loadStatus, openTerminal, type HubMap, type HubStatus } from "./data";
 import { MapBoard } from "./MapBoard";
 import { LaunchLeft, MapTree } from "./MapTree";
+import { Tables } from "./Tables";
+import { Texts } from "./Texts";
+import { Docs } from "./Docs";
 import "../index.css";
 import "../site/site.css";
 
@@ -14,16 +17,23 @@ import "../site/site.css";
  * Уклада и витрины (`.wh`), отдельной палитры нет.
  */
 
-type Tab = "tree" | "board" | "launch" | "updates";
+type Tab = "tree" | "board" | "launch" | "tables" | "texts" | "docs" | "updates";
 const TABS: { value: Tab; label: string }[] = [
   { value: "tree", label: "Карта" },
   { value: "board", label: "Доска" },
   { value: "launch", label: "До запуска" },
+  { value: "tables", label: "Таблицы" },
+  { value: "texts", label: "Тексты" },
+  { value: "docs", label: "Документы" },
   { value: "updates", label: "Обновления" },
 ];
 
 function readHash(): { tab: Tab; node: string } {
-  const [tab, node] = decodeURIComponent(location.hash.slice(1)).split("/");
+  // Узел может содержать «/» (путь документа), поэтому делим только по первому.
+  const raw = location.hash.slice(1);
+  const cut = raw.indexOf("/");
+  const tab = cut < 0 ? raw : raw.slice(0, cut);
+  const node = cut < 0 ? "" : decodeURIComponent(raw.slice(cut + 1));
   return { tab: (TABS.some((t) => t.value === tab) ? tab : "tree") as Tab, node: node || "root" };
 }
 
@@ -59,7 +69,7 @@ function Hub() {
           <Segmented
             value={tab}
             options={TABS}
-            onChange={(t) => nav(t)}
+            onChange={(t) => nav(t, ["tree", "board", "launch"].includes(t) ? node : "root")}
             size="md"
             ariaLabel="Раздел"
           />
@@ -71,6 +81,14 @@ function Hub() {
             {status ? `v${status.version}` : ""}
             {status?.commit && ` · ${status.commit.date} · ${status.commit.subject}`}
           </span>
+          <a
+            href="/api/export"
+            title="Карта, таблицы и список документов одним файлом"
+            className="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--wh-soft)] px-4 text-sm font-medium hover:text-[var(--wh-blue)]"
+          >
+            <Download className="size-4" />
+            Экспорт
+          </a>
           <button
             type="button"
             onClick={() => void openTerminal()}
@@ -86,6 +104,9 @@ function Hub() {
         {map && tab === "tree" && <MapTree map={map} selected={node} onOpen={open} />}
         {map && tab === "board" && <MapBoard map={map} onOpen={open} />}
         {map && tab === "launch" && <LaunchLeft map={map} onOpen={open} />}
+        {tab === "tables" && <Tables at={node} onGo={(n) => nav("tables", n)} />}
+        {tab === "texts" && <Texts at={node} onGo={(n) => nav("texts", n)} />}
+        {tab === "docs" && <Docs at={node} onGo={(n) => nav("docs", n)} />}
         {tab === "updates" && status && <Updates status={status} />}
       </main>
     </div>
