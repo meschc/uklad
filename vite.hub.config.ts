@@ -203,6 +203,8 @@ function hubApi(): Plugin {
 
 export default defineConfig({
   root: path.join(ROOT, "hub"),
+  // Фавикон и иконки — общие с сайтом, из корневого public/.
+  publicDir: path.join(ROOT, "public"),
   plugins: [react(), hubApi()],
   resolve: { alias: { "@": path.join(ROOT, "src") } },
   css: { postcss: ROOT },
