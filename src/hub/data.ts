@@ -47,6 +47,8 @@ export type HubStatus = {
   dataDir: string;
   /** Когда последний раз менялись файлы карты, до минуты. */
   changed: string;
+  /** Папки, которые при запуске не подтянули main. */
+  stale: string[];
 };
 
 async function getJson<T>(url: string): Promise<T> {

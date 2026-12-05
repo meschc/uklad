@@ -110,12 +110,16 @@ async function recentPulls() {
   return pulls.list;
 }
 
+let stale: string[] = [];
+
 function hubApi(): Plugin {
   return {
     name: "uklad-hub-api",
     configureServer(server) {
-      git(ROOT, "pull", "--ff-only");
-      git(DATA, "pull", "--ff-only");
+      // git() отдаёт "" при ошибке: свои правки в папке или нет сети — пульт покажет это в шапке.
+      stale = [ROOT, DATA]
+        .filter((dir) => !git(dir, "pull", "--ff-only"))
+        .map((dir) => path.basename(dir));
       server.middlewares.use(async (req, res, next) => {
         const send = (body: unknown, code = 200) => {
           res.statusCode = code;
@@ -146,10 +150,15 @@ function hubApi(): Plugin {
             pulls: await recentPulls(),
             links: LINKS,
             dataDir: DATA,
+            stale,
             changed: minute(lastChange(path.join(DATA, "map"))),
           });
         }
         if (req.url === "/api/terminal" && req.method === "POST") {
+          // Чужая открытая страница может послать POST вслепую — пускаем только сам пульт.
+          const origin = req.headers.origin ?? "";
+          if (!["http://localhost:5178", "http://127.0.0.1:5178"].includes(origin))
+            return send({ ok: false }, 403);
           if (process.platform !== "darwin") return send({ ok: false }, 501);
           execFile("open", ["-a", "Terminal", ROOT]);
           return send({ ok: true });
