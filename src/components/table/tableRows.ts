@@ -34,6 +34,10 @@ export type TableRow = {
   product: Product;
   /** Адрес вида «1-2-3-4» или null, если товар нигде не лежит. */
   place: string | null;
+  /** Тот же адрес ячейкой — для «показать на плане». */
+  addr?: CellAddress;
+  /** Сколько ещё адресов, кроме показанного («+2»). */
+  more?: number;
   qty: number;
 };
 
@@ -45,14 +49,29 @@ export function buildRows(
   products: readonly Product[],
   placements: Record<string, CellAddress>,
   warehouse: Warehouse,
-  stock: Map<string, { qty: number }>,
+  stock: Map<string, { qty: number; locations?: readonly { addr: CellAddress }[] }>,
 ): TableRow[] {
   return products.map((product) => {
-    const addr = placements[product.id];
+    const s = stock.get(product.id);
+    // Место — не только ячейка, назначенная товару, но и тара с адресом:
+    // товар после приёмки лежит в таре на полке, и продавцу «—» там врёт
+    // (прогон FBS 04.12, п. 6). Назначенная ячейка — первой, если она есть.
+    const addrs = new Map<string, CellAddress>();
+    const add = (addr: CellAddress) => {
+      const key = formatAddress(warehouse, addr);
+      if (key && !addrs.has(key)) addrs.set(key, addr);
+    };
+    const own = placements[product.id];
+    if (own) add(own);
+    for (const loc of s?.locations ?? []) add(loc.addr);
+    const first = addrs.entries().next().value;
+    if (!first) return { product, place: null, qty: s?.qty ?? 0 };
     return {
       product,
-      place: addr ? formatAddress(warehouse, addr) : null,
-      qty: stock.get(product.id)?.qty ?? 0,
+      place: first[0],
+      addr: first[1],
+      ...(addrs.size > 1 ? { more: addrs.size - 1 } : {}),
+      qty: s?.qty ?? 0,
     };
   });
 }

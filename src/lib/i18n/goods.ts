@@ -46,6 +46,7 @@ export const ru = {
   "table.col.place": "Место хранения",
   "table.assignBtn": "Назначить",
   "table.showOnPlan": "Показать на плане",
+  "table.morePlaces": "Ещё мест: {n}",
   "table.editPlace": "Изменить место хранения",
   "table.addProduct": "Добавить товар",
   "table.editProduct": "Редактировать товар",
@@ -58,6 +59,7 @@ export const ru = {
   // Карточка товара: ручное добавление/редактирование (ТЗ, разд. 2.5)
   "product.addTitle": "Новый товар",
   "product.editTitle": "Редактирование товара",
+  "product.viewTitle": "Товар",
   "product.name": "Название",
   "product.namePlaceholder": "Напр. Футболка хлопковая",
   "product.sku": "Артикул",
@@ -328,6 +330,7 @@ export const en: Record<keyof typeof ru, string> = {
   "table.col.place": "Storage location",
   "table.assignBtn": "Assign",
   "table.showOnPlan": "Show on plan",
+  "table.morePlaces": "More places: {n}",
   "table.editPlace": "Change storage location",
   "table.addProduct": "Add product",
   "table.editProduct": "Edit product",
@@ -340,6 +343,7 @@ export const en: Record<keyof typeof ru, string> = {
   // Product card: manual add/edit (spec 2.5)
   "product.addTitle": "New product",
   "product.editTitle": "Edit product",
+  "product.viewTitle": "Product",
   "product.name": "Name",
   "product.namePlaceholder": "e.g. Cotton T-shirt",
   "product.sku": "SKU",

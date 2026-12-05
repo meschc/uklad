@@ -1,11 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { makeFloor, makeProduct, makeSection, makeWarehouse } from "@/lib/__tests__/fixtures";
+import {
+  makeFloor,
+  makeProduct,
+  makeSection,
+  makeShelf,
+  makeWarehouse,
+} from "@/lib/__tests__/fixtures";
+import { stockByProduct } from "@/lib/fulfillment";
+import type { CellAddress } from "@/lib/types";
 import { buildRows, filterAndSort, type Sort, type TableFilter, type TableRow } from "../tableRows";
 
 /** Фильтр «ничего не выбрано»: тест меняет только то поле, ради которого написан. */
 const ALL: TableFilter = { query: "", category: "all", partnerId: "all", place: "all" };
 const BY_SKU: Sort = { key: "sku", dir: 1 };
 const noPartners = () => "";
+
+/** План из одной секции и адрес её ячейки по номеру полки. */
+function plan() {
+  const section = makeSection({ shelves: [makeShelf(), makeShelf()] });
+  const floor = makeFloor([section]);
+  const warehouse = makeWarehouse([floor]);
+  const at = (shelfIndex: number): CellAddress => ({
+    floorId: floor.id,
+    moduleId: section.id,
+    shelfIndex,
+    cellIndex: 0,
+  });
+  return { warehouse, at };
+}
 
 function row(over: Partial<TableRow> = {}): TableRow {
   return { product: makeProduct(), place: null, qty: 0, ...over };
@@ -28,6 +50,78 @@ describe("строки таблицы номенклатуры", () => {
     const rows = buildRows([product], {}, warehouse, new Map([[product.id, { qty: 7 }]]));
 
     expect(rows[0].qty).toBe(7);
+  });
+
+  // Прогон FBS 04.12, п. 6: товар в таре на 1-1-1-1, а продавец видел «—».
+  it("товар в таре с адресом — размещён, место — адрес тары", () => {
+    const product = makeProduct();
+    const { warehouse: wh, at } = plan();
+    const addr = at(0);
+    const stock = stockByProduct({}, [
+      {
+        id: "b1",
+        barcode: "UK-BOX-1",
+        address: addr,
+        lines: [{ productId: product.id, qty: 2 }],
+      } as never,
+    ]);
+
+    const [r] = buildRows([product], {}, wh, stock);
+
+    expect(r.place).not.toBeNull();
+    expect(r.addr).toBe(addr);
+    expect(r.more).toBeUndefined();
+    expect(filterAndSort([r], { ...ALL, place: "placed" }, BY_SKU, noPartners)).toHaveLength(1);
+  });
+
+  it("тара без адреса и пустая строка тары места не дают", () => {
+    const product = makeProduct();
+    const { warehouse: wh, at } = plan();
+    const addr = at(0);
+    const stock = stockByProduct({}, [
+      { id: "b1", barcode: "UK-BOX-1", lines: [{ productId: product.id, qty: 2 }] } as never,
+      {
+        id: "b2",
+        barcode: "UK-BOX-2",
+        address: addr,
+        lines: [{ productId: product.id, qty: 0 }],
+      } as never,
+    ]);
+
+    expect(buildRows([product], {}, wh, stock)[0].place).toBeNull();
+  });
+
+  it("назначенная ячейка первой, остальные адреса — числом, одна ячейка дважды не считается", () => {
+    const product = makeProduct();
+    const { warehouse: wh, at } = plan();
+    const home = at(0);
+    const other = at(1);
+    const placements = { [product.id]: home };
+    const stock = stockByProduct(placements, [
+      {
+        id: "b1",
+        barcode: "UK-BOX-1",
+        address: home,
+        lines: [{ productId: product.id, qty: 1 }],
+      } as never,
+      {
+        id: "b2",
+        barcode: "UK-BOX-2",
+        address: other,
+        lines: [{ productId: product.id, qty: 1 }],
+      } as never,
+      {
+        id: "b3",
+        barcode: "UK-BOX-3",
+        address: other,
+        lines: [{ productId: product.id, qty: 1 }],
+      } as never,
+    ]);
+
+    const [r] = buildRows([product], placements, wh, stock);
+
+    expect(r.addr).toBe(home);
+    expect(r.more).toBe(1);
   });
 });
 

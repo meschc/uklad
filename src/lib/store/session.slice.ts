@@ -44,6 +44,17 @@ export const selectCan =
     s.session.source !== "server" || Boolean(s.session.permissions?.includes(perm));
 
 /**
+ * Можно ли менять это поле кабинета. Режим просмотра (`session.readOnly`)
+ * правку компании в стор не пустит (`readOnlyGuard.ts`), кроме полей из
+ * `session.writable`, — экран по этому же правилу прячет кнопки, а не
+ * отказывает после заполненной формы (прогон FBS 04.12, п. 5).
+ */
+export const selectMayWrite =
+  (key: string) =>
+  (s: { session: Session }): boolean =>
+    !s.session.readOnly || Boolean(s.session.writable?.includes(key));
+
+/**
  * Владелец компании — единственный, кому видны все склады (Кирилл 24.11):
  * список складов, логотип «Все склады», реквизиты и тариф. Начальник склада,
  * старший, продавец после входа сразу в своём складе. Демо — всегда владелец.

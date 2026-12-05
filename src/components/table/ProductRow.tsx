@@ -68,6 +68,7 @@ export function ProductRow({
   partner,
   picked,
   readOnly,
+  canPlace,
   onPick,
   onReveal,
   onAssign,
@@ -81,6 +82,8 @@ export function ProductRow({
   partner: string;
   picked: boolean;
   readOnly: boolean;
+  /** Можно назначать место: без права адрес только показывается. */
+  canPlace: boolean;
   onPick: (e: React.MouseEvent) => void;
   onReveal: () => void;
   onAssign: () => void;
@@ -91,7 +94,7 @@ export function ProductRow({
   order: ColId[];
 }) {
   const t = useT();
-  const { product: p, place, qty } = row;
+  const { product: p, place, more, qty } = row;
   const url = safeUrl(p.url);
   const cells: Record<ColId, ReactElement<{ "data-label"?: string }>> = {
     photo: (
@@ -159,7 +162,7 @@ export function ProductRow({
     ),
     place: (
       <Td>
-        {readOnly ? (
+        {readOnly || !canPlace ? (
           place ? (
             /* Продавцу адрес нужен не как текст, а как место: клик открывает
                план на нужной секции с раскрытой полкой. */
@@ -169,6 +172,7 @@ export function ProductRow({
               className={cn("group/place inline-flex items-center gap-1", TAP)}
             >
               <AddressChip address={place} />
+              {more ? <MoreAddrs n={more} /> : null}
               <MapPin className="size-3 text-muted-foreground opacity-0 transition-opacity group-hover/place:opacity-100" />
             </button>
           ) : (
@@ -181,6 +185,7 @@ export function ProductRow({
             <button onClick={onReveal} title={t("table.showOnPlan")} className={TAP}>
               <AddressChip address={place} />
             </button>
+            {more ? <MoreAddrs n={more} /> : null}
             <button
               onClick={onAssign}
               title={t("table.editPlace")}
@@ -254,5 +259,15 @@ export function ProductRow({
         </div>
       </Td>
     </Tr>
+  );
+}
+
+/** «+2» рядом с адресом: товар лежит ещё в стольких местах. */
+function MoreAddrs({ n }: { n: number }) {
+  const t = useT();
+  return (
+    <span className="text-xs text-muted-foreground" title={t("table.morePlaces", { n })}>
+      +{n}
+    </span>
   );
 }

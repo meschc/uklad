@@ -39,9 +39,15 @@ export function BulkBar({
   onDone,
   onPlaceFailed,
   onPickList,
+  canEdit,
+  canPlace,
 }: {
   ids: string[];
   onDone: () => void;
+  /** Можно менять товар: партнёр, категория, удаление. */
+  canEdit: boolean;
+  /** Можно менять места. */
+  canPlace: boolean;
   onPlaceFailed: (failed: string[]) => void;
   /** Открыть лист сборки по отмеченным строкам. */
   onPickList: () => void;
@@ -171,43 +177,51 @@ export function BulkBar({
               label={t("table.bulk.pickList")}
               onClick={onPickList}
             />
-            <BulkBtn
-              icon={<MapPinOff className="size-3.5" />}
-              label={t("table.bulk.unplace")}
-              disabled={placedCount === 0 || busy}
-              onClick={act(() => placementRepository.clear(ids))}
-            />
-            <BulkBtn
-              icon={
-                place.pending ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <MapPin className="size-3.5" />
-                )
-              }
-              label={t("table.bulk.autoPlace")}
-              disabled={busy}
-              onClick={autoPlace}
-            />
-            <BulkBtn
-              icon={<Users className="size-3.5" />}
-              label={t("table.bulk.partner")}
-              disabled={partners.length === 0 || busy}
-              onClick={() => setPartnerOpen(true)}
-            />
-            <BulkBtn
-              icon={<Tag className="size-3.5" />}
-              label={t("table.bulk.category")}
-              disabled={busy}
-              onClick={() => setCatOpen(true)}
-            />
-            <BulkBtn
-              icon={<Trash2 className="size-3.5" />}
-              label={t("common.delete")}
-              danger
-              disabled={busy}
-              onClick={() => setConfirmDelete(true)}
-            />
+            {canPlace && (
+              <>
+                <BulkBtn
+                  icon={<MapPinOff className="size-3.5" />}
+                  label={t("table.bulk.unplace")}
+                  disabled={placedCount === 0 || busy}
+                  onClick={act(() => placementRepository.clear(ids))}
+                />
+                <BulkBtn
+                  icon={
+                    place.pending ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <MapPin className="size-3.5" />
+                    )
+                  }
+                  label={t("table.bulk.autoPlace")}
+                  disabled={busy}
+                  onClick={autoPlace}
+                />
+              </>
+            )}
+            {canEdit && (
+              <>
+                <BulkBtn
+                  icon={<Users className="size-3.5" />}
+                  label={t("table.bulk.partner")}
+                  disabled={partners.length === 0 || busy}
+                  onClick={() => setPartnerOpen(true)}
+                />
+                <BulkBtn
+                  icon={<Tag className="size-3.5" />}
+                  label={t("table.bulk.category")}
+                  disabled={busy}
+                  onClick={() => setCatOpen(true)}
+                />
+                <BulkBtn
+                  icon={<Trash2 className="size-3.5" />}
+                  label={t("common.delete")}
+                  danger
+                  disabled={busy}
+                  onClick={() => setConfirmDelete(true)}
+                />
+              </>
+            )}
           </>
         )}
 
