@@ -160,6 +160,7 @@ export const ru = {
     "Подписи секций: ряд-секция. Лестницы и лифты обведены штрихом. Выделено объектов: {n}.",
   "role.title": "Роль",
   "role.warehouse": "Кладовщик",
+  "role.owner": "Владелец",
   "role.seller": "Продавец",
 
   // --- Персонал и контакты склада (§6) --------------------------------------
@@ -651,6 +652,7 @@ export const en: Record<keyof typeof ru, string> = {
     "Section labels: row-section. Stairs and elevators are dashed. Selected: {n}.",
   "role.title": "Role",
   "role.warehouse": "Warehouse",
+  "role.owner": "Owner",
   "role.seller": "Seller",
 
   // --- Staff and warehouse contacts (§6) -------------------------------------

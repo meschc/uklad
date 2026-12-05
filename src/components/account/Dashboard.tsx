@@ -114,7 +114,9 @@ export function Dashboard() {
                     переключателем «Кладовщик / Продавец». */}
                 {[
                   account.type === "company" ? account.org : t("dash.account.personal"),
-                  seller ? t("role.seller") : account.title || t("role.warehouse"),
+                  seller
+                    ? t("role.seller")
+                    : account.title || t(owner ? "role.owner" : "role.warehouse"),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
