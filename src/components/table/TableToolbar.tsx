@@ -27,6 +27,7 @@ export function TableToolbar({
   partners,
   counts,
   readOnly,
+  canEdit,
   onAdd,
   onImport,
   onFields,
@@ -37,6 +38,8 @@ export function TableToolbar({
   partners: readonly Partner[];
   counts: { shown: number; total: number; placed: number };
   readOnly: boolean;
+  /** Можно менять номенклатуру: импорт, поля, новый товар. */
+  canEdit: boolean;
   onAdd: () => void;
   onImport: () => void;
   onFields: () => void;
@@ -100,7 +103,7 @@ export function TableToolbar({
               {t("table.shownOf", { n: counts.shown, total: counts.total, placed: counts.placed })}
             </span>
           </div>
-          {!readOnly && (
+          {canEdit && (
             <>
               {/* Главное действие экрана — загрузка товаров файлом (Кирилл 22.11):
                   склад заводит номенклатуру импортом, а не по одному. */}

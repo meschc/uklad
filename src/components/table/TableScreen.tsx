@@ -2,7 +2,7 @@ import { useWarehouseProducts } from "@/lib/warehouseProducts";
 import { useCallback, useMemo, useState } from "react";
 import { PackageSearch } from "lucide-react";
 import { type Product } from "@/lib/types";
-import { selectRole, useEditor } from "@/lib/store";
+import { selectMayWrite, selectRole, useEditor } from "@/lib/store";
 import { stockByProduct } from "@/lib/fulfillment";
 import { useT } from "@/lib/i18n";
 import { EMPTY_ARRAY } from "@/lib/utils";
@@ -39,6 +39,10 @@ export function TableScreen() {
   const categories = useEditor((s) => s.categories);
   // Продавец видит ту же номенклатуру, но ничего в ней не меняет (п.26).
   const readOnly = useEditor((s) => selectRole(s) === "seller");
+  // Роль с чтением номенклатуры: кнопок правки не видит вовсе, а не получает
+  // отказ после заполненной формы (прогон FBS 04.12, п. 5).
+  const canEdit = useEditor(selectMayWrite("products")) && !readOnly;
+  const canPlace = useEditor(selectMayWrite("placements")) && !readOnly;
   const partners = useEditor((s) => s.warehouse.partners ?? EMPTY_ARRAY);
   const partnerName = useCallback(
     (id?: string) => partners.find((p) => p.id === id)?.name ?? "",
@@ -116,6 +120,7 @@ export function TableScreen() {
         partners={partners}
         counts={{ shown: visible.length, total: products.length, placed: placedCount }}
         readOnly={readOnly}
+        canEdit={canEdit}
         onAdd={() => setProductDialog({ product: null })}
         onImport={() => setImportOpen(true)}
         onFields={() => setFieldsOpen(true)}
@@ -141,8 +146,9 @@ export function TableScreen() {
                 partner={partnerName(row.product.partnerId)}
                 picked={pick.picked.has(row.product.id)}
                 readOnly={readOnly}
+                canPlace={canPlace}
                 onPick={(e) => pick.toggle(row.product.id, e.shiftKey)}
-                onReveal={() => revealOnPlan(placements[row.product.id])}
+                onReveal={() => row.addr && revealOnPlan(row.addr)}
                 onAssign={() => setAssign(row.product)}
                 onEdit={() => setProductDialog({ product: row.product })}
                 onBarcode={() => setBarcodeModal(row.product)}
@@ -175,6 +181,8 @@ export function TableScreen() {
           <BulkBar
             ids={[...pick.picked]}
             onDone={pick.clear}
+            canEdit={canEdit}
+            canPlace={canPlace}
             onPlaceFailed={setPlaceFailed}
             onPickList={() => setPickListIds([...pick.picked])}
           />

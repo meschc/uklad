@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Barcode, Loader2, RefreshCw, Trash2, X } from "lucide-react";
 import type { Product } from "@/lib/types";
-import { useEditor, fieldValueKey, selectRole } from "@/lib/store";
+import { useEditor, fieldValueKey, selectMayWrite, selectRole } from "@/lib/store";
 import { catalogRepository, type Result } from "@/lib/data";
 import { useCommand } from "@/lib/useCommand";
 import { cm } from "@/lib/address";
@@ -65,7 +65,8 @@ export function ProductDialog({
   // Правка карточки продавцу доступна, а удаление из номенклатуры — нет:
   // товар лежит на складе физически, и вычёркивать его из базы решает склад.
   const seller = useEditor((s) => selectRole(s) === "seller");
-  const canDelete = !seller;
+  const canSave = useEditor(selectMayWrite("products"));
+  const canDelete = !seller && canSave;
   const t = useT();
 
   const [form, setForm] = useState(() => ({
@@ -200,18 +201,22 @@ export function ProductDialog({
     <DialogShell size="lg" onClose={onClose}>
       <DialogHeader>
         <p className="text-sm font-semibold">
-          {product
-            ? t("product.editTitle")
-            : presetBarcode
-              ? t("product.scanTitle")
-              : t("product.addTitle")}
+          {product && !canSave
+            ? t("product.viewTitle")
+            : product
+              ? t("product.editTitle")
+              : presetBarcode
+                ? t("product.scanTitle")
+                : t("product.addTitle")}
         </p>
         <Button variant="ghost" size="icon-sm" onClick={onClose}>
           <X className="size-4" />
         </Button>
       </DialogHeader>
 
-      <div className="flex flex-col gap-3 px-5 py-4">
+      {/* Без права на номенклатуру карточка только для просмотра: поля
+          закрыты сразу, а не отказ после заполненной формы (прогон FBS, п. 5). */}
+      <fieldset disabled={!canSave} className="flex min-w-0 flex-col gap-3 px-5 py-4">
         <Field label={t("product.name")} error={showNameErr ? t("product.errName") : undefined}>
           <Input
             // eslint-disable-next-line jsx-a11y/no-autofocus -- диалог открыт по действию пользователя: фокус обязан уйти в первое поле
@@ -436,7 +441,7 @@ export function ProductDialog({
             className="max-w-32"
           />
         </Field>
-      </div>
+      </fieldset>
 
       {/* Отказ отдельной строкой над подвалом, а не слева в нём, как у
           `fulfillment/Modal`: слева тут уже стоит «Удалить», а на подтверждении
@@ -486,18 +491,20 @@ export function ProductDialog({
           {/* Отмену не блокируем даже во время команды: если запрос повис,
               единственный выход из окна не должен быть заперт вместе с ним. */}
           <Button variant="ghost" size="sm" onClick={onClose}>
-            {t("common.cancel")}
+            {canSave ? t("common.cancel") : t("common.close")}
           </Button>
-          <Button size="sm" disabled={!valid || busy} onClick={submit}>
-            {save.pending && <Loader2 className="animate-spin" />}
-            {save.pending
-              ? t("data.busy")
-              : save.error
-                ? t("data.retry")
-                : product
-                  ? t("product.save")
-                  : t("product.add")}
-          </Button>
+          {canSave && (
+            <Button size="sm" disabled={!valid || busy} onClick={submit}>
+              {save.pending && <Loader2 className="animate-spin" />}
+              {save.pending
+                ? t("data.busy")
+                : save.error
+                  ? t("data.retry")
+                  : product
+                    ? t("product.save")
+                    : t("product.add")}
+            </Button>
+          )}
         </div>
       </DialogFooter>
     </DialogShell>
