@@ -204,7 +204,9 @@ function mergeRequests(current, incoming, people, boxes, products) {
   const next = byId(incoming);
   return (Array.isArray(current) ? current : []).map((r) => {
     const n = isObject(r) ? next.get(r.id) : undefined;
-    if (n && r.status === "cancelled") return lateCancelPick(r, n, boxes, products);
+    if (n && r.status === "cancelled") {
+      return putBack(lateCancelPick(r, n, boxes, products), n, people.mayDecide);
+    }
     if (!n || r.status === "shipped" || r.status === "cancelled") return r;
     const out = { ...r };
     for (const f of REQUEST_WORK) {
@@ -258,6 +260,8 @@ function lateCancelPick(r, n, boxes, products) {
   const was = Number(r.pickedQty) || 0;
   const want = Number(n.pickedQty);
   if (!Number.isFinite(want) || want <= was) return r;
+  // Собранную без тары (кроссдок) в тару не переводим: см. `applyPickUnit`.
+  if (!r.toteId && was > 0) return r;
   const toteId = r.toteId ?? n.toteId;
   const tote = (Array.isArray(boxes) ? boxes : []).find((b) => isObject(b) && b.id === toteId);
   if (!tote || tote.address || tote.sealed) return r;
@@ -279,6 +283,21 @@ function lateCancelPick(r, n, boxes, products) {
     ...(r.startedAt || !Number.isFinite(n.startedAt) ? {} : { startedAt: n.startedAt }),
     updatedAt: Number.isFinite(n.updatedAt) ? n.updatedAt : r.updatedAt,
   };
+}
+
+/**
+ * Отменённое без места (кроссдок, Кирилл 05.12): собранное без тары старший
+ * кладёт обратно в тару (`cancel_putback`, `deskPick.js`). Принимается только
+ * рост `putBackQty` до собранного — у заявки без тары, не упакованной, и
+ * только от того, кто вправе решать по товару. Сама штука при этом из учёта не
+ * пропадает и не появляется: прирост в таре сверяет `deskStock.js`.
+ */
+function putBack(r, n, mayDecide) {
+  if (!mayDecide || r.toteId || r.packedAt || r.shipmentId) return r;
+  const was = Number(r.putBackQty) || 0;
+  const want = Number(n.putBackQty);
+  if (!Number.isFinite(want) || want <= was || want > (Number(r.pickedQty) || 0)) return r;
+  return { ...r, putBackQty: want };
 }
 
 /**

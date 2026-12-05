@@ -22,6 +22,11 @@ export interface DisputesRepository {
     /** `request` — только попросить списать; `to` — куда переложить. */
     opts?: { request?: boolean; to?: string },
   ) => Promise<Result<void>>;
+  /**
+   * Отменённое без места (`cancelledLoose`, Кирилл 05.12): старший кладёт товар
+   * отменённой заявки в тару. За столом на сервере — операцией `cancel_putback`.
+   */
+  putBack: (requestId: string, toBoxId: string, by: string) => Promise<Result<void>>;
 }
 
 export function createDisputesRepository(
@@ -57,6 +62,22 @@ export function createDisputesRepository(
           resolution,
           ...(note?.trim() ? { note: note.trim() } : {}),
           ...(opts?.to ? { toBoxId: opts.to } : {}),
+        });
+      }
+      return ok(undefined);
+    },
+    putBack: async (requestId, toBoxId, by) => {
+      const res = await attempt(() => port.get().putBackCancelled(requestId, toBoxId));
+      if (!res.ok) return res;
+      if (!res.data) return fail("disputes.putBackFailed");
+      const at = port.get().stationSession?.staffId;
+      if (at && at === by && onServer(port)) {
+        ops.enqueue("cancel_putback", {
+          eventId: uid("cp"),
+          staffId: by,
+          at: nowMs(),
+          requestId,
+          toBoxId,
         });
       }
       return ok(undefined);

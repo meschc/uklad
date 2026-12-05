@@ -13,6 +13,7 @@ const {
   applyPickDone,
   applyPickUndo,
   applyPickMissing,
+  applyCancelPutBack,
 } = require("../src/cabinet/deskPick");
 
 const AT = 1_800_000_000_000;
@@ -364,4 +365,61 @@ test("сверка: отменённую заявку не положить в �
   const w = mergeDeskWrite(d, forged, { staff: "stf-ivan", prev: null });
   const req = w.data.requests[0];
   assert.deepEqual([req.pickedQty, req.toteId], [undefined, undefined]);
+});
+
+// Кирилл 05.12: товар не пропадает в никуда. Кроссдок отменили — товар без
+// места, старший кладёт его в тару; сборка остаётся в счёте.
+const loose = () => {
+  const d = data();
+  d.warehouse = { staff: [{ id: "stf-old", role: "Старший" }] };
+  Object.assign(d.requests[0], { status: "cancelled", pickedQty: 2 });
+  return d;
+};
+const senior = { staff: "stf-old", prev: null, perms: { "stf-old": ["goods.decide"] } };
+const put = (over = {}) => ({ eventId: "cp-1", at: AT, requestId: "r1", toBoxId: "t1", ...over });
+
+test("отменённое без места: старший кладёт в тару, сверка сходится, сборка не уменьшается", () => {
+  const { mergeDeskWrite } = require("../src/cabinet/desks");
+  const d = loose();
+  const r = applyCancelPutBack(d, put());
+  assert.equal(r.flag, undefined);
+  const w = mergeDeskWrite(d, r.data, senior);
+  assert.deepEqual(w.mismatch, []);
+  const req = w.data.requests[0];
+  assert.deepEqual([req.pickedQty, req.putBackQty, req.toteId], [2, 2, undefined]);
+  assert.deepEqual(w.data.boxes[1].lines, [{ productId: "p1", qty: 2 }]);
+  // Повтор другим ключом — то же решение, второй раз не кладёт.
+  assert.equal(applyCancelPutBack(w.data, put({ eventId: "cp-2" })).data, w.data);
+});
+
+test("отменённое без места: не в тару на полке, не в чужую, не у собранной в тару и не у упакованной", () => {
+  const onShelf = loose();
+  assert.equal(applyCancelPutBack(onShelf, put({ toBoxId: "b1" })).flag, "place");
+  assert.equal(applyCancelPutBack(loose(), put({ toBoxId: "t9" })).flag, "place");
+  for (const over of [{ toteId: "t1" }, { packedAt: AT }, { status: "done" }]) {
+    const d = loose();
+    Object.assign(d.requests[0], over);
+    assert.equal(applyCancelPutBack(d, put()).flag, "late");
+  }
+});
+
+test("сверка: положить отменённое в тару снимком может только тот, кто решает по товару", () => {
+  const { mergeDeskWrite } = require("../src/cabinet/desks");
+  const d = loose();
+  const forged = applyCancelPutBack(d, put()).data;
+  const w = mergeDeskWrite(d, forged, { staff: "stf-old", prev: null });
+  assert.equal(w.data.requests[0].putBackQty, undefined);
+  assert.notDeepEqual(w.mismatch, []);
+});
+
+test("отменённое без места положили в тару — поздний скан не даёт заявке тару и не задваивает (замечание #369)", () => {
+  const { mergeDeskWrite } = require("../src/cabinet/desks");
+  const d = loose();
+  d.requests[0].qty = 3;
+  const w = mergeDeskWrite(d, applyCancelPutBack(d, put()).data, senior);
+  assert.equal(applyPickUnit(w.data, unit(), "stf-ivan").flag, "late");
+  const forged = structuredClone(w.data);
+  Object.assign(forged.requests[0], { pickedQty: 3, toteId: "t9" });
+  const req = mergeDeskWrite(w.data, forged, senior).data.requests[0];
+  assert.deepEqual([req.pickedQty, req.putBackQty, req.toteId], [2, 2, undefined]);
 });

@@ -615,6 +615,11 @@ export interface RequestsSlice {
    * `boxId` — тара приёмки, куда товар лёг: ушедшее в заявки из неё снимается.
    */
   applyCrossDock: (productId: string, qty: number, shipmentId?: string, boxId?: string) => number;
+  /**
+   * Отменённое без места (`cancelledLoose`): старший кладёт товар в тару.
+   * `false` — класть нечего или тара не подходит.
+   */
+  putBackCancelled: (requestId: string, toBoxId: string) => boolean;
   updateRequestStatus: (id: string, status: RequestStatus) => void;
   /** Взять заявку в работу (экран «Сборка»): статус + отметка времени. */
   startPicking: (id: string) => void;
