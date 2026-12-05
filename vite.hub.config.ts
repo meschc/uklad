@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 import path from "node:path";
 import fs from "node:fs";
 import { execFile, execFileSync } from "node:child_process";
-import { buildExport, listDocs, readDoc, readSchema, readTexts } from "./src/hub/api";
+import { buildExport, grepDocs, listDocs, readDoc, readSchema, readTexts } from "./src/hub/api";
 
 /**
  * Пульт Уклада — локальная страница для Кирилла (`npm run hub`, порт 5178).
@@ -154,6 +154,8 @@ function hubApi(): Plugin {
         if (url.pathname === "/api/schema") return send(readSchema(ROOT));
         if (url.pathname === "/api/texts") return send(await readTexts(ROOT));
         if (url.pathname === "/api/docs") return send(listDocs(roots));
+        if (url.pathname === "/api/grep")
+          return send(grepDocs(roots, url.searchParams.get("q") ?? ""));
         if (url.pathname === "/api/doc") {
           const text = readDoc(roots, url.searchParams.get("id") ?? "");
           return text === null ? send({ error: "нет такого документа" }, 404) : send({ text });

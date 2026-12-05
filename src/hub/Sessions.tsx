@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, Copy, ExternalLink } from "lucide-react";
-import type { Checkpoint, HubMap } from "./data";
+import { sessionUrl, type Checkpoint, type HubMap } from "./data";
 import { SearchBox } from "./ui";
 
 /**
@@ -42,14 +42,15 @@ export function Sessions({ map }: { map: HubMap }) {
 }
 
 function SessionCard({ c }: { c: Checkpoint }) {
+  const url = c.url || sessionUrl(c.sessionId ?? "");
   return (
     <article className="r-window h-full border border-[var(--wh-line)] bg-[var(--wh-tile)] p-4 text-sm">
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <strong className="font-heading">{c.session ?? c.id}</strong>
         <span className="text-xs tabular-nums text-muted-foreground">{c.date}</span>
-        {c.url && (
+        {url && (
           <a
-            href={c.url}
+            href={url}
             target="_blank"
             rel="noreferrer"
             className="ml-auto inline-flex items-center gap-1 text-xs text-[var(--wh-blue)] hover:underline"
