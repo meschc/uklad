@@ -108,6 +108,9 @@ const sellerMay = (req) => {
   return (
     path.startsWith("/api/auth/") ||
     (path === "/api/cabinet/snapshot" && req.method === "GET") ||
+    // Номер версии снимка — одно число: по нему кабинет продавца видит, что
+    // склад собрал или отменил его заказ, без перезагрузки (прогон FBS 04.12).
+    (path === "/api/cabinet/snapshot/version" && req.method === "GET") ||
     // Ответ на акт приёмки (миграция 048): своё сервер проверяет сам.
     path === "/api/receiving/answers" ||
     // Заявка на отгрузку, её отмена и «Везу товар» (`sellerRequests.js`): товар и склад сервер берёт свои.
