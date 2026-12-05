@@ -9,7 +9,7 @@ import {
   taskKinds,
 } from "../operations";
 import type { OperationFacts } from "../operations";
-import type { ServiceSettings } from "../types";
+import type { FulfillmentRequest, ServiceSettings } from "../types";
 import { makeProduct } from "./fixtures";
 
 /**
@@ -184,8 +184,9 @@ describe("настройка услуг", () => {
 
   it("в задания попадают только включённые и не автоматические", () => {
     const kinds = taskKinds(SETTINGS);
-    expect(kinds).toContain("packing");
+    expect(kinds).toContain("marking");
     expect(kinds).not.toContain("picking");
+    expect(kinds).not.toContain("packing");
     expect(kinds).not.toContain("photo");
   });
 });
@@ -291,6 +292,76 @@ describe("отгрузка местами", () => {
     );
   });
 
+  it("место закрытой сортировки с одними посылками в счёт не идёт (прогон FBS 04.12)", () => {
+    const parcel = {
+      id: "ob",
+      code: "UK-ORD-1",
+      lines: [{ productId: "p-a", qty: 1 }],
+      requestIds: ["r1"],
+      packedBy: [],
+      createdAt: 1,
+      updatedAt: 1,
+      sortCode: "UK-SORT-A-1",
+      shipmentId: "t",
+    };
+    const place = (code: string, kind: "box" | "pallet") => ({
+      id: code,
+      code,
+      lines: [],
+      requestIds: [],
+      packedBy: [],
+      createdAt: 2,
+      updatedAt: 2,
+      sortCode: "uk-sort-a-1",
+      place: kind,
+      shipmentId: "t",
+    });
+    const log = operationLog(
+      facts({
+        requests: [
+          { ...base, id: "r1", productId: "p-a", qty: 1, source: "ozon", externalId: "1" },
+        ],
+        outboundBoxes: [parcel, place("UK-OUT-A-1-1", "box"), place("UK-OUT-A-1-2", "pallet")],
+        shipments: [ship({ requestIds: ["r1"], units: ["UK-OUT-A-1-1", "UK-OUT-A-1-2"] })],
+      }),
+    );
+    expect(kinds(log)).toEqual([["ship_parcel", "seller-a"]]);
+  });
+
+  it("место сортировки с поставкой считается своим видом: паллета — паллетой", () => {
+    const log = operationLog(
+      facts({
+        requests: [{ ...base, id: "r1", productId: "p-b", qty: 4 }],
+        outboundBoxes: [
+          {
+            id: "fbo",
+            code: "UK-OUT-X",
+            lines: [{ productId: "p-b", qty: 4 }],
+            requestIds: ["r1"],
+            packedBy: [],
+            createdAt: 1,
+            updatedAt: 1,
+            sortCode: "UK-SORT-B-1",
+          },
+          {
+            id: "pl",
+            code: "UK-OUT-B-1-1",
+            lines: [],
+            requestIds: [],
+            packedBy: [],
+            createdAt: 2,
+            updatedAt: 2,
+            sortCode: "UK-SORT-B-1",
+            place: "pallet",
+            shipmentId: "t",
+          },
+        ],
+        shipments: [ship({ requestIds: ["r1"], units: ["UK-OUT-B-1-1"] })],
+      }),
+    );
+    expect(kinds(log)).toEqual([["ship_pallet", "seller-b"]]);
+  });
+
   it("рейс — расход склада: без продавца и по умолчанию не в счёте", () => {
     const log = operationLog(
       facts({
@@ -358,5 +429,68 @@ describe("customUnitLocked", () => {
   });
   it("встроенная услуга сюда не относится", () => {
     expect(customUnitLocked([{ kind: "picking" }], "picking")).toBe(false);
+  });
+});
+
+describe("упаковка заказа", () => {
+  const req = (over: Partial<FulfillmentRequest> & { id: string }): FulfillmentRequest => ({
+    productId: "p-a",
+    qty: 1,
+    status: "done" as const,
+    createdAt: 1,
+    updatedAt: 1,
+    ...over,
+  });
+
+  it("упакованный заказ сам попадает в отчёт — без задания (прогон FBS 04.12)", () => {
+    const log = operationLog(
+      facts({
+        requests: [
+          req({ id: "r1", source: "ozon", externalId: "3997", packedAt: 30, packedBy: "s1" }),
+        ],
+      }),
+    );
+    const pack = log.filter((e) => e.kind === "packing");
+    expect(pack.map((e) => [e.qty, e.at, e.staffId, e.partnerId])).toEqual([
+      [1, 30, "s1", "seller-a"],
+    ]);
+    const report = serviceReport(log, { enabled: {}, prices: { packing: 22 } }, ALL);
+    expect(report.rows.find((r) => r.kind === "packing")?.sum).toBe(22);
+  });
+
+  it("заказ из двух строк — одна упаковка, датой первой строки", () => {
+    const log = operationLog(
+      facts({
+        requests: [
+          req({ id: "r1", source: "ozon", externalId: "Z-1", packedAt: 40 }),
+          req({ id: "r2", productId: "p-b", source: "ozon", externalId: "z-1", packedAt: 35 }),
+        ],
+      }),
+    );
+    const pack = log.filter((e) => e.kind === "packing");
+    expect(pack).toHaveLength(1);
+    expect(pack[0].at).toBe(35);
+  });
+
+  it("не упакованный и поставка без номера площадки в упаковку не идут", () => {
+    const log = operationLog(
+      facts({
+        requests: [
+          req({ id: "r1", source: "ozon", externalId: "1" }),
+          req({ id: "r2", packedAt: 10 }),
+        ],
+      }),
+    );
+    expect(log.some((e) => e.kind === "packing")).toBe(false);
+  });
+
+  it("старое закрытое задание «Упаковка» не задваивает счёт", () => {
+    const log = operationLog(
+      facts({
+        tasks: [{ id: "t", kind: "packing", status: "done", qty: 5, createdAt: 1, doneAt: 9 }],
+        requests: [req({ id: "r1", source: "ozon", externalId: "1", packedAt: 10 })],
+      }),
+    );
+    expect(log.filter((e) => e.kind === "packing").map((e) => e.qty)).toEqual([1]);
   });
 });

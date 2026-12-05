@@ -52,7 +52,10 @@ export const SERVICES: ServiceSpec[] = [
   { kind: "repacking", unit: "unit", auto: false, defaultOn: false },
   { kind: "kitting", unit: "unit", auto: false, defaultOn: false },
   { kind: "picking", unit: "unit", auto: true, defaultOn: true },
-  { kind: "packing", unit: "order", auto: false, defaultOn: true },
+  // Упаковка — по факту стола (`packedAt`), заказ площадки один раз, сколько
+  // бы строк в нём ни было (прогон FBS 04.12: заданием её никто не заводил,
+  // и упакованный заказ в счёт не попадал).
+  { kind: "packing", unit: "order", auto: true, defaultOn: true },
   { kind: "fbo_box", unit: "box", auto: false, defaultOn: false },
   { kind: "palletizing", unit: "pallet", auto: false, defaultOn: false },
   { kind: "ship_parcel", unit: "order", auto: true, defaultOn: true },
@@ -244,9 +247,13 @@ export function operationLog(f: OperationFacts): OperationEntry[] {
       source: "auto",
     });
   }
+  out.push(...packedOrders(f.requests, partnerOf));
   for (const s of f.shipments) out.push(...shipmentPlaces(s, f, partnerOf, requestById));
   for (const t of f.tasks) {
     if (t.status !== "done" || t.doneAt == null) continue;
+    // Услугу, которую система считает сама, заданием не задваиваем: старое
+    // задание «Упаковка» плюс упакованный заказ — два счёта за одну работу.
+    if (SPEC.get(t.kind)?.auto) continue;
     out.push({
       id: `task:${t.id}`,
       kind: t.kind,
@@ -336,6 +343,36 @@ export function serviceReport(
   return { rows, total: Math.round(total * 100) / 100, unpriced };
 }
 
+/**
+ * Упаковка заказа: строка на заказ площадки, упакованный на столе. Заказ Ozon
+ * из двух товаров — две заявки, но одна посылка и одна упаковка. Дата — первая
+ * упакованная строка. Заявка без номера площадки (поставка FBO) сюда не идёт:
+ * она пакуется в короб поставки, это услуга «Короб FBO». Упаковали, а потом
+ * отменили — работа сделана и оплачивается, как и сборка.
+ */
+function packedOrders(
+  requests: readonly FulfillmentRequest[],
+  partnerOf: Map<string, string | undefined>,
+): OperationEntry[] {
+  const orders = new Map<string, OperationEntry>();
+  for (const r of requests) {
+    const key = orderKey(r);
+    if (!key || r.packedAt == null) continue;
+    const seen = orders.get(key);
+    if (seen && seen.at <= r.packedAt) continue;
+    orders.set(key, {
+      id: `pack:${key}`,
+      kind: "packing",
+      qty: 1,
+      at: r.packedAt,
+      staffId: r.packedBy,
+      partnerId: partnerOf.get(r.productId),
+      source: "auto",
+    });
+  }
+  return [...orders.values()];
+}
+
 /** Заказ площадки: у него есть источник и номер — он едет отдельной посылкой. */
 function orderKey(r: FulfillmentRequest): string | null {
   return r.source && r.source !== "manual" && r.externalId
@@ -398,14 +435,29 @@ function shipmentPlaces(
     }
     const ob = outbound.get(code);
     if (ob) {
+      // Грузовое место закрытой сортировки (`place`) своих строк не знает:
+      // в нём лежат посылки этого места сортировки. Состав — по ним.
+      const inside = ob.place
+        ? (f.outboundBoxes ?? []).filter(
+            (b) =>
+              !b.place &&
+              b.sortCode &&
+              normalizeCode(b.sortCode) === normalizeCode(ob.sortCode ?? ""),
+          )
+        : [ob];
+      const requestIds = inside.flatMap((b) => b.requestIds);
       const onlyParcels =
-        ob.requestIds.length > 0 &&
-        ob.requestIds.every((r) => {
+        requestIds.length > 0 &&
+        requestIds.every((r) => {
           const req = requestById.get(r);
           return req ? orderKey(req) !== null : false;
         });
+      // Прогон FBS 04.12: заказ ехал посылкой в месте «короб 1», и в счёт шли
+      // и посылка, и короб. За посылки продавец уже платит — место не считаем.
       if (onlyParcels) continue;
-      out.push({ ...base, id, kind: "ship_box", qty: 1, partnerId: sellerOfLines(ob.lines) });
+      const kind = ob.place === "pallet" ? "ship_pallet" : "ship_box";
+      const lines = inside.flatMap((b) => b.lines);
+      out.push({ ...base, id, kind, qty: 1, partnerId: sellerOfLines(lines) });
       continue;
     }
     const box = boxByCode.get(code);
