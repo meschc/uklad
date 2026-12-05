@@ -161,10 +161,11 @@ function MemberRow({
   return (
     <Tr>
       <Td>
-        <span className="font-medium">{m.name || m.email || "—"}</span>
+        {/* Имени нет (владелец, приглашённый без имени) — прочерк, почта — в своей колонке. */}
+        <span className={m.name ? "font-medium" : "text-muted-foreground"}>{m.name || "—"}</span>
         {mine && <span className="ml-2 text-xs text-muted-foreground">{t("team.you")}</span>}
       </Td>
-      <Td data-label={t("team.col.email")}>{m.name ? m.email : null}</Td>
+      <Td data-label={t("team.col.email")}>{m.email || "—"}</Td>
       <Td muted data-label={t("team.col.status")}>
         {[
           t(STATUS_KEYS[m.status]),

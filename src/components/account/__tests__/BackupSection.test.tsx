@@ -63,3 +63,14 @@ describe("напоминание о первой копии на главной"
     expect(screen.queryByText("Пора сделать резервную копию")).toBeNull();
   });
 });
+
+describe("подпись на главной", () => {
+  // Прогон FBS 04.12, п. 7: владелец был подписан «… · Кладовщик».
+  test("владелец без должности подписан «Владелец», а не «Кладовщик»", () => {
+    asServer([OWNER_PERM]);
+    useEditor.setState((s) => ({ account: { ...s.account, title: "" } }));
+    render(<Dashboard />);
+    expect(screen.getByText(/· Владелец$/)).toBeTruthy();
+    expect(screen.queryByText(/· Кладовщик$/)).toBeNull();
+  });
+});
