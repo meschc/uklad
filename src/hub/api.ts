@@ -181,8 +181,9 @@ export function readDoc(roots: Roots, id: string): string | null {
   const base = r === "repo" || r === "hub" ? roots[r] : undefined;
   if (!base) return null;
   const file = path.resolve(base, rest.join(":"));
-  if (!file.startsWith(base + path.sep) || !/\.(md|html)$/.test(file) || !fs.existsSync(file))
-    return null;
+  if (!/\.(md|html)$/.test(file) || !fs.existsSync(file)) return null;
+  // Сравниваем настоящие пути: симлинк внутри папки не выведет наружу.
+  if (!fs.realpathSync(file).startsWith(fs.realpathSync(base) + path.sep)) return null;
   return fs.readFileSync(file, "utf8");
 }
 
