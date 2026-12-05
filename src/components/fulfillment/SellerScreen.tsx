@@ -35,6 +35,7 @@ import { SellerCancel } from "./SellerCancel";
 import { DatePicker } from "@/components/ui/date-picker";
 import { toIso } from "@/components/ui/dates";
 import { Table, TableHeader, Tr, Td } from "@/components/ui/table";
+import { orderCount } from "@/lib/packing";
 
 /**
  * Кабинет продавца (п.7). Те же локальные данные, другой набор экранов и без
@@ -160,7 +161,7 @@ function RequestsTab({ t }: { t: TFunc }) {
               <MapPin className="size-3.5 text-muted-foreground" />
               <h2 className={eyebrow({ tone: "current" })}>{g.target ?? t("tasks.noTarget")}</h2>
               <span className="text-xs text-muted-foreground">
-                {t("tasks.groupCount", { n: g.items.length })}
+                {t("tasks.groupCount", { n: orderCount(g.items) })}
               </span>
               {g.shipDates.length === 0 && (
                 <span className="text-xs text-muted-foreground">{t("tasks.noShipDate")}</span>

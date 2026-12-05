@@ -7,7 +7,7 @@ import { requestsRepository } from "@/lib/data";
 import { useCommand } from "@/lib/useCommand";
 import { formatAddress } from "@/lib/address";
 import { stockByProduct } from "@/lib/fulfillment";
-import { targetCode } from "@/lib/packing";
+import { orderCount, targetCode } from "@/lib/packing";
 import { useLabelPrinter } from "@/lib/labelPrinter";
 import { printLabels } from "@/lib/printLabels";
 import type { FulfillmentRequest, LabelTemplate, RequestStatus } from "@/lib/types";
@@ -120,7 +120,7 @@ export function RequestGroupCard({ target, closed }: { target: string | null; cl
         <MapPin className="size-3.5 text-muted-foreground" />
         <span className="text-sm font-medium">{target ?? t("tasks.noTarget")}</span>
         <span className="text-xs text-muted-foreground">
-          {t("tasks.groupCount", { n: items.length })}
+          {t("tasks.groupCount", { n: orderCount(items) })}
         </span>
         {dates.length === 0 && !closed ? (
           <span className="text-xs text-muted-foreground">{t("tasks.noShipDate")}</span>

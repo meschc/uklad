@@ -11,6 +11,8 @@ import {
   packSummary,
   pickToteProblem,
   toteOrders,
+  orderCount,
+  orderNumber,
 } from "../packing";
 import type { Box, FulfillmentRequest, Product } from "../types";
 
@@ -579,5 +581,27 @@ describe("cancelledInTote", () => {
       updatedAt: 0,
     } as FulfillmentRequest;
     expect(cancelledInTote([r], box)[0].need.get("p1")).toBe(1);
+  });
+});
+
+describe("сколько заказов в заявках", () => {
+  // Прогон FBS 04.12, п. 9: заказ Ozon из двух строк считался «заявок: 2».
+  it("две строки одного заказа площадки — один заказ, заявки без номера — каждая своя", () => {
+    const r = (id: string, externalId?: string) =>
+      ({ id, productId: "p", qty: 1, status: "done", source: "ozon", externalId }) as never;
+    expect(orderCount([r("a", "OZ-1"), r("b", " oz-1 "), r("c", "OZ-2")])).toBe(2);
+    expect(orderCount([r("d"), r("e")])).toBe(2);
+  });
+});
+
+describe("номер заказа на упаковке", () => {
+  // Прогон FBS 04.12, п. 9: упаковка показывала хвост id «3997_0», а не номер Ozon.
+  it("у заказа площадки — номер площадки, без номера — null", () => {
+    const reqs = [
+      { id: "req-ozon-3997_0", externalId: " 0123456789-0001-1 " },
+      { id: "req-manual" },
+    ] as never[];
+    expect(orderNumber(reqs, "req-ozon-3997_0")).toBe("0123456789-0001-1");
+    expect(orderNumber(reqs, "req-manual")).toBeNull();
   });
 });

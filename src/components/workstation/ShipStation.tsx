@@ -36,6 +36,7 @@ import { addLoaded, EMPTY_LOADED, undoLoaded, type Loaded } from "@/lib/loadStep
 import { useNetwork } from "@/lib/useNetwork";
 import { FieldError, FormError } from "@/components/ui/field";
 import { CodeTail, CodeText } from "@/components/fulfillment/CodeTail";
+import { orderCount } from "@/lib/packing";
 
 /**
  * Отгрузка за столом: собранные заявки одного назначения уезжают одной
@@ -101,7 +102,7 @@ function ShipList({
             </h3>
             <div className="flex items-center gap-4">
               <span className={eyebrow({ tone: "muted" })}>
-                {t("ws.ship.count", { n: g.items.length })}
+                {t("ws.ship.count", { n: orderCount(g.items) })}
               </span>
               <Button variant="outline" size="sm" onClick={() => setOpen(keyOf(g))}>
                 {t("ws.ship.load")}
@@ -291,7 +292,7 @@ function ShipGroup({
           <DestinationChip destination={target} />
         </h3>
         <span className={eyebrow({ tone: "muted", className: "whitespace-nowrap" })}>
-          {t("ws.ship.count", { n: items.length })}
+          {t("ws.ship.count", { n: orderCount(items) })}
         </span>
       </div>
 

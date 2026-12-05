@@ -180,6 +180,25 @@ function orderKey(r: FulfillmentRequest): string {
   return r.externalId ? `${r.source ?? ""}:${r.externalId.trim().toLowerCase()}` : `#${r.id}`;
 }
 
+/**
+ * Номер заказа площадки для упаковщика — тот, что на этикетке и в кабинете
+ * продавца, а не хвост нашего id (прогон FBS 04.12, п. 9). Нет номера — `null`.
+ */
+export function orderNumber(
+  requests: readonly FulfillmentRequest[],
+  requestId: string,
+): string | null {
+  return requests.find((r) => r.id === requestId)?.externalId?.trim() || null;
+}
+
+/**
+ * Сколько заказов в заявках: заказ площадки из двух строк — один заказ, а не
+ * «заявок: 2» (прогон FBS 04.12, п. 9). Заявка без номера — сама себе заказ.
+ */
+export function orderCount(items: readonly FulfillmentRequest[]): number {
+  return new Set(items.map(orderKey)).size;
+}
+
 /** Заявка ещё в работе: не упакована, не уехала и не отменена. */
 const isOpen = (r: FulfillmentRequest) =>
   !r.packedAt && r.status !== "shipped" && r.status !== "cancelled";

@@ -4,6 +4,7 @@ import { useT } from "@/lib/i18n";
 import type { FulfillmentRequest } from "@/lib/types";
 import { DestinationChip } from "@/components/workstation/DestinationChip";
 import { Modal } from "./Modal";
+import { orderCount } from "@/lib/packing";
 
 /**
  * «Отгрузить» из «Заданий»: сначала подтверждение, а не прыжок на стол.
@@ -37,7 +38,7 @@ export function ShipConfirm({
       }}
     >
       <DestinationChip destination={target} className="self-start" />
-      <p className="text-sm">{t("ship.subtitle", { n: items.length })}</p>
+      <p className="text-sm">{t("ship.subtitle", { n: orderCount(items) })}</p>
       <p className="text-sm text-muted-foreground">{t("ship.units", { n: qty })}</p>
       {short > 0 && (
         <p role="alert" className="text-sm font-medium warn-chip">
