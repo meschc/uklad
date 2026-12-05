@@ -43,6 +43,13 @@ before(async () => {
         status: reply.status,
         headers: { "content-type": "application/json" },
       });
+    // Ozon новым способом: задание → готово, ссылка на файл → PDF.
+    const json = (body) =>
+      new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+    if (u.endsWith("/v3/posting/fbs/package-label/create"))
+      return json({ tasks: [{ task_id: 7, task_type: "small_label" }] });
+    if (u.endsWith("/v2/posting/fbs/package-label/get"))
+      return json({ status: { code: "completed" }, file_url: "https://cdn1.ozone.ru/l/7.pdf" });
     return new Response(PDF, { headers: { "content-type": "application/pdf" } });
   };
   const desks = createDesks({ auth, cfg, send, log: quiet, secretKey, fetchImpl });
@@ -174,10 +181,14 @@ test("живой: стол получает ярлык площадки свое
   assert.equal(ok.status, 200, JSON.stringify(ok.json));
   assert.equal(ok.json.mime, "application/pdf");
   assert.deepEqual(Buffer.from(ok.json.file, "base64"), PDF);
-  const hit = hits.at(-1);
-  assert.equal(hit.u, "https://api-seller.ozon.ru/v2/posting/fbs/package-label");
-  assert.deepEqual(JSON.parse(hit.body), { posting_number: ["123-1"] });
-  assert.equal(hit.h["Api-Key"], "OZ-SECRET");
+  // Новый способ: задание, его статус, файл по ссылке — уже без ключа Ozon.
+  const [made, task, file] = hits.slice(-3);
+  assert.equal(made.u, "https://api-seller.ozon.ru/v3/posting/fbs/package-label/create");
+  assert.deepEqual(JSON.parse(made.body), { posting_numbers: ["123-1"] });
+  assert.equal(made.h["Api-Key"], "OZ-SECRET");
+  assert.deepEqual(JSON.parse(task.body), { task_id: 7 });
+  assert.equal(file.u, "https://cdn1.ozone.ru/l/7.pdf");
+  assert.ok(!JSON.stringify(file.h).includes("OZ-SECRET"));
   assert.ok(!JSON.stringify(ok.json).includes("OZ-SECRET"));
 
   // Несобранное, не заказ площадки, нет такой заявки — отказ без запроса площадке.
