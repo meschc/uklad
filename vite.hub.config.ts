@@ -10,8 +10,8 @@ import { buildExport, listDocs, readDoc, readSchema, readTexts } from "./src/hub
  * Только дев-сервер: в сборку сайта и кабинета не входит. Данные карты лежат
  * не здесь (репозиторий открытый), а в закрытой папке `UKLAD_HUB_DATA`
  * (по умолчанию `../uklad-hub`): `map/nodes/<id>.json`, `map/links/<id>.json`,
- * `map/stages/<id>.json`, `map/meta.json`. Перед запуском обе папки
- * подтягивают свежий main, поэтому пульт всегда показывает то, что в GitHub.
+ * `map/stages/<id>.json`, `map/meta.json`. При запуске обе папки
+ * подтягивают свежий main, карта — ещё и раз в минуту, поэтому пульт всегда показывает то, что в GitHub.
  */
 
 const ROOT = __dirname;
@@ -132,6 +132,15 @@ function hubApi(): Plugin {
       stale = [ROOT, DATA]
         .filter((dir) => !git(dir, "pull", "--ff-only"))
         .map((dir) => path.basename(dir));
+      // Карту треды правят в uklad-hub на GitHub — подтягиваем её раз в минуту
+      // в фоне, чтобы пульт не надо было перезапускать.
+      const tick = setInterval(() => {
+        execFile("git", ["pull", "--ff-only", "--quiet"], { cwd: DATA }, (err) => {
+          const name = path.basename(DATA);
+          stale = err ? [...new Set([...stale, name])] : stale.filter((s) => s !== name);
+        });
+      }, 60_000);
+      server.httpServer?.on("close", () => clearInterval(tick));
       server.middlewares.use(async (req, res, next) => {
         const send = (body: unknown, code = 200) => {
           res.statusCode = code;
