@@ -1,0 +1,150 @@
+import { defineConfig, type Plugin } from "vite";
+import react from "@vitejs/plugin-react";
+import path from "node:path";
+import fs from "node:fs";
+import { execFile, execFileSync } from "node:child_process";
+
+/**
+ * Пульт Уклада — локальная страница для Кирилла (`npm run hub`, порт 5178).
+ * Только дев-сервер: в сборку сайта и кабинета не входит. Данные карты лежат
+ * не здесь (репозиторий открытый), а в закрытой папке `UKLAD_HUB_DATA`
+ * (по умолчанию `../uklad-hub`): `map/nodes/<id>.json`, `map/links/<id>.json`,
+ * `map/stages/<id>.json`, `map/meta.json`. Перед запуском обе папки
+ * подтягивают свежий main, поэтому пульт всегда показывает то, что в GitHub.
+ */
+
+const ROOT = __dirname;
+const DATA = path.resolve(process.env.UKLAD_HUB_DATA ?? path.join(ROOT, "..", "uklad-hub"));
+const REPO = "meschc/uklad";
+
+const LINKS = [
+  { title: "Сайт u-klad.ru", url: "https://u-klad.ru" },
+  { title: "Админка (через туннель)", url: "http://localhost:8081" },
+  { title: "Дизайн-система", url: "https://claude.ai/artifact/Tadqydujk1gJrKcysRePzm" },
+  { title: "Репозиторий", url: `https://github.com/${REPO}` },
+  { title: "Все PR", url: `https://github.com/${REPO}/pulls?q=is%3Apr` },
+  { title: "Релизы", url: `https://github.com/${REPO}/releases` },
+];
+
+function readDir(dir: string) {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".json"))
+    .map((f) => ({
+      id: f.slice(0, -5),
+      ...JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")),
+    }));
+}
+
+function readMap() {
+  const dir = path.join(DATA, "map");
+  const metaFile = path.join(dir, "meta.json");
+  return {
+    nodes: readDir(path.join(dir, "nodes")),
+    links: readDir(path.join(dir, "links")),
+    stages: readDir(path.join(dir, "stages")),
+    meta: fs.existsSync(metaFile) ? JSON.parse(fs.readFileSync(metaFile, "utf8")) : {},
+  };
+}
+
+const git = (cwd: string, ...args: string[]) => {
+  try {
+    return execFileSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return "";
+  }
+};
+
+type Pull = {
+  number: number;
+  title: string;
+  html_url: string;
+  merged_at: string | null;
+  updated_at: string;
+};
+let pulls: { at: number; list: unknown[] } = { at: 0, list: [] };
+
+/** PR с GitHub — не чаще раза в две минуты: без ключа GitHub даёт 60 запросов в час. */
+async function recentPulls() {
+  if (Date.now() - pulls.at < 120_000) return pulls.list;
+  try {
+    const res = await fetch(
+      `https://api.github.com/repos/${REPO}/pulls?state=all&per_page=30&sort=updated&direction=desc`,
+    );
+    if (res.ok) {
+      const list = ((await res.json()) as Pull[]).map((p) => ({
+        number: p.number,
+        title: p.title,
+        url: p.html_url,
+        merged: !!p.merged_at,
+        at: (p.merged_at ?? p.updated_at).slice(0, 16).replace("T", " "),
+      }));
+      pulls = { at: Date.now(), list };
+    }
+  } catch {
+    // Нет сети — показываем прошлый список.
+  }
+  return pulls.list;
+}
+
+function hubApi(): Plugin {
+  return {
+    name: "uklad-hub-api",
+    configureServer(server) {
+      git(ROOT, "pull", "--ff-only");
+      git(DATA, "pull", "--ff-only");
+      server.middlewares.use(async (req, res, next) => {
+        const send = (body: unknown, code = 200) => {
+          res.statusCode = code;
+          res.setHeader("Content-Type", "application/json; charset=utf-8");
+          res.end(JSON.stringify(body));
+        };
+        if (req.url === "/api/map") return send(readMap());
+        if (req.url === "/api/status") {
+          const [sha, subject, date] = git(
+            ROOT,
+            "log",
+            "-1",
+            "--format=%h%x1f%s%x1f%cd",
+            "--date=format:%d.%m %H:%M",
+          ).split("\x1f");
+          let version = "";
+          try {
+            version = execFileSync("node", ["scripts/release.mjs", "version"], {
+              cwd: ROOT,
+              encoding: "utf8",
+            }).trim();
+          } catch {
+            version = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
+          }
+          return send({
+            version,
+            commit: sha ? { sha, subject, date } : null,
+            pulls: await recentPulls(),
+            links: LINKS,
+            dataDir: DATA,
+          });
+        }
+        if (req.url === "/api/terminal" && req.method === "POST") {
+          if (process.platform !== "darwin") return send({ ok: false }, 501);
+          execFile("open", ["-a", "Terminal", ROOT]);
+          return send({ ok: true });
+        }
+        next();
+      });
+    },
+  };
+}
+
+export default defineConfig({
+  root: path.join(ROOT, "hub"),
+  plugins: [react(), hubApi()],
+  resolve: { alias: { "@": path.join(ROOT, "src") } },
+  css: { postcss: ROOT },
+  server: { port: 5178, strictPort: true, fs: { allow: [ROOT] } },
+});

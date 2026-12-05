@@ -5,7 +5,8 @@
     "app/index.html",
     "src/site/entry-server.tsx",
     "scripts/*.mjs",
-    "e2e/**/*.ts"
+    "e2e/**/*.ts",
+    "hub/index.html"
   ],
   "project": ["src/**/*.{ts,tsx}", "scripts/**/*.mjs"]
 }
