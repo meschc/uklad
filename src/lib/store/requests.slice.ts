@@ -16,6 +16,7 @@ import {
   type Shipment,
 } from "../types";
 import type { RequestsSlice, SliceCreator } from "./state";
+import { orderCount } from "../packing";
 
 const MAX_EXTERNAL_ID = 64;
 
@@ -545,7 +546,7 @@ export const createRequestsSlice: SliceCreator<RequestsSlice> = (set, get) => ({
           : r,
       ),
     }));
-    get().notify("success", "toast.shipped", { vars: { n: ready.length } });
+    get().notify("success", "toast.shipped", { vars: { n: orderCount(ready) } });
     return shipmentId;
   },
 });

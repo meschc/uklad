@@ -234,7 +234,7 @@ export const ru = {
   "ws.ship.empty":
     "Здесь появятся собранные заявки. Одна машина увозит всё, что едет одному получателю.",
   "ws.ship.noTarget": "Без назначения",
-  "ws.ship.count": "заявок: {n}",
+  "ws.ship.count": "заказов: {n}",
   "ws.ship.short": "Собрано меньше, чем заказано: не хватает {n} шт. Проверьте товар у машины.",
   "ws.ship.confirmShort": "Отгрузить с недостачей",
   "ws.ship.finish": "Завершить погрузку",
@@ -993,7 +993,7 @@ export const en: Record<keyof typeof ru, string> = {
   "ws.ship.empty":
     "Picked requests show up here. One truck takes everything going to one recipient.",
   "ws.ship.noTarget": "No destination",
-  "ws.ship.count": "requests: {n}",
+  "ws.ship.count": "orders: {n}",
   "ws.ship.short": "Picked less than ordered: {n} pcs short. Check the goods at the truck.",
   "ws.ship.confirmShort": "Ship with shortage",
   "ws.ship.finish": "Finish loading",

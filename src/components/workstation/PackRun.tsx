@@ -17,6 +17,7 @@ import {
   cancelledInTote,
   heldInTote,
   explainScan,
+  orderNumber,
   packSummary,
   pendingLabel,
   targetCode,
@@ -121,6 +122,7 @@ export function PackRun({
   const kept = [...cancelled, ...held];
   const remaining = toteShortage(session, box, kept);
   const orders = toteOrders(requests, box);
+  const orderNo = (id: string) => orderNumber(requests, id) ?? shortId(id);
   // Заказ отменили, пока тара на столе: его штуки нужно вынуть из короба.
   const pulled = packedForCancelled(session, cancelled).filter((u) => u.confirmedAt);
   const label = pendingLabel(session);
@@ -349,7 +351,7 @@ export function PackRun({
               </p>
               {order && (
                 <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                  {t("ws.run.forOrder", { id: shortId(order.id) })}
+                  {t("ws.run.forOrder", { id: orderNo(order.id) })}
                   {order.target && <DestinationChip destination={order.target} />}
                 </p>
               )}
@@ -360,7 +362,7 @@ export function PackRun({
                   lines={[
                     product.name,
                     product.sku,
-                    ...(order ? [t("ws.run.forOrder", { id: shortId(order.id) })] : []),
+                    ...(order ? [t("ws.run.forOrder", { id: orderNo(order.id) })] : []),
                   ]}
                 />
                 {parcel && <PlatformLabel key={parcel.requestId} {...parcel} />}
@@ -375,14 +377,14 @@ export function PackRun({
         ) : orderLabel ? (
           <div key={orderLabel.labelCode} className="ws-in flex flex-col gap-4 pt-2">
             <p className="text-2xl font-semibold">
-              {t("ws.run.orderLabel", { id: shortId(orderLabel.orderId) })}
+              {t("ws.run.orderLabel", { id: orderNo(orderLabel.orderId) })}
             </p>
             <p className="text-sm text-muted-foreground">{t("ws.run.orderLabelHint")}</p>
             <LabelBlock
               code={orderLabel.labelCode}
               title={t("ws.run.labelPrinted")}
               lines={[
-                t("ws.run.forOrder", { id: shortId(orderLabel.orderId) }),
+                t("ws.run.forOrder", { id: orderNo(orderLabel.orderId) }),
                 t("ws.run.labelUnits", {
                   n: orders.find((o) => o.id === orderLabel.orderId)?.units ?? 0,
                 }),
@@ -432,8 +434,8 @@ export function PackRun({
               <CodeText
                 text={
                   h.rest.length
-                    ? t("ws.run.heldRow", { id: shortId(h.id), box: h.rest.join(", ") })
-                    : t("ws.run.heldRowPicking", { id: shortId(h.id) })
+                    ? t("ws.run.heldRow", { id: orderNo(h.id), box: h.rest.join(", ") })
+                    : t("ws.run.heldRowPicking", { id: orderNo(h.id) })
                 }
               />
             </p>
@@ -449,7 +451,7 @@ export function PackRun({
                 return (
                   <li key={o.id} className="grid grid-cols-[minmax(0,1fr)_4rem] gap-2">
                     <span className="truncate">
-                      {shortId(o.id)} · {o.target ?? "—"}
+                      {orderNo(o.id)} · {o.target ?? "—"}
                     </span>
                     <span className="text-right tabular-nums">
                       {packed} / {o.units}
@@ -468,7 +470,7 @@ export function PackRun({
           <p className="text-sm">
             <span className="font-semibold">
               {t("ws.run.cancelledPacked", {
-                id: shortId(pulled[0].orderId ?? ""),
+                id: orderNo(pulled[0].orderId ?? ""),
                 n: pulled.length,
               })}
             </span>{" "}

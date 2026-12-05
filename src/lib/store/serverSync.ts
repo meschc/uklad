@@ -300,9 +300,9 @@ function devicePart(state: Persisted): Record<string, unknown> {
  * `placeholder`), без товаров, истории и демо-переписки. Склад человек
  * заводит сам — подставленный без спроса «Мой склад» читался как ошибка
  * (Кирилл 1 ноя). Настройки, которые не являются данными (категории, шаблоны
- * полок и наклеек, адресация, тариф), остаются заводскими.
+ * полок и наклеек, адресация, тариф), остаются заводскими. Экспорт — для теста.
  */
-function blankCabinet(current: Persisted, email: string): Persisted {
+export function blankCabinet(current: Persisted, email: string): Persisted {
   const warehouse = {
     ...blankWarehouse("", "mezzanine", ""),
     staff: [],
@@ -327,6 +327,10 @@ function blankCabinet(current: Persisted, email: string): Persisted {
     payAdjustments: [],
     stationSession: null,
     packSession: null,
+    // Номера тары и паллет — с начала: счётчик демо (UK-BOX-741) в новой
+    // компании читался как чужая тара (прогон FBS 04.12, п. 18).
+    boxSeq: 0,
+    palletSeq: 0,
   };
 }
 
