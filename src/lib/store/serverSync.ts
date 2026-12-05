@@ -113,6 +113,8 @@ const SAVE_DELAY_MS = 5000;
 const DESK_POLL_MS = 20_000;
 // Кабинет руководителя спрашивает номер версии так часто…
 const LIVE_POLL_MS = 3_000;
+/** Кабинет только для чтения забирает снимок не чаще: версия растёт от чужих сканов. */
+const VIEWER_LOAD_MS = 15_000;
 // …а снимок целиком забирает не чаще этого: при сплошных сканах иначе
 // браузер качал бы весь кабинет каждые три секунды.
 const LIVE_LOAD_MS = 6_000;
@@ -756,14 +758,23 @@ export function startServerSync(orgId: string): () => void {
     if (stopped || !res.ok || !res.data?.desk) return;
     applyDeskCopy(res.data);
   };
-  /** Заход кабинета только для чтения: версия кабинета ушла вперёд — забрать снимок. */
+  /**
+   * Заход кабинета только для чтения: версия кабинета ушла вперёд — забрать
+   * снимок. Версия общая на компанию и у живого склада растёт почти с каждым
+   * сканом, а снимок продавца — самый тяжёлый ответ сервера: без своей
+   * просьбы (`resyncDesk`) — не чаще раза в `VIEWER_LOAD_MS` («Безопасность»
+   * #366). Скрытая вкладка не спрашивает вовсе (`liveTimer`).
+   */
+  let viewerLoadedAt = 0;
   const viewerTick = async () => {
     const meta = readMeta();
     if (!mine(meta)) return;
     if (!needsResync) {
+      if (Date.now() - viewerLoadedAt < VIEWER_LOAD_MS) return;
       const v = await snapshotRepository.liveVersion();
       if (stopped || !v.ok || v.data === null || v.data === meta.version) return;
     }
+    viewerLoadedAt = Date.now();
     const res = await snapshotRepository.load();
     // Просьба забрать снимок исполнена; не вышло — следующий заход сверит версию.
     needsResync = false;
