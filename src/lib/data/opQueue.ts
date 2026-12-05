@@ -43,6 +43,7 @@ export type DeskOpKind =
   | "recv_close"
   | "ship_run"
   | "dispute_resolve"
+  | "cancel_putback"
   | "recv_cargo"
   | "recv_tote"
   | "inv_count"
@@ -71,6 +72,7 @@ const KINDS: readonly DeskOpKind[] = [
   "recv_close",
   "ship_run",
   "dispute_resolve",
+  "cancel_putback",
   "recv_cargo",
   "recv_tote",
   "inv_count",
@@ -127,6 +129,8 @@ export interface DeskOpBody {
   units?: string[];
   disputeId?: string;
   resolution?: string;
+  // Куда переложить: решение спорного и отменённое без места (`cancel_putback`).
+  toBoxId?: string;
   // Сортировка: посылка → место (`sort_place`), закрытие отгрузки (`sort_close`,
   // сколько паллет и коробок — те же `pallets`/`boxes`, что у грузовой приёмки).
   sortCode?: string;
@@ -462,7 +466,7 @@ async function sayFlagged(kinds: DeskOpKind[], reasons: OpFlag[]) {
   const picking = kinds.some((k) => k.startsWith("pick_"));
   const receiving = kinds.some((k) => k.startsWith("recv_"));
   const shipping = kinds.includes("ship_run") || kinds.some((k) => k.startsWith("sort_"));
-  const deciding = kinds.includes("dispute_resolve");
+  const deciding = kinds.includes("dispute_resolve") || kinds.includes("cancel_putback");
   const counting = kinds.includes("inv_count") || kinds.includes("inv_cell");
   const tasking = kinds.includes("task_take") || kinds.includes("task_done");
   useEditor

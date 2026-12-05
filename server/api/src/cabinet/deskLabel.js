@@ -73,7 +73,8 @@ const LABEL = {
  *   2. `/v2/posting/fbs/package-label/get` — статус задания, пока не появится
  *      `file_url`; ждём не дольше `OZON_WAIT_MS`, дальше стол повторит сам;
  *   3. файл по `file_url` — без ключа Ozon, только https и только с доменов
- *      Ozon и его хранилища (`FILE_HOSTS`), без переадресаций, только PDF.
+ *      Ozon и его хранилища (`FILE_HOSTS`), без переадресаций, только PDF,
+ *      не больше 5 МБ (читаем потоком).
  * Возвращает `{ ok: true, file }` или `{ ok: false, error, detail?, pending? }`.
  * `ask(call)` — запрос к Ozon от имени подключения (`askPlatform`).
  */
@@ -81,7 +82,10 @@ const OZON_CREATE = "/v3/posting/fbs/package-label/create";
 const OZON_GET = "/v2/posting/fbs/package-label/get";
 const OZON_WAIT_MS = 12_000;
 const OZON_POLL_MS = 1_500;
-const FILE_HOSTS = ["ozon.ru", "ozone.ru", "ozonusercontent.com", "yandexcloud.net"];
+// Файлы Ozon — его CDN и хранилище Яндекс Облака; остальные сервисы облака
+// (функции, сайты в бакетах) — нет.
+const FILE_HOSTS = ["ozon.ru", "ozone.ru", "ozonusercontent.com"];
+const FILE_HOSTS_EXACT = ["storage.yandexcloud.net"];
 const MAX_FILE = 5 * 1024 * 1024;
 const FAILED = new Set(["error", "failed", "cancelled", "canceled"]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -105,22 +109,37 @@ function fileUrlOk(raw) {
   }
   if (u.protocol !== "https:" || u.username || u.password || u.port) return null;
   const host = u.hostname.toLowerCase();
-  return FILE_HOSTS.some((h) => host === h || host.endsWith(`.${h}`)) ? u.href : null;
+  const ok =
+    FILE_HOSTS_EXACT.includes(host) || FILE_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+  return ok ? u.href : null;
 }
 
-/** PDF по ссылке Ozon в base64 или `null`. */
+/** Тело ответа не больше `max` байт, читая поток: без content-length не копим лишнее. */
+async function readUpTo(res, max) {
+  if (!res.body) return null;
+  const parts = [];
+  let size = 0;
+  for await (const chunk of res.body) {
+    size += chunk.length;
+    if (size > max) return null;
+    parts.push(Buffer.from(chunk));
+  }
+  return Buffer.concat(parts);
+}
+
+/** PDF по ссылке Ozon в base64 или `null`. Ждём не дольше 10 с: стол ждёт ответа. */
 async function downloadPdf(url, fetchImpl, log) {
   try {
     const res = await fetchImpl(url, {
       method: "GET",
       headers: { Accept: "application/pdf" },
       redirect: "error",
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) return null;
     if (Number(res.headers.get("content-length") ?? 0) > MAX_FILE) return null;
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length > MAX_FILE || buf.subarray(0, 4).toString("latin1") !== "%PDF") return null;
+    const buf = await readUpTo(res, MAX_FILE);
+    if (!buf || buf.subarray(0, 4).toString("latin1") !== "%PDF") return null;
     return buf.toString("base64");
   } catch (err) {
     log.error("[uklad] ярлык Ozon: файл не скачался", err.name);

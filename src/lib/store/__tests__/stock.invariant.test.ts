@@ -215,6 +215,24 @@ describe("товар не теряется и не двоится на пути 
     expect(onHand(s()).get("p-a")).toBe(1);
   });
 
+  // Кирилл 05.12: отменённый кроссдок не теряется — старший кладёт его в тару.
+  it("кроссдок отменили: товар без места, старший положил в тару — не пропал и не задвоился", () => {
+    const w = warehouse();
+    const { s, check } = w;
+    const r = s().createRequest({ productId: "p-a", qty: 2, note: "Тула" });
+    const box = s().createBox();
+    s().receiveProduct({ productId: "p-a", qty: 2, boxId: box.id, staffId: "s1" });
+    expect(s().applyCrossDock("p-a", 2, undefined, box.id)).toBe(2);
+    s().updateRequestStatus(r, "cancelled");
+    check("кроссдок отменён");
+    const tote = s().createBox();
+    expect(s().putBackCancelled(r, tote.id)).toBe(true);
+    check("отменённое в таре");
+    expect(s().boxes.find((b) => b.id === tote.id)!.lines).toEqual([{ productId: "p-a", qty: 2 }]);
+    expect(s().putBackCancelled(r, tote.id)).toBe(false);
+    expect(onHand(s()).get("p-a")).toBe(2);
+  });
+
   it("старший списал брак, пока тара на столе: при закрытии он не возвращается", () => {
     const w = warehouse();
     const { s, check } = w;

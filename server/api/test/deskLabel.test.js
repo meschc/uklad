@@ -110,6 +110,7 @@ test("ярлык Ozon: чужая ссылка или не PDF — не скач
     "https://user:pw@cdn1.ozone.ru/l.pdf",
     "https://cdn1.ozone.ru:8443/l.pdf",
     "https://127.0.0.1/l.pdf",
+    "https://functions.yandexcloud.net/x",
   ]) {
     assert.equal(fileUrlOk(url), null, url);
     const oz = fakeOzon([created, { ok: true, data: { file_url: url } }]);
@@ -131,6 +132,18 @@ test("ярлык Ozon: чужая ссылка или не PDF — не скач
     fetchImpl: async () => new Response("<html>"),
   });
   assert.equal(html.ok, false);
+  // Большой файл без content-length обрывается на пределе, а не читается целиком.
+  const big = fakeOzon([created, { ok: true, data: { file_url: "https://cdn1.ozone.ru/l.pdf" } }]);
+  const huge = await ozonLabel({
+    ask: big.ask,
+    externalId: "1",
+    log,
+    wait: noWait,
+    fetchImpl: async () =>
+      new Response(Buffer.concat([Buffer.from("%PDF"), Buffer.alloc(6 * 1024 * 1024)])),
+  });
+  assert.equal(huge.ok, false);
+  assert.ok(fileUrlOk("https://storage.yandexcloud.net/ozon/l.pdf"));
 });
 
 test("ярлык Ozon: отказ create отдаётся как есть, задания нет — upstream", async () => {

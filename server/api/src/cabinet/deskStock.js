@@ -224,8 +224,11 @@ function mergeDeskStock(current, merged, people) {
   const pickedToTote = new Map();
   const totes = new Set();
   const before = byId(current.requests);
+  // Положенное старшим обратно в тару (`putBackQty`) — уже не «у заявки»:
+  // собранное без тары считаем за вычетом него.
+  const held = (r) => num(r?.pickedQty) - (r?.toteId ? 0 : num(r?.putBackQty));
   for (const r of list(merged.requests)) {
-    const d = num(r.pickedQty) - num(before.get(r.id)?.pickedQty);
+    const d = held(r) - held(before.get(r.id));
     if (!d) continue;
     if (r.toteId) {
       add(pickedToTote, r.productId, d);

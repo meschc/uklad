@@ -1,3 +1,4 @@
+import { looseQty, putBackTargets } from "../cancelledLoose";
 import { frozenBoxes } from "../inventory";
 import { requestTarget } from "../destination";
 import { defectDisputeId, freeInBox } from "../disputes";
@@ -423,6 +424,30 @@ export const createRequestsSlice: SliceCreator<RequestsSlice> = (set, get) => ({
     // снятое с полки. Иначе одна штука числилась бы и в таре, и в заявке.
     if (boxId && used > 0) get().removeFromBox(boxId, productId, used);
     return used;
+  },
+
+  putBackCancelled: (requestId, toBoxId) => {
+    const r = get().requests.find((x) => x.id === requestId);
+    const qty = r ? looseQty(r) : 0;
+    const to = putBackTargets(get().boxes).find((b) => b.id === toBoxId);
+    if (!r || !qty || !to) return false;
+    const now = nowMs();
+    set((st) => ({
+      requests: st.requests.map((x) =>
+        x.id === r.id ? { ...x, putBackQty: (x.putBackQty ?? 0) + qty, updatedAt: now } : x,
+      ),
+      boxes: st.boxes.map((b) =>
+        b.id !== to.id
+          ? b
+          : {
+              ...b,
+              lines: b.lines.some((l) => l.productId === r.productId)
+                ? b.lines.map((l) => (l.productId === r.productId ? { ...l, qty: l.qty + qty } : l))
+                : [...b.lines, { productId: r.productId, qty }],
+            },
+      ),
+    }));
+    return true;
   },
 
   sortPlace: (parcelCode, sortCode, by) => {

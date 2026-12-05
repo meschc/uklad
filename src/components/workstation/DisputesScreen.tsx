@@ -17,6 +17,8 @@ import {
 import type { Dispute, DisputeKind, DisputeResolution } from "@/lib/types";
 import { kindKey, fmtAt as fmt } from "./disputeLabels";
 import { DisputesDone } from "./DisputesDone";
+import { CancelledLooseTable } from "./CancelledLooseTable";
+import { cancelledLoose } from "@/lib/cancelledLoose";
 import { useT, type MsgKey } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -141,6 +143,8 @@ export function DisputesScreen({
     )
     .reduce((n, d) => n + d.qty, 0);
   const done = shown.filter((d) => d.resolution);
+  const requests = useEditor((s) => s.requests);
+  const loose = cancelledLoose(requests).length;
 
   return (
     <ScreenShell
@@ -156,8 +160,9 @@ export function DisputesScreen({
             {t("disputes.overageOff", { n: overageOff })}
           </p>
         )}
+      {show !== "done" && <CancelledLooseTable canResolve={canResolve} by={by} />}
       {show === "done" ? null : open.length === 0 ? (
-        inApprovals ? null : (
+        inApprovals || loose > 0 ? null : (
           <EmptyState
             icon={<Scale className="size-5" />}
             title={t("disputes.emptyTitle")}
