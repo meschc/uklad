@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { loadSchema, type Table } from "./data";
+import { refOf, tableTitle } from "./core";
 import { demoRows, hasDemo } from "./demoRows";
+import { TablesCore } from "./TablesCore";
 import { Crumbs, FolderTile, SearchBox, TILES } from "./ui";
 
 /**
- * Таблицы базы — папками: база → схема → таблица → поля. Собирается из
- * миграций `server/db/migrations` на каждый заход, новая таблица появится сама.
- * По ссылке поля (references) проваливаемся в связанную таблицу.
+ * Таблицы базы. Вход — от ядра продукта (товар, люди, склад, продавец) и
+ * того, что на них ссылается; ниже — папки по схемам: схема → таблица → поля.
+ * Собирается из миграций `server/db/migrations` на каждый заход, новая
+ * таблица появится сама. По ссылке поля проваливаемся в связанную таблицу.
  */
 
 const SCHEMA_TITLE: Record<string, string> = {
@@ -16,34 +19,7 @@ const SCHEMA_TITLE: Record<string, string> = {
   public: "Общее",
 };
 
-/** Человеческие названия главных сущностей; остальные — по имени таблицы. */
-const TABLE_TITLE: Record<string, string> = {
-  products: "Товары",
-  stock: "Остатки",
-  stock_moves: "Движения товара",
-  stock_log: "Журнал остатков",
-  staff: "Персонал",
-  members: "Пользователи компании",
-  roles: "Роли",
-  permissions: "Права ролей",
-  orgs: "Компании",
-  warehouses: "Склады",
-  partners: "Продавцы (партнёры)",
-  contracts: "Договоры",
-  reservations: "Резервы",
-  storage_days: "Дни хранения",
-  desk_ops: "Операции рабочих мест",
-  desk_badges: "Бейджи сотрудников",
-  audit_events: "Журнал действий",
-  connector_accounts: "Подключения площадок",
-  conversations: "Чаты",
-  messages: "Сообщения",
-  accounts: "Учётные записи",
-  sessions: "Сессии входа",
-  consents: "Согласия",
-};
-
-const title = (t: Table) => TABLE_TITLE[t.name] ?? t.name;
+const title = tableTitle;
 
 export function Tables({ at, onGo }: { at: string; onGo: (to: string) => void }) {
   const [tables, setTables] = useState<Table[] | null>(null);
@@ -78,18 +54,23 @@ export function Tables({ at, onGo }: { at: string; onGo: (to: string) => void })
       ) : schema ? (
         <TableTiles list={tables.filter((t) => t.schema === schema)} onGo={onGo} />
       ) : (
-        <ul className={TILES}>
-          {[...new Set(tables.map((t) => t.schema))].map((sc) => (
-            <li key={sc}>
-              <FolderTile
-                title={SCHEMA_TITLE[sc] ?? sc}
-                hint={sc}
-                count={tables.filter((t) => t.schema === sc).length}
-                onOpen={() => onGo(sc)}
-              />
-            </li>
-          ))}
-        </ul>
+        <>
+          <h2 className="mt-4 text-base font-heading">Ядро — от главных таблиц</h2>
+          <TablesCore all={tables} onGo={onGo} />
+          <h2 className="mt-8 text-base font-heading">Все таблицы по схемам</h2>
+          <ul className={TILES}>
+            {[...new Set(tables.map((t) => t.schema))].map((sc) => (
+              <li key={sc}>
+                <FolderTile
+                  title={SCHEMA_TITLE[sc] ?? sc}
+                  hint={sc}
+                  count={tables.filter((t) => t.schema === sc).length}
+                  onOpen={() => onGo(sc)}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );
@@ -121,7 +102,9 @@ function TableView({
   all: Table[];
   onGo: (to: string) => void;
 }) {
-  const incoming = all.filter((t) => t.columns.some((c) => c.ref === table.id));
+  const incoming = all.filter(
+    (t) => t.id !== table.id && t.columns.some((c) => refOf(c)?.target === table.id),
+  );
   const byId = new Map(all.map((t) => [t.id, t]));
   return (
     <div className="mt-4">
@@ -143,19 +126,23 @@ function TableView({
         </thead>
         <tbody>
           {table.columns.map((c) => {
-            const target = c.ref ? byId.get(c.ref) : undefined;
+            const ref = refOf(c);
+            const target = ref ? byId.get(ref.target) : undefined;
             return (
               <tr key={c.name} className="border-b border-[var(--wh-line)]">
                 <td className="py-1.5 pr-4 font-mono text-xs">{c.name}</td>
                 <td className="py-1.5 pr-4 text-muted-foreground">{c.type}</td>
                 <td className="py-1.5 pr-4">
-                  {c.ref && (
+                  {ref && (
                     <button
                       type="button"
-                      onClick={() => onGo(c.ref!)}
+                      onClick={() => onGo(ref.target)}
                       className="text-[var(--wh-blue)] hover:underline"
                     >
-                      {target ? title(target) : c.ref}
+                      {target ? title(target) : ref.target}
+                      {!ref.isDeclared && (
+                        <span className="ml-1 text-xs text-muted-foreground">· по имени</span>
+                      )}
                     </button>
                   )}
                 </td>
