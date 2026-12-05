@@ -23,9 +23,11 @@
   },
   "include": [
     "src",
+    "hub",
     "e2e",
     "vite.config.ts",
     "vitest.config.ts",
+    "vite.hub.config.ts",
     "playwright.config.ts",
     "playwright.server.config.ts"
   ]

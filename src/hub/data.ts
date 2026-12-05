@@ -1,0 +1,99 @@
+/**
+ * Данные пульта: карта продукта (узлы, связи, этапы, версия). Лежат не в этом
+ * публичном репозитории, а в закрытой папке рядом (`UKLAD_HUB_DATA`, по
+ * умолчанию `../uklad-hub`): там внутренние планы. Пульт берёт их у своего
+ * локального сервера (`vite.hub.config.ts`), в сборку сайта они не попадают.
+ */
+
+export type NodeStatus = "now" | "blocked" | "check" | "question" | "next" | "later" | "done";
+
+export type MapNode = {
+  id: string;
+  title: string;
+  parent?: string;
+  status?: NodeStatus;
+  note?: string;
+  order?: number;
+  launch?: "before" | "after";
+  updated?: string;
+  url?: string;
+  files?: string[];
+  refs?: string;
+};
+
+type MapLink = { id: string; from: string; to: string; kind?: string; note?: string };
+
+type Stage = {
+  id: string;
+  title: string;
+  status?: string;
+  when?: string;
+  criteria?: string;
+  order?: number;
+};
+
+export type HubMap = {
+  nodes: MapNode[];
+  links: MapLink[];
+  stages: Stage[];
+  meta: { version?: string; launchVersion?: string; updated?: string };
+};
+
+export type HubStatus = {
+  version: string;
+  commit: { sha: string; subject: string; date: string } | null;
+  pulls: { number: number; title: string; merged: boolean; url: string; at: string }[];
+  links: { title: string; url: string }[];
+  dataDir: string;
+  /** Когда последний раз менялись файлы карты, до минуты. */
+  changed: string;
+  /** Папки, которые при запуске не подтянули main. */
+  stale: string[];
+};
+
+async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  return (await res.json()) as T;
+}
+
+export const loadMap = () => getJson<HubMap>("/api/map");
+export const loadStatus = () => getJson<HubStatus>("/api/status");
+export const openTerminal = () => fetch("/api/terminal", { method: "POST" });
+
+/** Колонки — те же, что на /roadmap сайта: статус узла → колонка доски. */
+export type Column = "idea" | "planned" | "progress" | "done";
+
+export const COLUMN_OF: Record<NodeStatus, Column> = {
+  later: "idea",
+  next: "planned",
+  now: "progress",
+  check: "progress",
+  blocked: "progress",
+  question: "progress",
+  done: "done",
+};
+
+export const STATUS_WORD: Record<NodeStatus, string> = {
+  now: "делаем",
+  check: "проверить",
+  blocked: "блокер",
+  question: "вопрос",
+  next: "следующее",
+  later: "потом",
+  done: "готово",
+};
+
+/** Ветка верхнего уровня (ребёнок `root`) — она же «тема» карточки. */
+export function branchOf(node: MapNode, byId: Map<string, MapNode>): MapNode | undefined {
+  let cur: MapNode | undefined = node;
+  for (let i = 0; cur && i < 20; i++) {
+    const up: MapNode | undefined = cur.parent ? byId.get(cur.parent) : undefined;
+    if (!up || up.id === "root") return cur;
+    cur = up;
+  }
+  return cur;
+}
+
+export const byOrder = (a: MapNode, b: MapNode) =>
+  (a.order ?? 999) - (b.order ?? 999) || a.title.localeCompare(b.title, "ru");

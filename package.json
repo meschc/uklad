@@ -31,7 +31,8 @@
     "texts:export": "node scripts/texts/export.mjs",
     "texts:apply": "node scripts/texts/apply.mjs",
     "texts:edit": "node scripts/texts/editor.mjs",
-    "prepare": "husky || true"
+    "prepare": "husky || true",
+    "hub": "vite --config vite.hub.config.ts"
   },
   "dependencies": {
     "@radix-ui/react-label": "^2.1.2",
