@@ -145,7 +145,7 @@ function Hub() {
           <Docs
             at={node === "root" ? MEMORY_HOME : node}
             onGo={(n) => nav("memory", n)}
-            only="hub:memory/"
+            only={["hub:memory/", "mac:"]}
           />
         )}
         {tab === "updates" && status && <Updates status={status} />}

@@ -14,6 +14,14 @@ import { SearchBox } from "./ui";
 const PROSE =
   "max-w-3xl text-sm leading-relaxed [&_a]:text-[var(--wh-blue)] [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_code]:rounded [&_code]:bg-[var(--wh-soft)] [&_code]:px-1 [&_code]:text-xs [&_h1]:mb-3 [&_h1]:text-2xl [&_h1]:font-heading [&_h2]:mb-2 [&_h2]:mt-6 [&_h2]:text-lg [&_h2]:font-heading [&_h3]:mb-1 [&_h3]:mt-4 [&_h3]:font-heading [&_li]:my-0.5 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-[var(--wh-soft)] [&_pre]:p-3 [&_table]:my-3 [&_td]:border-b [&_td]:border-[var(--wh-line)] [&_td]:py-1 [&_td]:pr-3 [&_th]:border-b [&_th]:border-border [&_th]:py-1 [&_th]:pr-3 [&_th]:text-left [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5";
 
+/** Где лежит файл — для подписи над документом. */
+const pathOf = (id: string) =>
+  id.startsWith("hub:")
+    ? `uklad-hub/${id.slice(4)}`
+    : id.startsWith("mac:")
+      ? `~/.claude/projects/${id.slice(4)}`
+      : id.slice(5);
+
 /** md и html читаем текстом; PDF, таблицы и прочее показывает FilePreview. */
 const isText = (id: string) => /\.(md|html)$/.test(id);
 
@@ -25,7 +33,7 @@ export function Docs({
   at: string;
   onGo: (to: string) => void;
   /** Показать только документы, чей id начинается так (вкладка «Память»). */
-  only?: string;
+  only?: string[];
 }) {
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [loaded, setLoaded] = useState<{ id: string; text: string } | null>(null);
@@ -46,7 +54,7 @@ export function Docs({
   if (!docs) return <p className="text-sm text-muted-foreground">Собираю документы…</p>;
   const s = q.trim().toLowerCase();
   const groups = new Map<string, Doc[]>();
-  const mine = docs.filter((d) => !only || d.id.startsWith(only));
+  const mine = docs.filter((d) => !only || only.some((o) => d.id.startsWith(o)));
   for (const d of mine.filter((d) => !s || `${d.title} ${d.id}`.toLowerCase().includes(s)))
     groups.set(d.group, [...(groups.get(d.group) ?? []), d]);
 
@@ -87,8 +95,7 @@ export function Docs({
         {doc && (
           <>
             <p className="text-xs text-muted-foreground">
-              {doc.id.startsWith("hub:") ? `uklad-hub/${doc.id.slice(4)}` : doc.id.slice(5)} ·
-              правка {doc.changed}
+              {pathOf(doc.id)} · правка {doc.changed}
             </p>
             {doc.kind === "file" && <FilePreview id={doc.id} title={doc.title} />}
             {doc.kind !== "file" && text === null && (
