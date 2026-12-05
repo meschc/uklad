@@ -4,7 +4,8 @@
  *   POST /api/desk/platform-label — { requestId } → { mime, file } (PDF, base64)
  *
  * Без ярлыка площадки посылку FBS не примут. Ярлык дают только после
- * «собран» (#222): Ozon — для «Ожидает отгрузки», Маркет — для
+ * «собран» (#222): Ozon — для «Ожидает отгрузки» (новым способом, см.
+ * `ozonLabel`), Маркет — для
  * `READY_TO_SHIP`, WB — для задания в поставке (`confirm`). Стол сам ключ площадки не видит: сервер находит
  * подключение заявки (площадка, партнёр товара, склад стола), расшифровывает
  * ключ и спрашивает ярлык. Запрос к площадке — вне транзакции.
@@ -16,7 +17,7 @@
  * при человеке за столом с правом на упаковку — как операции упаковки
  * (`deskOps.js`); стол без человека получает 409 `no_staff`.
  */
-/* global require, module */
+/* global require, module, setTimeout, URL, AbortSignal, Buffer */
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { allowed, askPlatform, createSealer } = require("./connectors");
 const { deskPlace } = require("./deskPlace");
@@ -35,6 +36,7 @@ const list = (v) => (Array.isArray(v) ? v : []);
  */
 const pdfFile = (data) => data?.file;
 const LABEL = {
+  // Запасной путь Ozon: с 02.11.2026 объявлен отключённым, основной — `ozonLabel`.
   ozon: (externalId) => ({
     method: "POST",
     path: "/v2/posting/fbs/package-label",
@@ -61,6 +63,122 @@ const LABEL = {
       ? { method: "GET", path: `/v2/campaigns/{campaignId}/orders/${externalId}/delivery/labels` }
       : null,
 };
+
+/**
+ * Ярлык Ozon новым способом (с 05.10.2026 этикетка scanit, старый
+ * `/v2/posting/fbs/package-label` Ozon объявил отключённым с 02.11.2026):
+ *   1. `/v3/posting/fbs/package-label/create` — задание, Ozon отдаёт по
+ *      заданию на каждый размер: `small_label` (58×40, лента стола) и
+ *      `big_label`; берём маленький, нет его — первый;
+ *   2. `/v2/posting/fbs/package-label/get` — статус задания, пока не появится
+ *      `file_url`; ждём не дольше `OZON_WAIT_MS`, дальше стол повторит сам;
+ *   3. файл по `file_url` — без ключа Ozon, только https и только с доменов
+ *      Ozon и его хранилища (`FILE_HOSTS`), без переадресаций, только PDF,
+ *      не больше 5 МБ (читаем потоком).
+ * Возвращает `{ ok: true, file }` или `{ ok: false, error, detail?, pending? }`.
+ * `ask(call)` — запрос к Ozon от имени подключения (`askPlatform`).
+ */
+const OZON_CREATE = "/v3/posting/fbs/package-label/create";
+const OZON_GET = "/v2/posting/fbs/package-label/get";
+const OZON_WAIT_MS = 12_000;
+const OZON_POLL_MS = 1_500;
+// Файлы Ozon — его CDN и хранилище Яндекс Облака; остальные сервисы облака
+// (функции, сайты в бакетах) — нет.
+const FILE_HOSTS = ["ozon.ru", "ozone.ru", "ozonusercontent.com"];
+const FILE_HOSTS_EXACT = ["storage.yandexcloud.net"];
+const MAX_FILE = 5 * 1024 * 1024;
+const FAILED = new Set(["error", "failed", "cancelled", "canceled"]);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Задание маленького ярлыка (58×40) или первое, если маленького нет. */
+function pickTask(data) {
+  const tasks = list(data?.tasks ?? data?.result?.tasks).filter(
+    (t) => isObject(t) && Number.isSafeInteger(t.task_id) && t.task_id > 0,
+  );
+  return tasks.find((t) => t.task_type === "small_label") ?? tasks[0] ?? null;
+}
+
+/** Ссылка на файл ярлыка годится: https, без логина и порта, домен Ozon. */
+function fileUrlOk(raw) {
+  if (typeof raw !== "string" || raw.length > 2000) return null;
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || u.username || u.password || u.port) return null;
+  const host = u.hostname.toLowerCase();
+  const ok =
+    FILE_HOSTS_EXACT.includes(host) || FILE_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+  return ok ? u.href : null;
+}
+
+/** Тело ответа не больше `max` байт, читая поток: без content-length не копим лишнее. */
+async function readUpTo(res, max) {
+  if (!res.body) return null;
+  const parts = [];
+  let size = 0;
+  for await (const chunk of res.body) {
+    size += chunk.length;
+    if (size > max) return null;
+    parts.push(Buffer.from(chunk));
+  }
+  return Buffer.concat(parts);
+}
+
+/** PDF по ссылке Ozon в base64 или `null`. Ждём не дольше 10 с: стол ждёт ответа. */
+async function downloadPdf(url, fetchImpl, log) {
+  try {
+    const res = await fetchImpl(url, {
+      method: "GET",
+      headers: { Accept: "application/pdf" },
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) return null;
+    if (Number(res.headers.get("content-length") ?? 0) > MAX_FILE) return null;
+    const buf = await readUpTo(res, MAX_FILE);
+    if (!buf || buf.subarray(0, 4).toString("latin1") !== "%PDF") return null;
+    return buf.toString("base64");
+  } catch (err) {
+    log.error("[uklad] ярлык Ozon: файл не скачался", err.name);
+    return null;
+  }
+}
+
+async function ozonLabel({ ask, externalId, fetchImpl, log, wait = sleep, waitMs = OZON_WAIT_MS }) {
+  const made = await ask({
+    method: "POST",
+    path: OZON_CREATE,
+    body: { posting_numbers: [externalId] },
+  });
+  if (!made.ok) return made;
+  const task = pickTask(made.data);
+  if (!task) return { ok: false, error: "upstream" };
+  for (let waited = 0; ; waited += OZON_POLL_MS) {
+    const got = await ask({ method: "POST", path: OZON_GET, body: { task_id: task.task_id } });
+    if (!got.ok) return got;
+    const d = isObject(got.data) ? got.data : {};
+    const code = String(d.status?.code ?? "").toLowerCase();
+    const url = fileUrlOk(d.file_url);
+    if (url) {
+      const file = await downloadPdf(url, fetchImpl, log);
+      return file ? { ok: true, file } : { ok: false, error: "upstream" };
+    }
+    if (d.file_url) {
+      log.error("[uklad] ярлык Ozon: чужая ссылка на файл");
+      return { ok: false, error: "upstream" };
+    }
+    if (FAILED.has(code) || d.error?.code || d.error?.message) {
+      const why = list(d.status?.unprinted_postings)[0]?.message ?? d.error?.message ?? "";
+      return { ok: false, error: "upstream", detail: String(why).slice(0, 200) };
+    }
+    // Ещё готовится: стол покажет «подождите минуту» и повторит.
+    if (waited + OZON_POLL_MS > waitMs) return { ok: false, error: "upstream", pending: true };
+    await wait(OZON_POLL_MS);
+  }
+}
 
 /**
  * Подключение заявки: та же площадка, тот же партнёр, склад стола. Без склада
@@ -91,6 +209,7 @@ function createLabelRoutes({
   log,
   secretKey,
   fetchImpl,
+  wait = sleep,
 }) {
   const sealer = createSealer(secretKey);
   // Ярлык — раз на посылку; перепечатка и «ещё не готов» — с запасом.
@@ -148,11 +267,31 @@ function createLabelRoutes({
       return send(res, 500, { ok: false, error: "key" });
     }
     const params = isObject(out.account.params) ? out.account.params : {};
+    const askThis = (call) =>
+      allowed(out.system, call.method, call.path, "server")
+        ? askPlatform(
+            { system: out.system, key, params, log, fetchImpl },
+            { ...call, qs: call.qs ?? "" },
+          )
+        : { ok: false, error: "upstream" };
     const { mime = "application/pdf", file: fileOf = pdfFile, ...call } = ask;
-    const got = await askPlatform(
-      { system: out.system, key, params, log, fetchImpl },
-      { ...call, qs: call.qs ?? "" },
-    );
+    if (out.system === "ozon") {
+      const fresh = await ozonLabel({
+        ask: askThis,
+        externalId: out.externalId,
+        fetchImpl,
+        log,
+        wait,
+      });
+      if (fresh.ok) return send(res, 200, { ok: true, mime, file: fresh.file });
+      // Ещё готовится — ждать, а не стучаться в отключённый старый способ.
+      if (fresh.pending) return send(res, 502, { ok: false, error: "upstream", detail: "" });
+      const old = await askThis(call);
+      const file = old.ok ? fileOf(old.data) : null;
+      if (typeof file === "string" && file) return send(res, 200, { ok: true, mime, file });
+      return send(res, 502, { ok: false, error: fresh.error, detail: fresh.detail ?? "" });
+    }
+    const got = await askThis(call);
     if (!got.ok) {
       // Чаще всего — «ещё не собран» на площадке: стол предложит повторить.
       return send(res, 502, { ok: false, error: got.error, detail: got.detail ?? "" });
@@ -166,4 +305,4 @@ function createLabelRoutes({
   return { "POST /api/desk/platform-label": platformLabel };
 }
 
-module.exports = { createLabelRoutes, connectionFor, LABEL };
+module.exports = { createLabelRoutes, connectionFor, LABEL, ozonLabel, fileUrlOk };

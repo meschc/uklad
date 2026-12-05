@@ -153,6 +153,9 @@ const SYSTEMS = {
       ["POST", /^\/v4\/posting\/fbs\/list$/],
       // Склады FBS магазина — для выгрузки остатков (`stockPush.js`).
       ["POST", /^\/v2\/warehouse\/list$/],
+      // Ярлык отправления новым способом: задание и его файл (`deskLabel.js`).
+      ["POST", /^\/v3\/posting\/fbs\/package-label\/create$/],
+      ["POST", /^\/v2\/posting\/fbs\/package-label\/get$/],
     ],
     headers: (key, params) => ({ "Client-Id": params.clientId, "Api-Key": key.token }),
     needsClientId: true,
