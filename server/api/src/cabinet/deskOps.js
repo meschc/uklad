@@ -523,9 +523,12 @@ async function runDeskOps(c, deskId, ops, who, now, deps = {}) {
   // открытый сейчас у руководителя. Нет склада — каждая операция помечена.
   const place = deps.place ? deps.place(base) : { data: base, back: (x) => x };
   // Коды ЧЗ, которые компания уже приняла (`deskMarks.js`): повтор — отказ.
+  // Без шифра (`deps.marks.sealer`) коды не принимаются: открытым не пишем.
   const marksTaken = await takenMarks(c, fresh);
+  const marksLocked = !deps.marks?.sealer;
+  const atDesk = { ...who, marksTaken, marksLocked };
   const { applied, view } = place
-    ? applyAtPlace(place, base, fresh, { ...who, marksTaken }, now, received, deps.verify ?? null)
+    ? applyAtPlace(place, base, fresh, atDesk, now, received, deps.verify ?? null)
     : {
         applied: {
           data: base,
@@ -577,7 +580,8 @@ async function runDeskOps(c, deskId, ops, who, now, deps = {}) {
         typeof place?.ref === "string" ? place.ref : null,
       ],
     );
-    await storeMarks(c, applied.results, deskId, typeof place?.ref === "string" ? place.ref : null);
+    const ref = typeof place?.ref === "string" ? place.ref : null;
+    await storeMarks(c, applied.results, deskId, ref, deps.marks ?? null);
   }
   let version = cur.version;
   let cache = null;

@@ -10,9 +10,15 @@
  *
  * Коды лежат строками в `uklad.marking_codes`, не в снимке (ADR 0009–0010):
  * полный код с криптохвостом — то, чем маркируют товар, поэтому наружу (в
- * кабинет, продавцу, в журнал операций) он не уходит.
+ * кабинет, продавцу, в журнал операций) он не уходит, а в базе лежит
+ * зашифрованным (миграция 077, `secretBox.js`): копия базы без ключа из
+ * окружения криптохвостов не отдаёт. Код идентификации (`cis`, GTIN +
+ * серийник, без хвоста) — открытым: он напечатан на упаковке цифрами, по
+ * нему ищут повтор и посылку, а подделать знак без хвоста нельзя.
  */
-/* global module */
+/* global require, module */
+/* eslint-disable @typescript-eslint/no-require-imports */
+const { createSealer, subKey } = require("./secretBox");
 
 const GS = "\u001d";
 const MAX_MARK = 200;
@@ -63,10 +69,12 @@ const NONE = { cis: [], full: [], unmarked: 0 };
 
 /**
  * Проверить коды скана приёмки. `taken` — коды, уже принятые компанией (из
- * таблицы и раньше в этой пачке), `Map` код → скан. Ответ — `{ flag }` (отказ) или `{ cis,
- * full, unmarked }`; товар без отметки — пустые списки.
+ * таблицы и раньше в этой пачке), `Map` код → скан. `locked` — серверу нечем
+ * шифровать коды (нет ключа): коды не принимаем вовсе, открытым текстом они
+ * в базу не лягут. Ответ — `{ flag }` (отказ) или `{ cis, full, unmarked }`;
+ * товар без отметки — пустые списки.
  */
-function checkMarks(product, body, taken) {
+function checkMarks(product, body, taken, locked = false) {
   const sent = body.marks !== undefined || body.unmarked !== undefined;
   // Товар без отметки и брак (его не продают) кодов не несут.
   if (!product.marked || body.defect === true) return sent ? { flag: "bad" } : NONE;
@@ -75,6 +83,7 @@ function checkMarks(product, body, taken) {
   if (!Array.isArray(marks) || marks.length > MAX_MARKS) return { flag: "bad" };
   if (!Number.isInteger(unmarked) || unmarked < 0) return { flag: "bad" };
   if (marks.length + unmarked !== body.qty) return { flag: "mark" };
+  if (locked && marks.length > 0) return { flag: "mark_key" };
   const gtins = productGtins(product);
   const cis = [];
   for (const full of marks) {
@@ -118,12 +127,29 @@ function noteMarks(taken, op, r) {
   }
 }
 
+/** Шифр кодов ЧЗ: свой ключ из `CONNECTOR_SECRET_KEY`. Нет ключа — `null`. */
+function markSealer(secretKey) {
+  return createSealer(subKey(secretKey, "marking-codes"));
+}
+
+/** Шифротекст привязан к компании и коду: в чужой строке не откроется. */
+const markAad = (orgId, cis) => `marking:${orgId}:${cis}`;
+
+/**
+ * Полный код из строки таблицы — для передачи площадке (следующий шаг).
+ * Чужая компания, чужой код или подменённый шифротекст — исключение.
+ */
+function openMark(sealer, orgId, row) {
+  return sealer.open(row.full_code_sealed, markAad(orgId, row.cis));
+}
+
 /**
  * Записать коды принятых сканов и освободить коды отменённых (`recv_undo`):
  * иначе ту же штуку, принятую заново, не пустила бы проверка на повтор.
  * `results` — ответы `applyDeskOps`, в них `marks` от `applyRecvUnit`.
+ * `seal` — `{ sealer, orgId }`: полный код пишется только шифротекстом.
  */
-async function storeMarks(c, results, deskId, warehouseRef) {
+async function storeMarks(c, results, deskId, warehouseRef, seal = null) {
   const rows = [];
   const undone = [];
   for (const r of results) {
@@ -155,19 +181,35 @@ async function storeMarks(c, results, deskId, warehouseRef) {
     );
   }
   if (kept.length === 0) return;
+  // Сюда без шифра коды не доходят (`checkMarks`, `mark_key`); дошли — это
+  // ошибка, и пачка откатывается целиком, а не пишет код открытым.
+  if (!seal?.sealer || !seal.orgId) throw new Error("marking codes: no sealer");
+  const sealed = kept.map(({ code, ...x }) => ({
+    ...x,
+    code: seal.sealer.seal(code, markAad(seal.orgId, x.cis)).toString("base64"),
+  }));
   // Обычная вставка, без ON CONFLICT: пачки компании идут по очереди (снимок
   // FOR UPDATE), повтор отсечён проверкой — конфликт здесь ошибка, а не
   // тихо потерянный код.
   await c.query(
-    `INSERT INTO uklad.marking_codes (org_id, cis, full_code, event_ref, product_ref,
+    `INSERT INTO uklad.marking_codes (org_id, cis, full_code_sealed, event_ref, product_ref,
        box_ref, staff_ref, desk_id, warehouse_ref, received_at)
-     SELECT uklad.current_org(), m.cis, m.code, m.event, m.product, m.box, m.staff, $2, $3,
+     SELECT uklad.current_org(), m.cis, decode(m.code, 'base64'), m.event, m.product, m.box, m.staff, $2, $3,
        to_timestamp(m.at / 1000.0)
      FROM jsonb_to_recordset($1::jsonb)
        AS m(cis text, code text, event text, product text, box text, staff text,
             at double precision)`,
-    [JSON.stringify(kept), deskId, warehouseRef],
+    [JSON.stringify(sealed), deskId, warehouseRef],
   );
 }
 
-module.exports = { parseMark, checkMarks, takenMarks, noteMarks, storeMarks, MAX_MARKS };
+module.exports = {
+  parseMark,
+  checkMarks,
+  takenMarks,
+  noteMarks,
+  storeMarks,
+  markSealer,
+  openMark,
+  MAX_MARKS,
+};

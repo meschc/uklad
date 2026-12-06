@@ -56,6 +56,7 @@ const { mergeDeskStock, STOCK_KEYS } = require("./deskStock");
 const { recordMoves, diffMoves } = require("./moves");
 const { recordStorage } = require("./storage");
 const { isOp, runDeskOps, MAX_OPS } = require("./deskOps");
+const { markSealer } = require("./deskMarks");
 const { createSwitchRoutes } = require("./deskSwitch");
 const { createLabelRoutes } = require("./deskLabel");
 const { deskPlace, deskWarehouse } = require("./deskPlace");
@@ -475,6 +476,8 @@ async function companyDoc(c) {
 
 function createDesks({ auth, cfg, send, log, secretKey = null, fetchImpl = fetch }) {
   const { withSession, readJson, tokenHash, clearCookie, cookieName } = auth;
+  // Коды ЧЗ с приёмки шифруются своим ключом из того же секрета (миграция 077).
+  const marksSealer = markSealer(secretKey);
   const local = !cfg.publicUrl.startsWith("https://");
   const COOKIE = local ? "uklad_desk" : "__Host-uklad_desk";
   const attrs = `Path=/; HttpOnly;${local ? "" : " Secure;"} SameSite=Strict`;
@@ -851,6 +854,7 @@ function createDesks({ auth, cfg, send, log, secretKey = null, fetchImpl = fetch
         recordMoves,
         recordStorage,
         maxBytes: MAX_SNAPSHOT_BYTES,
+        marks: marksSealer ? { sealer: marksSealer, orgId: d.orgId } : null,
       }).then((r) => ({ ...r, orgId: d.orgId }));
     });
     if (!out) return gone(res);

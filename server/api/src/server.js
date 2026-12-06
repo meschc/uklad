@@ -626,7 +626,7 @@ function main() {
     const { createDesks } = require("./cabinet/desks");
     // Ключ шифрования подключений площадок: стол просит ярлык, сервер
     // расшифровывает ключ (`deskLabel.js`); его же берёт подкачка ниже.
-    const { readSecretKey } = require("./cabinet/connectors");
+    const { readSecretKey } = require("./cabinet/secretBox");
     const secretKey = readSecretKey(process.env.CONNECTOR_SECRET_KEY);
     const desks = createDesks({ auth, cfg, send, log: console, secretKey });
     // Реквизиты по ИНН: без DADATA_API_KEY маршрут отвечает 503, профиль

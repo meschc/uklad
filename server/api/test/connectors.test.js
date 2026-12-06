@@ -8,13 +8,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { randomBytes } = require("node:crypto");
-const {
-  createConnectors,
-  allowed,
-  queryString,
-  createSealer,
-  readSecretKey,
-} = require("../src/cabinet/connectors");
+const { createConnectors, allowed, queryString } = require("../src/cabinet/connectors");
+const { createSealer, readSecretKey } = require("../src/cabinet/secretBox");
 
 const KEY = randomBytes(32);
 const ID = "11111111-2222-4333-8444-555555555555";

@@ -32,7 +32,8 @@
 /* global require, module, setInterval, fetch */
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { randomUUID } = require("node:crypto");
-const { allowed, askPlatform, createSealer, queryString } = require("./connectors");
+const { allowed, askPlatform, queryString } = require("./connectors");
+const { createSealer } = require("./secretBox");
 const { warehousesOf, focusWarehouse, ofWarehouse } = require("./viewerPlace");
 const { loadCabinet } = require("./snapshot");
 const { writeView } = require("./viewWrite");

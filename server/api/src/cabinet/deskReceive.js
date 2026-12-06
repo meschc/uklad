@@ -112,8 +112,9 @@ function applyRecvUnit(data, body, staffRef, who = {}) {
   const product = list(data.products).find((p) => p.id === body.productId);
   if (!product) return { flag: "bad" };
   // Коды «Честного знака» (`deskMarks.js`): товар с отметкой — код на каждую
-  // штуку или «нет кода»; уже принятые компанией коды — в `who.marksTaken`.
-  const marks = checkMarks(product, body, who.marksTaken ?? new Map());
+  // штуку или «нет кода»; уже принятые компанией коды — в `who.marksTaken`,
+  // `who.marksLocked` — серверу нечем шифровать коды.
+  const marks = checkMarks(product, body, who.marksTaken ?? new Map(), who.marksLocked === true);
   if (marks.flag) return marks;
   const boxes = list(data.boxes);
   const box = boxes.find((b) => b.id === body.boxId);

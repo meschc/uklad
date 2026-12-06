@@ -6,6 +6,7 @@ import { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import http from "node:http";
+import { randomBytes } from "node:crypto";
 
 const require = createRequire(import.meta.url);
 export const SKIP = !process.env.PG_ADMIN_URL && "нет PG_ADMIN_URL";
@@ -13,6 +14,8 @@ export const SKIP = !process.env.PG_ADMIN_URL && "нет PG_ADMIN_URL";
 const ORIGIN = "https://u-klad.ru";
 const PW = "очень-длинный-пароль";
 export let db;
+// Ключ шифрования стенда: без него сервер не принимает коды ЧЗ (`mark_key`).
+export const SECRET_KEY = randomBytes(32);
 let server, base, cookieName, deskCookieName;
 const sent = [];
 
@@ -32,7 +35,7 @@ before(async () => {
   const auth = createAuth({ pool: db.pool, cfg, send, readBody, log: quiet, mail });
   const badges = createDeskBadges({ auth, send, log: quiet });
   const snapshot = createSnapshot({ auth, send, log: quiet });
-  const desks = createDesks({ auth, cfg, send, log: quiet });
+  const desks = createDesks({ auth, cfg, send, log: quiet, secretKey: SECRET_KEY });
   const team = createTeam({ auth, cfg, send, log: quiet });
   cookieName = auth.cookieName;
   deskCookieName = desks.cookieName;
