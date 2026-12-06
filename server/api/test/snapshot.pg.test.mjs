@@ -1828,6 +1828,7 @@ test(
   { skip: SKIP },
   async () => {
     const a = await owner("snap-rate4@sklad.ru", "10.0.1.23");
+    const NOW = Date.now();
     const staff = (mine, other = 300) => [
       { id: "stf-1", name: "Я", role: "Начальник", hourlyRate: mine },
       { id: "stf-2", name: "Иван", role: "Кладовщик", hourlyRate: other },
@@ -1855,6 +1856,9 @@ test(
     const moved = [ev("e1", "stf-1", "shift_start", 1), base[1]];
     assert.equal((await save(v, doc(staff(400), moved))).status, 403);
     assert.equal((await save(v, doc(staff(400), [base[1]]))).status, 403);
+    // Своё действие задним числом (скан во вчерашней смене) — тоже часы.
+    const backdated = ev("e7", "stf-1", "pick_scan", NOW - 86_400_000);
+    assert.equal((await save(v, doc(staff(400), [...base, backdated]))).status, 403);
     // Чужую отметку на себя — тоже нельзя.
     const stolen = [base[0], ev("e2", "stf-1", "shift_start", 1000)];
     assert.equal((await save(v, doc(staff(400), stolen))).status, 403);
@@ -1863,7 +1867,7 @@ test(
       v,
       doc(staff(400, 350), [
         ...base,
-        ev("e4", "stf-1", "pick_scan", 2000),
+        ev("e4", "stf-1", "pick_scan", NOW),
         ev("e5", "stf-2", "shift_end", 3000),
       ]),
     );
@@ -1887,7 +1891,7 @@ test(
     };
     const evs = [
       ...base,
-      ev("e4", "stf-1", "pick_scan", 2000),
+      ev("e4", "stf-1", "pick_scan", NOW),
       ev("e5", "stf-2", "shift_end", 3000),
     ];
     assert.equal((await changes(doc(staff(900, 350), evs))).status, 403);

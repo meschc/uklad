@@ -239,15 +239,23 @@ const SHIFT_MARKS = new Set([
 const markFacts = (d) => (isObject(d) ? JSON.stringify([d.staffId, d.type, d.at]) : null);
 
 /**
+ * Своё действие — только «сейчас»: после #384 последнее действие решает,
+ * докуда оплачена забытая смена, а действия рядом сшивают её разрывы.
+ * Скан задним числом во вчерашнюю смену — это часы («Безопасность» 06.12).
+ */
+const OWN_ACTION_SKEW_MS = 10 * 60_000;
+const justNow = (at) => typeof at === "number" && Math.abs(at - Date.now()) <= OWN_ACTION_SKEW_MS;
+
+/**
  * Свои строки, которые правкой кабинета не меняют. Поправку оплаты себе не
  * заводят вовсе; запись журнала смен свою новую можно (действие в кабинете —
- * скан, снятие с полки), а отметку смены — только со стола своим бейджем
+ * скан, снятие с полки, и только с временем «сейчас», `justNow`), а отметку смены — только со стола своим бейджем
  * (`deskOps.js`, «Безопасность» 06.12): иначе «вчера работал 14 ч» дописывается
  * задним числом. Уже лежащую свою строку не меняют и не удаляют.
  */
 const OWN_ROWS = {
   payAdjustments: { facts: payFacts, fresh: () => true },
-  staffEvents: { facts: markFacts, fresh: (d) => SHIFT_MARKS.has(d.type) },
+  staffEvents: { facts: markFacts, fresh: (d) => SHIFT_MARKS.has(d.type) || !justNow(d.at) },
 };
 
 /** Карточка сотрудника участника (`members.staff_ref`); нет — своей оплаты нет. */
