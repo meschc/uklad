@@ -15,6 +15,14 @@ const MAX_AMOUNT = 10_000_000;
 export function createPayRepository(port: StorePort = storePort) {
   return {
     add: (input: PayInput): Promise<Result<string>> => {
+      if (input.kind === "hours") {
+        // Поправка часов: минуты со знаком, не ноль и не больше суток.
+        const minutes = Math.round(input.minutes ?? 0);
+        if (!Number.isFinite(minutes) || minutes === 0 || Math.abs(minutes) > 24 * 60)
+          return Promise.resolve(fail("pay.err.hours"));
+        if (!input.reason.trim()) return Promise.resolve(fail("pay.err.reason"));
+        return attempt(() => port.get().addPayAdjustment({ ...input, amount: 0, minutes }));
+      }
       const amount = Math.round(input.amount);
       if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT)
         return Promise.resolve(fail("pay.err.amount"));

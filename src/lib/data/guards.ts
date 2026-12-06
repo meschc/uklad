@@ -134,14 +134,19 @@ export const isDocRecord: Guard<DocRecord> = (v): v is DocRecord => {
   );
 };
 const PAY_KINDS = new Set(["deduction", "bonus", "allowance"]);
+/** Поправка часов: минуты со знаком, не ноль и не больше суток. */
+const isHoursFix = (v: Record<string, unknown>) =>
+  v.kind === "hours" &&
+  Number.isInteger(v.minutes) &&
+  v.minutes !== 0 &&
+  Math.abs(v.minutes as number) <= 24 * 60;
 /** Корректировка оплаты: вид из трёх, сумма больше нуля. */
 export const isPayAdjustment: Guard<PayAdjustment> = (v): v is PayAdjustment =>
   hasId(v) &&
   isStr(v.staffId) &&
-  PAY_KINDS.has(v.kind as string) &&
-  isNum(v.amount) &&
-  (v.amount as number) > 0 &&
-  isNum(v.at);
+  isNum(v.at) &&
+  (isHoursFix(v) ||
+    (PAY_KINDS.has(v.kind as string) && isNum(v.amount) && (v.amount as number) > 0));
 export const isStaffEvent: Guard<StaffEvent> = (v): v is StaffEvent =>
   hasId(v) && isStr(v.staffId) && isStr(v.type) && isNum(v.at);
 /** Задание на операцию: вид, объём, статус и дата заведения. */

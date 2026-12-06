@@ -1,4 +1,10 @@
-import type { BreakPolicy, PayAdjustment, PayAdjustmentKind, StaffEvent } from "./types";
+import type {
+  BreakPolicy,
+  PayAdjustment,
+  PayAdjustmentKind,
+  PayMoneyKind,
+  StaffEvent,
+} from "./types";
 import { shifts } from "./paidHours";
 
 /**
@@ -117,13 +123,31 @@ export function adjustmentTotals(
   staffId: string,
   from: number,
   to: number,
-): Record<PayAdjustmentKind, number> {
-  const out: Record<PayAdjustmentKind, number> = { deduction: 0, bonus: 0, allowance: 0 };
+): Record<PayMoneyKind, number> {
+  const out: Record<PayMoneyKind, number> = { deduction: 0, bonus: 0, allowance: 0 };
   for (const a of list) {
-    if (a.staffId !== staffId || a.at < from || a.at >= to) continue;
+    if (a.staffId !== staffId || a.at < from || a.at >= to || a.kind === "hours") continue;
     out[a.kind] += a.amount;
   }
   return out;
+}
+
+/**
+ * Часы, которые старший добавил или убрал поправкой за период, мс со знаком
+ * (Кирилл 06.12): в отчёте — отдельной строкой от часов системы.
+ */
+export function addedHoursMs(
+  list: readonly PayAdjustment[],
+  staffId: string,
+  from: number,
+  to: number,
+): number {
+  let ms = 0;
+  for (const a of list) {
+    if (a.staffId !== staffId || a.at < from || a.at >= to || a.kind !== "hours") continue;
+    ms += (a.minutes ?? 0) * 60_000;
+  }
+  return ms;
 }
 
 /** Знак вида: удержание вычитается, остальное прибавляется. */

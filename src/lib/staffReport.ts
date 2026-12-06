@@ -1,6 +1,6 @@
 import type { BreakPolicy, PayAdjustment, StaffEvent, StaffMember, WorkstationKind } from "./types";
 import { paidMs } from "./paidHours";
-import { adjustmentTotals, autoAllowances, specialHours } from "./payExtras";
+import { addedHoursMs, adjustmentTotals, autoAllowances, specialHours } from "./payExtras";
 import { processMs } from "./staffProcess";
 import { earnings, idleMs, peaksByStaff, workedMs } from "./workstation";
 import { cell } from "./staffIO";
@@ -25,8 +25,13 @@ export interface StaffOutput {
   name: string;
   role: string;
   workedMs: number;
-  /** Оплачиваемые часы: смена без неоплачиваемой нормы перерыва. По ним — сумма. */
+  /** Оплачиваемые часы, которые учла система: смена без нормы перерыва. */
   paidMs: number;
+  /**
+   * Часы, добавленные или убранные старшим поправкой, мс со знаком — отдельно
+   * от часов системы (Кирилл 06.12). Сумма по ставке — с ними.
+   */
+  addedMs: number;
   /** Часы на смене по участкам: сам перешёл — часы ушли новому участку. */
   byStation: Partial<Record<WorkstationKind, number>>;
   idleMs: number;
@@ -77,7 +82,9 @@ export function staffReport(
     const p = peaks.get(m.id);
     const f = faults.get(m.id);
     const rate = m.hourlyRate && m.hourlyRate > 0 ? m.hourlyRate : null;
-    const earned = earnings(paid, m.hourlyRate);
+    const added = addedHoursMs(adjustments, m.id, from, to);
+    // Поправка не уводит часы ниже нуля: убрать можно только учтённое.
+    const earned = earnings(Math.max(0, paid + added), m.hourlyRate);
     const special = specialHours(events, m.id, from, to);
     const auto = autoAllowances(special, rate, policy);
     const adj = adjustmentTotals(adjustments, m.id, from, to);
@@ -87,6 +94,7 @@ export function staffReport(
       role: m.role,
       workedMs: worked,
       paidMs: paid,
+      addedMs: added,
       byStation: processMs(events, m.id, from, to),
       idleMs: idleMs(events, m.id, from, to),
       packed: p?.pack ?? 0,
@@ -124,6 +132,7 @@ const STAFF_REPORT_HEADERS = [
   "Должность",
   "Часы на смене",
   "Оплачиваемые часы",
+  "Поправка старшего, ч",
   "Простой, ч",
   "Упаковано, шт",
   "Собрано, шт",
@@ -173,6 +182,7 @@ export function staffReportCsv(rows: readonly StaffOutput[]): string {
       r.role,
       hours(r.workedMs),
       hours(r.paidMs),
+      hours(r.addedMs),
       hours(r.idleMs),
       String(r.packed),
       String(r.picked),

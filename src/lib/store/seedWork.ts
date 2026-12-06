@@ -281,6 +281,16 @@ export function seedWork(
       reason: "Наставник новичка",
       at: day0 - 3 * DAY,
     });
+  // Поправка часов (Кирилл 06.12): разгружал машину после закрытия смены.
+  if (packer)
+    adj({
+      staffId: packer.id,
+      kind: "hours",
+      amount: 0,
+      minutes: 120,
+      reason: "Разгружал машину после закрытия смены",
+      at: day0 - 2 * DAY + 12 * HOUR,
+    });
 
   return { serviceSettings, tasks, staffEvents, devices, payAdjustments };
 }
