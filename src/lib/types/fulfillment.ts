@@ -532,14 +532,22 @@ export interface BreakPolicy {
  * Сумма всегда положительная, знак даёт вид. `at` — день, к которому она
  * относится (по нему корректировка попадает в период отчёта).
  */
-export type PayAdjustmentKind = "deduction" | "bonus" | "allowance";
+/**
+ * Вид корректировки: деньги (удержание, премия, надбавка) или поправка часов
+ * (`hours`, Кирилл 06.12) — старший добавляет или убирает часы за день.
+ */
+export type PayAdjustmentKind = "deduction" | "bonus" | "allowance" | "hours";
+/** Денежные виды: их суммы — в рублях. */
+export type PayMoneyKind = Exclude<PayAdjustmentKind, "hours">;
 
 export interface PayAdjustment {
   id: string;
   staffId: string;
   kind: PayAdjustmentKind;
-  /** Рубли, целое, больше нуля. */
+  /** Рубли, целое, больше нуля; у поправки часов — 0. */
   amount: number;
+  /** Поправка часов: минуты со знаком (+120 — добавил 2 ч, −60 — убрал час). */
+  minutes?: number;
   reason: string;
   at: number;
   /** Ошибка или брак из журнала смены, за которые удержание. */

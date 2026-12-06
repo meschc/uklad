@@ -240,6 +240,9 @@ export function StaffOutput() {
                 {r.earned != null && (
                   <span className="block text-xs text-muted-foreground">
                     {t("staff.out.paidHours", { h: hoursText(r.paidMs) })}
+                    {/* Поправка старшего — отдельно от часов системы (Кирилл 06.12). */}
+                    {r.addedMs !== 0 &&
+                      ` ${t("staff.out.added", { h: `${r.addedMs < 0 ? "−" : "+"}${hoursText(Math.abs(r.addedMs))}` })}`}
                   </span>
                 )}
               </Td>

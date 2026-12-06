@@ -5,6 +5,8 @@ import { useWithArchive } from "@/lib/store/archive";
 import { payRepository } from "@/lib/data";
 import { useCommand } from "@/lib/useCommand";
 import { signOf } from "@/lib/payExtras";
+import { withAutoEnds } from "@/lib/shiftAutoEnd";
+import { myStaffId } from "@/lib/operations";
 import type { StaffOutput } from "@/lib/staffReport";
 import type { PayAdjustmentKind } from "@/lib/types";
 import { useT, type MsgKey } from "@/lib/i18n";
@@ -26,10 +28,12 @@ import { digitsFor } from "@/lib/numberLimits";
  * (Кирилл 16.11). Удержание можно привязать к ошибке или браку из журнала
  * смены, чтобы через месяц было видно, за что.
  */
-const KINDS: PayAdjustmentKind[] = ["deduction", "bonus", "allowance"];
+const KINDS: PayAdjustmentKind[] = ["deduction", "bonus", "allowance", "hours"];
 
 const rub = (v: number) => `${v.toLocaleString("ru-RU")} ₽`;
 const hrs = (ms: number) => (ms / 3_600_000).toFixed(1);
+/** Часы со знаком: «+2.0», «−1.5». */
+const signedHrs = (ms: number) => `${ms < 0 ? "−" : "+"}${hrs(Math.abs(ms))}`;
 
 export function PayPanel({
   row,
@@ -46,6 +50,12 @@ export function PayPanel({
 }) {
   const t = useT();
   const all = useEditor((s) => s.payAdjustments);
+  // Свою оплату не правят (четыре глаза, Кирилл 06.12): сервер откажет, а
+  // форма заранее говорит, к кому идти (`selfPay` в `snapshot.js`).
+  const staff = useEditor((s) => s.warehouse.staff);
+  const user = useEditor((s) => s.session.user);
+  const mine = myStaffId(staff, user) === row.staffId;
+  const editable = canEdit && !mine;
   // Период зарплаты длиннее окна кабинета (7 дней): ошибки — с архивом.
   const events = useWithArchive("staffEvents");
   const list = all
@@ -61,6 +71,11 @@ export function PayPanel({
         (e.type === "pack_error" || e.type === "pack_reject"),
     )
     .sort((a, b) => b.at - a.at);
+  // Смены, которые закрыла система (`shiftAutoEnd.ts`): по ним старший
+  // решает, добавить ли часы.
+  const autoClosed = withAutoEnds(events, row.staffId, to).filter(
+    (e) => e.auto && e.at >= from && e.at < to,
+  );
   const faultText = (id: string | undefined) => {
     const e = id ? events.find((x) => x.id === id) : undefined;
     if (!e) return null;
@@ -82,10 +97,12 @@ export function PayPanel({
   const submit = async () => {
     const date = fromIso(day) ?? new Date(today);
     date.setHours(12, 0, 0, 0);
+    const value = Number(amount.replace(/\s/g, "").replace(",", ".").replace("−", "-"));
     const res = await add.run({
       staffId: row.staffId,
       kind,
-      amount: Number(amount.replace(/\s/g, "").replace(",", ".")),
+      amount: kind === "hours" ? 0 : value,
+      ...(kind === "hours" ? { minutes: Math.round(value * 60) } : {}),
       reason,
       at: date.getTime(),
       ...(kind === "deduction" && eventId ? { eventId } : {}),
@@ -131,11 +148,25 @@ export function PayPanel({
             <p className="text-sm text-muted-foreground">{t("pay.noRate")}</p>
           ) : (
             <>
-              {line(t("pay.byRate", { h: hrs(row.paidMs) }), rub(row.earned))}
+              {line(
+                t("pay.byRate", { h: hrs(Math.max(0, row.paidMs + row.addedMs)) }),
+                rub(row.earned),
+              )}
               {row.nightMs > 0 &&
                 line(t("pay.night", { h: hrs(row.nightMs) }), `+${rub(row.nightPay ?? 0)}`)}
               {row.holidayMs > 0 &&
                 line(t("pay.holiday", { h: hrs(row.holidayMs) }), `+${rub(row.holidayPay ?? 0)}`)}
+            </>
+          )}
+          {/* Часы системы и поправка старшего — двумя строками, не слитно. */}
+          {row.addedMs !== 0 && (
+            <>
+              {line(t("pay.bySystem", { h: hrs(row.paidMs) }), "")}
+              {line(
+                t("pay.byManager", { h: signedHrs(row.addedMs) }),
+                "",
+                row.addedMs < 0 ? "minus" : undefined,
+              )}
             </>
           )}
           {row.bonus > 0 && line(t("pay.sum.bonus"), `+${rub(row.bonus)}`)}
@@ -167,17 +198,29 @@ export function PayPanel({
                       <p className="text-xs text-muted-foreground">{faultText(a.eventId)}</p>
                     )}
                   </div>
-                  <span
-                    className={
-                      signOf(a.kind) < 0
-                        ? "text-sm tabular-nums text-destructive"
-                        : "text-sm tabular-nums"
-                    }
-                  >
-                    {signOf(a.kind) < 0 ? "−" : "+"}
-                    {rub(a.amount)}
-                  </span>
-                  {canEdit && (
+                  {a.kind === "hours" ? (
+                    <span
+                      className={
+                        (a.minutes ?? 0) < 0
+                          ? "text-sm tabular-nums text-destructive"
+                          : "text-sm tabular-nums"
+                      }
+                    >
+                      {t("pay.hoursValue", { h: signedHrs((a.minutes ?? 0) * 60_000) })}
+                    </span>
+                  ) : (
+                    <span
+                      className={
+                        signOf(a.kind) < 0
+                          ? "text-sm tabular-nums text-destructive"
+                          : "text-sm tabular-nums"
+                      }
+                    >
+                      {signOf(a.kind) < 0 ? "−" : "+"}
+                      {rub(a.amount)}
+                    </span>
+                  )}
+                  {editable && (
                     <Button
                       variant="ghost"
                       size="icon-sm"
@@ -194,7 +237,23 @@ export function PayPanel({
           )}
         </section>
 
-        {canEdit && (
+        {autoClosed.length > 0 && (
+          <section className="flex flex-col gap-1.5">
+            <h3 className={eyebrow({ tone: "muted" })}>{t("pay.autoList")}</h3>
+            {autoClosed.map((e) => (
+              <p key={e.id} className="text-sm text-muted-foreground">
+                {t("pay.autoClosed", {
+                  day: new Date(e.at).toLocaleDateString(t.lang),
+                  time: formatTime(e.at, t.lang),
+                })}
+              </p>
+            ))}
+          </section>
+        )}
+
+        {canEdit && mine && <p className="text-sm text-muted-foreground">{t("pay.selfLocked")}</p>}
+
+        {editable && (
           <section className="flex flex-col gap-3">
             <h3 className={eyebrow({ tone: "muted" })}>{t("pay.add")}</h3>
             <Segmented<PayAdjustmentKind>
@@ -205,9 +264,9 @@ export function PayPanel({
               options={KINDS.map((k) => ({ value: k, label: t(`pay.kind.${k}` as MsgKey) }))}
             />
             <div className="grid grid-cols-2 gap-3">
-              <Field label={t("pay.amount")}>
+              <Field label={t(kind === "hours" ? "pay.hours" : "pay.amount")}>
                 <Input
-                  inputMode="numeric"
+                  inputMode={kind === "hours" ? "decimal" : "numeric"}
                   maxLength={digitsFor("money") + 2}
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}

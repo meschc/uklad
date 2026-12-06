@@ -1776,3 +1776,49 @@ test(
     ]);
   },
 );
+
+test(
+  "четыре глаза в оплате: свою поправку не добавить, не изменить и не удалить",
+  { skip: SKIP },
+  async () => {
+    const a = await owner("snap-pay4@sklad.ru", "10.0.1.22");
+    const adj = (id, staffId, extra = {}) => ({
+      id,
+      staffId,
+      kind: "hours",
+      amount: 0,
+      minutes: 120,
+      reason: "работал после закрытия смены",
+      at: 1,
+      createdAt: 1,
+      ...extra,
+    });
+    const save = (version, payAdjustments) =>
+      call("/api/cabinet/snapshot", {
+        ...a,
+        body: { version, format: 8, data: { ...data("оплата"), payAdjustments } },
+      });
+    // Пока карточки нет — поправка stf-1 заводится (её внёс другой человек).
+    const first = await save(0, [adj("pa1", "stf-1"), adj("pa2", "stf-2")]);
+    assert.equal(first.status, 200, JSON.stringify(first.json));
+    await db.root.query(`UPDATE uklad.members SET staff_ref = 'stf-1' WHERE org_id = $1`, [a.org]);
+    const v = first.json.version;
+    // Себе — нельзя: новую, правку своей и удаление своей.
+    const mine = adj("pa3", "stf-1", { kind: "bonus", amount: 1000, minutes: undefined });
+    assert.equal((await save(v, [adj("pa1", "stf-1"), adj("pa2", "stf-2"), mine])).status, 403);
+    assert.equal(
+      (await save(v, [adj("pa1", "stf-1", { minutes: 600 }), adj("pa2", "stf-2")])).status,
+      403,
+    );
+    assert.equal((await save(v, [adj("pa2", "stf-2")])).status, 403);
+    // Перевести чужую поправку на себя — тоже нельзя.
+    assert.equal((await save(v, [adj("pa1", "stf-1"), adj("pa2", "stf-1")])).status, 403);
+    // Чужому — можно; своя без изменений не мешает сохранить.
+    const ok = await save(v, [
+      adj("pa1", "stf-1"),
+      adj("pa2", "stf-2", { minutes: -60 }),
+      adj("pa4", "stf-3"),
+    ]);
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  },
+);

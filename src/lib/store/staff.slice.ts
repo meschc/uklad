@@ -63,9 +63,13 @@ export const createStaffSlice: SliceCreator<StaffSlice> = (set) => ({
 
   addPayAdjustment: (input) => {
     // Проверку с понятной ошибкой делает репозиторий; здесь — последний рубеж.
-    const amount = Math.round(input.amount);
+    const hours = input.kind === "hours";
+    const amount = hours ? 0 : Math.round(input.amount);
+    const minutes = hours ? Math.round(input.minutes ?? 0) : 0;
     const reason = input.reason.trim();
-    if (!Number.isFinite(amount) || amount <= 0 || !reason) throw new Error("pay: bad input");
+    if (!reason) throw new Error("pay: bad input");
+    if (hours ? !minutes || Math.abs(minutes) > 24 * 60 : !Number.isFinite(amount) || amount <= 0)
+      throw new Error("pay: bad input");
     const id = uid("pay");
     set((s) => {
       const created: PayAdjustment = {
@@ -73,6 +77,7 @@ export const createStaffSlice: SliceCreator<StaffSlice> = (set) => ({
         staffId: input.staffId,
         kind: input.kind,
         amount,
+        ...(hours ? { minutes } : {}),
         reason: reason.slice(0, 200),
         at: input.at,
         ...(input.eventId ? { eventId: input.eventId } : {}),

@@ -220,6 +220,60 @@ async function selfDecision(c, ctx, items) {
   });
 }
 
+/** То, что в поправке оплаты значит деньги или часы; порядок ключей jsonb не важен. */
+const payFacts = (d) =>
+  isObject(d)
+    ? JSON.stringify([d.staffId, d.kind, d.amount, d.minutes ?? null, d.at, d.reason])
+    : null;
+
+/**
+ * Четыре глаза в оплате (Кирилл 06.12, поправка часов): свою оплату не
+ * правит никто — ни поправку часов, ни премию, ни удержание, ни добавить, ни
+ * изменить, ни удалить. Кто правит — участник по своей карточке сотрудника
+ * (`members.staff_ref`), как у списания (`selfDecision`); чья поправка — и по
+ * присланному, и по базе. Без карточки (владелец без смен) своей оплаты нет.
+ */
+async function selfPay(c, ctx, items, remove = []) {
+  const pay = items.filter((i) => i.d === "payAdjustments" && isObject(i.data));
+  const gone = remove.filter((r) => isObject(r) && r.d === "payAdjustments");
+  if (pay.length === 0 && gone.length === 0) return false;
+  const me = await c.query(`SELECT staff_ref FROM uklad.members WHERE id = $1`, [ctx.memberId]);
+  const own = me.rows[0]?.staff_ref ?? null;
+  if (own === null) return false;
+  const { rows } = await c.query(
+    `SELECT warehouse_ref AS w, ref, data FROM uklad.cabinet_records
+     WHERE org_id = uklad.current_org() AND domain = 'payAdjustments' AND ref = ANY($1::text[])`,
+    [[...pay, ...gone].map((i) => i.ref)],
+  );
+  const was = new Map(rows.map((r) => [`${r.w}\u0000${r.ref}`, r.data]));
+  const before = (i) => was.get(`${i.w}\u0000${i.ref}`);
+  const changed = pay.filter((i) => payFacts(before(i)) !== payFacts(i.data));
+  if (changed.some((i) => i.data.staffId === own || before(i)?.staffId === own)) return true;
+  return gone.some((r) => before(r)?.staffId === own);
+}
+
+/**
+ * То же для записи снимка целиком: удалённая — та своя живая строка в базе,
+ * которой нет в присланном списке (список прислан — его слот есть).
+ */
+async function selfPayFull(c, ctx, split) {
+  if (await selfPay(c, ctx, split.items)) return true;
+  if (!split.slots.some((s) => s.d === "payAdjustments")) return false;
+  const me = await c.query(`SELECT staff_ref FROM uklad.members WHERE id = $1`, [ctx.memberId]);
+  const own = me.rows[0]?.staff_ref ?? null;
+  if (own === null) return false;
+  const { rows } = await c.query(
+    `SELECT warehouse_ref AS w, ref FROM uklad.cabinet_records
+     WHERE org_id = uklad.current_org() AND domain = 'payAdjustments'
+       AND deleted_at IS NULL AND archived_at IS NULL AND data->>'staffId' = $1`,
+    [own],
+  );
+  const sent = new Set(
+    split.items.filter((i) => i.d === "payAdjustments").map((i) => `${i.w}\u0000${i.ref}`),
+  );
+  return rows.some((r) => !sent.has(`${r.w}\u0000${r.ref}`));
+}
+
 const mayUse = (ctx) => Boolean(ctx.accountId) && ctx.can("staff.manage");
 // Член команды без «Персонала» (кладовщик, приёмщик…) кабинет только
 // смотрит: снимок по разрешённому списку (`viewer.js` — без реквизитов,
@@ -608,6 +662,7 @@ function createSnapshot({ auth, send, log, limits = null }) {
         // Архив не переписывается: копия забирает свежие данные.
         if (await archivedChanged(c, split.items)) return { conflict: true };
         if (await decisionsForbidden(c, ctx, split.items)) return FORBIDDEN;
+        if (await selfPayFull(c, ctx, split)) return FORBIDDEN;
         // Ввод начальных остатков — в журнал; отметку записанного не трогают.
         if (!(await checkOpening(c, log, split.items))) return FORBIDDEN;
         // Прошлые цены услуг не переписываются: счёт за прошлый месяц — по ним.
@@ -775,6 +830,7 @@ function createSnapshot({ auth, send, log, limits = null }) {
         if (await massRemoved(c, b.remove)) return { conflict: true, error: "records_mass_delete" };
         if (await archivedChanged(c, b.upsert)) return { conflict: true };
         if (await decisionsForbidden(c, ctx, b.upsert)) return FORBIDDEN;
+        if (await selfPay(c, ctx, b.upsert, b.remove)) return FORBIDDEN;
         if (!(await checkOpening(c, log, b.upsert))) return FORBIDDEN;
         if (
           (await settingsRemoved(c, removedIn(b.remove))) ||
