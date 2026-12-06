@@ -6,7 +6,11 @@ export async function run({ fresh, check }) {
   const mine = (team?.roles ?? []).filter((r) => r.warehouseRef === "wh_run");
   const by = Object.fromEntries(mine.map((r) => [r.name, r.permissions]));
   const names = ["Начальник склада", "Старший смены", "Старший участка", "Кладовщик / оператор"];
-  check("четыре стандартные роли склада", names.every((n) => by[n]), mine.map((r) => r.name));
+  check(
+    "четыре стандартные роли склада",
+    names.every((n) => by[n]),
+    mine.map((r) => r.name),
+  );
   const st = by["Кладовщик / оператор"] ?? [];
   check(
     "кладовщик ведёт сборку, упаковку, отгрузку и перемещения",

@@ -27,24 +27,38 @@ export async function run({ fresh, check }) {
     {
       key: `run-u-undo-${t}`,
       kind: "pick_undo",
-      body: { eventId: `ev-uu-${t}`, staffId: "stf-boss", at: Date.now() - 300, pickId: `ev-u-${t}` },
+      body: {
+        eventId: `ev-uu-${t}`,
+        staffId: "stf-boss",
+        at: Date.now() - 300,
+        pickId: `ev-u-${t}`,
+      },
     },
   ]);
   check("отмена своего скана принята", undo?.results?.[0]?.status === "applied", undo);
   let snap = (await snapshot(await fresh()))?.data ?? {};
   const find = (id) => (snap.boxes ?? []).find((b) => b.id === id);
-  check("штука вернулась на полку, тара пуста", sum(find(`b-${n}`)) === 3 && sum(find(`t-${n}`)) === 0, [
-    find(`b-${n}`),
-    find(`t-${n}`),
-  ]);
+  check(
+    "штука вернулась на полку, тара пуста",
+    sum(find(`b-${n}`)) === 3 && sum(find(`t-${n}`)) === 0,
+    [find(`b-${n}`), find(`t-${n}`)],
+  );
   const miss = await ops(desk, [
     { key: `run-u-miss-${t}`, kind: "pick_missing", body: body(`ev-um-${t}`) },
-    { key: `run-u-again-${t}`, kind: "pick_unit", body: body(`ev-ua-${t}`, { toteId: `t-${n}`, at: Date.now() - 100 }) },
+    {
+      key: `run-u-again-${t}`,
+      kind: "pick_unit",
+      body: body(`ev-ua-${t}`, { toteId: `t-${n}`, at: Date.now() - 100 }),
+    },
   ]);
   const got = (miss?.results ?? []).map((x) => [x.status, x.reason ?? null]);
   check(
     "«Нет на месте» принято, из замороженной ячейки больше не берут",
-    JSON.stringify(got) === JSON.stringify([["applied", null], ["flagged", "stock"]]),
+    JSON.stringify(got) ===
+      JSON.stringify([
+        ["applied", null],
+        ["flagged", "stock"],
+      ]),
     got,
   );
 }
