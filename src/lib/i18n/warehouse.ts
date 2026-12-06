@@ -416,6 +416,7 @@ export const ru = {
   "staff.panel.access": "Доступ",
   "staff.panel.photoOrLink": "или вставьте ссылку на фото",
   "staff.panel.ratePlaceholder": "Не задана",
+  "staff.panel.rateSelf": "Свою ставку меняет другой руководитель или владелец",
   "staff.panel.roleHint":
     "Роль — что человек может за столом по бейджу и в кабинете. Подсказана по должности, можно выбрать другую.",
   "staff.panel.hasLogin": "Входит в кабинет · {role}",
@@ -921,6 +922,7 @@ export const en: Record<keyof typeof ru, string> = {
   "staff.panel.access": "Access",
   "staff.panel.photoOrLink": "or paste a photo link",
   "staff.panel.ratePlaceholder": "Not set",
+  "staff.panel.rateSelf": "Your own rate is changed by another manager or the owner",
   "staff.panel.roleHint":
     "The role is what the person may do at the desk with a badge and in the cabinet. Suggested by position; you can pick another.",
   "staff.panel.hasLogin": "Signs in to the cabinet · {role}",

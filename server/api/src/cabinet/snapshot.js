@@ -226,52 +226,137 @@ const payFacts = (d) =>
     ? JSON.stringify([d.staffId, d.kind, d.amount, d.minutes ?? null, d.at, d.reason])
     : null;
 
+/** Отметки, из которых складываются оплачиваемые часы (`paidHours.ts`). */
+const SHIFT_MARKS = new Set([
+  "shift_start",
+  "shift_end",
+  "break_start",
+  "break_end",
+  "idle_start",
+  "idle_end",
+]);
+/** То, что в записи журнала смен значит часы: чья, какая и когда. */
+const markFacts = (d) => (isObject(d) ? JSON.stringify([d.staffId, d.type, d.at]) : null);
+
+/**
+ * Своё действие — только «сейчас»: после #384 последнее действие решает,
+ * докуда оплачена забытая смена, а действия рядом сшивают её разрывы.
+ * Скан задним числом во вчерашнюю смену — это часы («Безопасность» 06.12).
+ */
+const OWN_ACTION_SKEW_MS = 10 * 60_000;
+const justNow = (at) => typeof at === "number" && Math.abs(at - Date.now()) <= OWN_ACTION_SKEW_MS;
+
+/**
+ * Свои строки, которые правкой кабинета не меняют. Поправку оплаты себе не
+ * заводят вовсе; запись журнала смен свою новую можно (действие в кабинете —
+ * скан, снятие с полки, и только с временем «сейчас», `justNow`), а отметку смены — только со стола своим бейджем
+ * (`deskOps.js`, «Безопасность» 06.12): иначе «вчера работал 14 ч» дописывается
+ * задним числом. Уже лежащую свою строку не меняют и не удаляют.
+ */
+const OWN_ROWS = {
+  payAdjustments: { facts: payFacts, fresh: () => true },
+  staffEvents: { facts: markFacts, fresh: (d) => SHIFT_MARKS.has(d.type) || !justNow(d.at) },
+};
+
+/** Карточка сотрудника участника (`members.staff_ref`); нет — своей оплаты нет. */
+async function ownStaff(c, ctx) {
+  const me = await c.query(`SELECT staff_ref FROM uklad.members WHERE id = $1`, [ctx.memberId]);
+  return me.rows[0]?.staff_ref ?? null;
+}
+
 /**
  * Четыре глаза в оплате (Кирилл 06.12, поправка часов): свою оплату не
- * правит никто — ни поправку часов, ни премию, ни удержание, ни добавить, ни
- * изменить, ни удалить. Кто правит — участник по своей карточке сотрудника
- * (`members.staff_ref`), как у списания (`selfDecision`); чья поправка — и по
- * присланному, и по базе. Без карточки (владелец без смен) своей оплаты нет.
+ * правит никто — ни поправку часов, ни премию, ни удержание, ни отметки
+ * своей смены: ни добавить, ни изменить, ни удалить. Кто правит — участник
+ * по своей карточке сотрудника (`members.staff_ref`), как у списания
+ * (`selfDecision`); чья строка — и по присланному, и по базе. Без карточки
+ * (владелец без смен) своей оплаты нет.
  */
 async function selfPay(c, ctx, items, remove = []) {
-  const pay = items.filter((i) => i.d === "payAdjustments" && isObject(i.data));
-  const gone = remove.filter((r) => isObject(r) && r.d === "payAdjustments");
-  if (pay.length === 0 && gone.length === 0) return false;
-  const me = await c.query(`SELECT staff_ref FROM uklad.members WHERE id = $1`, [ctx.memberId]);
-  const own = me.rows[0]?.staff_ref ?? null;
+  const doms = Object.keys(OWN_ROWS);
+  const sent = items.filter((i) => doms.includes(i.d) && isObject(i.data));
+  const gone = remove.filter((r) => isObject(r) && doms.includes(r.d));
+  if (sent.length === 0 && gone.length === 0) return false;
+  const own = await ownStaff(c, ctx);
   if (own === null) return false;
   const { rows } = await c.query(
-    `SELECT warehouse_ref AS w, ref, data FROM uklad.cabinet_records
-     WHERE org_id = uklad.current_org() AND domain = 'payAdjustments' AND ref = ANY($1::text[])`,
-    [[...pay, ...gone].map((i) => i.ref)],
+    `SELECT warehouse_ref AS w, domain AS d, ref, data FROM uklad.cabinet_records
+     WHERE org_id = uklad.current_org() AND domain = ANY($1::text[]) AND ref = ANY($2::text[])`,
+    [doms, [...sent, ...gone].map((i) => i.ref)],
   );
-  const was = new Map(rows.map((r) => [`${r.w}\u0000${r.ref}`, r.data]));
-  const before = (i) => was.get(`${i.w}\u0000${i.ref}`);
-  const changed = pay.filter((i) => payFacts(before(i)) !== payFacts(i.data));
-  if (changed.some((i) => i.data.staffId === own || before(i)?.staffId === own)) return true;
-  return gone.some((r) => before(r)?.staffId === own);
+  const key = (i) => `${i.w}\u0000${i.d}\u0000${i.ref}`;
+  const was = new Map(rows.map((r) => [key(r), r.data]));
+  const before = (i) => was.get(key(i));
+  const touched = sent.some((i) => {
+    const rule = OWN_ROWS[i.d];
+    const b = before(i);
+    if (rule.facts(b) === rule.facts(i.data)) return false;
+    if (b === undefined) return i.data.staffId === own && rule.fresh(i.data);
+    return i.data.staffId === own || b?.staffId === own;
+  });
+  return touched || gone.some((r) => before(r)?.staffId === own);
 }
 
 /**
  * То же для записи снимка целиком: удалённая — та своя живая строка в базе,
- * которой нет в присланном списке (список прислан — его слот есть).
+ * которой нет в присланном списке (список прислан — его слот есть). Плюс
+ * своя ставка в карточке сотрудника (`selfRate`).
  */
-async function selfPayFull(c, ctx, split) {
+async function selfPayFull(c, ctx, split, doc) {
   if (await selfPay(c, ctx, split.items)) return true;
-  if (!split.slots.some((s) => s.d === "payAdjustments")) return false;
-  const me = await c.query(`SELECT staff_ref FROM uklad.members WHERE id = $1`, [ctx.memberId]);
-  const own = me.rows[0]?.staff_ref ?? null;
+  if (await selfRate(c, ctx, doc)) return true;
+  const doms = Object.keys(OWN_ROWS).filter((d) => split.slots.some((s) => s.d === d));
+  if (doms.length === 0) return false;
+  const own = await ownStaff(c, ctx);
   if (own === null) return false;
   const { rows } = await c.query(
-    `SELECT warehouse_ref AS w, ref FROM uklad.cabinet_records
-     WHERE org_id = uklad.current_org() AND domain = 'payAdjustments'
-       AND deleted_at IS NULL AND archived_at IS NULL AND data->>'staffId' = $1`,
+    `SELECT warehouse_ref AS w, domain AS d, ref FROM uklad.cabinet_records
+     WHERE org_id = uklad.current_org() AND domain = ANY($1::text[])
+       AND deleted_at IS NULL AND archived_at IS NULL AND data->>'staffId' = $2`,
+    [doms, own],
+  );
+  const key = (i) => `${i.w}\u0000${i.d}\u0000${i.ref}`;
+  const sent = new Set(split.items.filter((i) => doms.includes(i.d)).map(key));
+  return rows.some((r) => !sent.has(key(r)));
+}
+
+/** Ставка карточки: число больше нуля, остальное — «ставки нет». */
+const rateOf = (card) =>
+  isObject(card) && typeof card.hourlyRate === "number" && card.hourlyRate > 0
+    ? card.hourlyRate
+    : null;
+
+/**
+ * Своя ставка («Безопасность» 06.12): руководитель, поднявший ставку в своей
+ * карточке, поднял бы сумму за все свои часы без всякой поправки. Ставку
+ * своей карточки (`members.staff_ref`) на любом складе документа меняет
+ * только другой человек. Сравниваем с базой: строки `uklad.staff` и
+ * сотрудники, ещё лежащие в карточке склада.
+ */
+async function selfRate(c, ctx, doc) {
+  if (!isObject(doc)) return false;
+  const whs = [doc.warehouse, ...(Array.isArray(doc.otherWarehouses) ? doc.otherWarehouses : [])];
+  const own = await ownStaff(c, ctx);
+  if (own === null) return false;
+  const sent = [];
+  for (const w of whs) {
+    if (!isObject(w) || !Array.isArray(w.staff)) continue;
+    for (const m of w.staff) if (isObject(m) && m.id === own) sent.push([w.id, rateOf(m)]);
+  }
+  if (sent.length === 0) return false;
+  const { rows } = await c.query(
+    `SELECT s.warehouse_ref AS w, s.card FROM uklad.staff s
+     WHERE s.org_id = uklad.current_org() AND s.ref = $1 AND s.deleted_at IS NULL
+     UNION ALL
+     SELECT w.ref, e FROM uklad.warehouses w,
+            jsonb_array_elements(CASE jsonb_typeof(w.card->'staff')
+              WHEN 'array' THEN w.card->'staff' ELSE '[]' END) e
+     WHERE w.org_id = uklad.current_org() AND w.deleted_at IS NULL AND NOT w.staff_rows
+       AND e->>'id' = $1`,
     [own],
   );
-  const sent = new Set(
-    split.items.filter((i) => i.d === "payAdjustments").map((i) => `${i.w}\u0000${i.ref}`),
-  );
-  return rows.some((r) => !sent.has(`${r.w}\u0000${r.ref}`));
+  const was = new Map(rows.map((r) => [r.w, rateOf(r.card)]));
+  return sent.some(([w, rate]) => (was.get(w) ?? null) !== rate);
 }
 
 const mayUse = (ctx) => Boolean(ctx.accountId) && ctx.can("staff.manage");
@@ -662,7 +747,7 @@ function createSnapshot({ auth, send, log, limits = null }) {
         // Архив не переписывается: копия забирает свежие данные.
         if (await archivedChanged(c, split.items)) return { conflict: true };
         if (await decisionsForbidden(c, ctx, split.items)) return FORBIDDEN;
-        if (await selfPayFull(c, ctx, split)) return FORBIDDEN;
+        if (await selfPayFull(c, ctx, split, b.data)) return FORBIDDEN;
         // Ввод начальных остатков — в журнал; отметку записанного не трогают.
         if (!(await checkOpening(c, log, split.items))) return FORBIDDEN;
         // Прошлые цены услуг не переписываются: счёт за прошлый месяц — по ним.
@@ -831,6 +916,7 @@ function createSnapshot({ auth, send, log, limits = null }) {
         if (await archivedChanged(c, b.upsert)) return { conflict: true };
         if (await decisionsForbidden(c, ctx, b.upsert)) return FORBIDDEN;
         if (await selfPay(c, ctx, b.upsert, b.remove)) return FORBIDDEN;
+        if ("warehouse" in b.doc && (await selfRate(c, ctx, b.doc))) return FORBIDDEN;
         if (!(await checkOpening(c, log, b.upsert))) return FORBIDDEN;
         if (
           (await settingsRemoved(c, removedIn(b.remove))) ||

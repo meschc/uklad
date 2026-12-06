@@ -84,6 +84,9 @@ export function StaffPanel({
     ? undefined
     : team?.members.find((m) => !m.staffRef && m.hasLogin && m.email?.toLowerCase() === email);
   const login = linked ?? legacy;
+  // Свою ставку не меняет никто, как и свою оплату (сервер, `selfRate`):
+  // поднял себе ставку — поднял сумму за все свои часы без поправки.
+  const ownCard = linked != null && linked.id === team?.me;
 
   /** Записать карточку; вернуть её id. */
   const persist = async () => {
@@ -213,8 +216,12 @@ export function StaffPanel({
               placeholder="name@example.ru"
             />
           </Field>
-          <Field label={`${t("staff.rate")}, ${t("staff.rateUnit")}`}>
+          <Field
+            label={`${t("staff.rate")}, ${t("staff.rateUnit")}`}
+            hint={ownCard ? t("staff.panel.rateSelf") : undefined}
+          >
             <Input
+              disabled={ownCard}
               maxLength={10}
               value={form.rate ?? ""}
               onChange={(e) => patch({ rate: formatRate(e.target.value) })}
