@@ -47,7 +47,7 @@ export function ShiftMenu({ member, now }: { member: StaffMember; now: number })
   const policy = useEditor((s) => s.breakPolicy);
   const autoIdle = autoIdleSince(events, member.id, policy, now);
 
-  const state = shiftState(events, member.id);
+  const state = shiftState(events, member.id, now);
   const lastMark = events
     .filter(
       (e) => e.staffId === member.id && !e.type.startsWith("pack_") && !e.type.startsWith("pick_"),

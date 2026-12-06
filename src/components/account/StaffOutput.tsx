@@ -189,7 +189,7 @@ export function StaffOutput() {
                 {(() => {
                   // Участок сам следует за человеком: где последний скан или
                   // отметка в открытой смене, там он и сейчас.
-                  const cur = currentProcess(events, r.staffId);
+                  const cur = currentProcess(events, r.staffId, Date.now());
                   return cur ? (
                     <p className="text-xs text-primary">
                       {t("staff.out.now", {

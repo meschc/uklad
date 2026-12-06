@@ -6,6 +6,7 @@ import { useT, type MsgKey } from "@/lib/i18n";
 import { allowedMarks, parseShiftMarkCode, shiftMarkCode, shiftState } from "@/lib/workstation";
 import { QrSvg } from "@/components/table/QrSvg";
 import { SHIFT_SCAN_EVENT } from "@/components/fulfillment/ScanField";
+import { useNow } from "./useNow";
 
 /**
  * Коды отметок смены внизу экрана: сканер у стола читает их прямо с монитора,
@@ -15,9 +16,10 @@ import { SHIFT_SCAN_EVENT } from "@/components/fulfillment/ScanField";
 export function ShiftCodes({ staffId }: { staffId: string }) {
   const t = useT();
   const events = useEditor((s) => s.staffEvents);
+  const now = useNow(60_000);
   // Конец смены кодом не ставится (Кирилл 27.11): код рядом с «перерывом»
   // легко отсканировать по ошибке. Закончить смену — кнопкой с подтверждением.
-  const marks = allowedMarks(shiftState(events, staffId)).filter(
+  const marks = allowedMarks(shiftState(events, staffId, now)).filter(
     (m) => m !== "idle_start" && m !== "shift_end",
   );
 

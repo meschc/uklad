@@ -238,7 +238,7 @@ export function WorkstationScreen() {
               aria-label={t("ws.logout")}
               onClick={() =>
                 // Открытая смена — сначала спросить, закончить ли её.
-                shiftState(useEditor.getState().staffEvents, member.id) === "off"
+                shiftState(useEditor.getState().staffEvents, member.id, Date.now()) === "off"
                   ? void workstationRepository.logout()
                   : setPanel("logout")
               }
