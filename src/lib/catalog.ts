@@ -554,6 +554,9 @@ export function buildCatalog(makeId: () => string): Product[] {
           heightCm: round1(m.h * k),
           depthCm: round1(m.d * k),
           weightKg: round1(m.kg * k),
+          // Одежда в России — обязательная маркировка: в демо на приёмке
+          // такого товара видно шаг «сканируйте ЧЗ каждой штуки».
+          ...(m.category === "Одежда" ? { marked: true } : {}),
         });
       }
     });

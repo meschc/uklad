@@ -36,6 +36,9 @@ const WARN_KEYS = new Set<string>([
   "ws.ship.notUnit",
   "pick.item.duplicate",
   "recv.box.picking",
+  // Код ЧЗ уже отсканирован и штуки без кода в спорном: товар цел, просто сказать.
+  "recv.mark.dup",
+  "recv.mark.noneAdded",
   "ws.sort.pointFirst",
   "ws.sort.parcelPending",
   // Тара на старте упаковки и сортировки: не та или пустая — просто другой скан.

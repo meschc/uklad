@@ -129,3 +129,36 @@ export function parseMarkingCode(raw: string): MarkingCode | undefined {
 export function maskMarkingCode(code: MarkingCode): string {
   return code.crypto ? `${code.cis} •••` : code.cis;
 }
+
+/** Штрихкоды карточки товара, приведённые к GTIN-14: EAN-13 — с нулём впереди. */
+function productGtins(product: { barcode: string; codes?: string[] }): Set<string> {
+  const out = new Set<string>();
+  for (const c of [product.barcode, ...(product.codes ?? [])]) {
+    const s = c.trim();
+    if (/^\d{8,14}$/.test(s) && isValidGtin(s)) out.add(s.padStart(14, "0"));
+  }
+  return out;
+}
+
+/** Почему код ЧЗ не принят на приёмке — ключ словаря `recv.mark.*`. */
+export type MarkProblem = "bad" | "noCrypto" | "foreign" | "noEan" | "dup";
+
+/**
+ * Скан кода ЧЗ на приёмке: код читается, в нём криптохвост, GTIN — штрихкод
+ * этого товара, в этой приёмке его ещё не было. Те же правила проверит
+ * сервер (`deskMarks.js`) и ещё раз сверит с уже принятыми кодами компании.
+ */
+export function checkMarkScan(
+  product: { barcode: string; codes?: string[] },
+  raw: string,
+  scanned: readonly MarkingCode[],
+): { ok: true; code: MarkingCode } | { ok: false; problem: MarkProblem } {
+  const code = parseMarkingCode(raw);
+  if (!code || !code.gtinValid) return { ok: false, problem: "bad" };
+  if (!code.crypto) return { ok: false, problem: "noCrypto" };
+  const gtins = productGtins(product);
+  if (gtins.size === 0) return { ok: false, problem: "noEan" };
+  if (!gtins.has(code.gtin)) return { ok: false, problem: "foreign" };
+  if (scanned.some((c) => c.cis === code.cis)) return { ok: false, problem: "dup" };
+  return { ok: true, code };
+}

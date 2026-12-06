@@ -27,6 +27,7 @@ import { PlaceStep } from "./receiving/PlaceStep";
 import { NewToteLabel } from "./receiving/NewToteLabel";
 import { ProductStep } from "./receiving/ProductStep";
 import { QtyStep } from "./receiving/QtyStep";
+import { MarkStep } from "./receiving/MarkStep";
 import { ScanStatusLine } from "./receiving/ScanStatusLine";
 import { ShipmentBar } from "./receiving/ShipmentBar";
 import { StaffPicker } from "./receiving/StaffPicker";
@@ -106,6 +107,8 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
   }, [badgeStaffId, staffId, setReceiving]);
 
   const [draft, setDraft] = useState<Draft | null>(null);
+  /** Товар с отметкой ЧЗ: количество подтверждено, ждём коды штук (`MarkStep`). */
+  const [marking, setMarking] = useState<Draft | null>(null);
   const box = boxes.find((b) => b.id === boxId) ?? null;
   const pallet = pallets.find((p) => p.id === palletId) ?? null;
   const [scan, setScan] = useState<{ status: ScanStatus; msg?: string }>({
@@ -338,6 +341,11 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
       fail("recv.box.mixed");
       return;
     }
+    // Товар с обязательной маркировкой: сначала код каждой штуки (брак — без кодов).
+    if (d.product.marked && !d.defect && d.marks === undefined) {
+      setMarking(d);
+      return;
+    }
     const res = await run(() =>
       fulfillmentRepository.receive({
         productId: d.product.id,
@@ -348,6 +356,7 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
         staffId: staffId || undefined,
         discrepancy: d.discrepancy,
         ...(d.defect ? { defect: true } : {}),
+        ...(d.marks ? { marks: d.marks, unmarked: d.unmarked ?? 0 } : {}),
       }),
     );
     if (!res.ok) return;
@@ -381,7 +390,9 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
     }
 
     nextProduct();
-    ok("recv.box.added", { name: d.product.name, n: d.qty, code: box.barcode });
+    // Штуки без кода ЧЗ лежат в таре, но ждут старшего — сказать сразу.
+    if (d.unmarked) fail("recv.mark.noneAdded", { n: d.unmarked, code: box.barcode });
+    else ok("recv.box.added", { name: d.product.name, n: d.qty, code: box.barcode });
   };
 
   /**
@@ -457,6 +468,7 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
   /** 5.7 — следующий товар той же поставки, без лишнего клика. */
   const nextProduct = () => {
     setDraft(null);
+    setMarking(null);
     setPendingDiscrepancy(null);
     go({ step: "product" });
   };
@@ -597,7 +609,19 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
         </Button>
       )}
 
-      {step === "qty" && draft && (
+      {step === "qty" && marking && (
+        <MarkStep
+          draft={marking}
+          status={scan.status}
+          ok={ok}
+          fail={fail}
+          onDone={(marks, unmarked) => void putInBox({ ...marking, marks, unmarked })}
+          onBack={() => setMarking(null)}
+          t={t}
+        />
+      )}
+
+      {step === "qty" && draft && !marking && (
         <QtyStep
           draft={draft}
           remainder={remainderFor(draft.product.id)?.remainder ?? null}

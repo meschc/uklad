@@ -16,4 +16,7 @@ export interface Draft {
   discrepancy?: Discrepancy;
   /** Брак: принимается на учёт, но в работу не идёт до решения старшего. */
   defect?: boolean;
+  /** Коды ЧЗ отсканированы (`MarkStep`): полные коды и сколько штук без кода. */
+  marks?: string[];
+  unmarked?: number;
 }

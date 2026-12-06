@@ -19,6 +19,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { INVENTORY_KINDS } = require("./deskInventory");
 const { overReceived } = require("./overageHold");
+const { checkMarks } = require("./deskMarks");
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const list = (v) => (Array.isArray(v) ? v.filter(isObject) : []);
@@ -98,7 +99,7 @@ function crossDock(data, productId, qty, shipmentId, boxId, at) {
  * приёмки за того, кто за столом. Повтор (то же событие уже пришло снимком)
  * ничего не меняет.
  */
-function applyRecvUnit(data, body, staffRef) {
+function applyRecvUnit(data, body, staffRef, who = {}) {
   const events = list(data.receivingEvents);
   if (events.some((e) => e.id === body.eventId)) return { data };
   const qty = body.qty;
@@ -108,7 +109,12 @@ function applyRecvUnit(data, body, staffRef) {
   if (body.defect !== undefined && body.defect !== true) return { flag: "bad" };
   // Само расхождение ставит сервер при записи (`markReceived` в
   // `deskStock.js`): со стола принимается только отметка недостачи.
-  if (!list(data.products).some((p) => p.id === body.productId)) return { flag: "bad" };
+  const product = list(data.products).find((p) => p.id === body.productId);
+  if (!product) return { flag: "bad" };
+  // Коды «Честного знака» (`deskMarks.js`): товар с отметкой — код на каждую
+  // штуку или «нет кода»; уже принятые компанией коды — в `who.marksTaken`.
+  const marks = checkMarks(product, body, who.marksTaken ?? new Map());
+  if (marks.flag) return marks;
   const boxes = list(data.boxes);
   const box = boxes.find((b) => b.id === body.boxId);
   if (!box) return { flag: "bad" };
@@ -205,11 +211,39 @@ function applyRecvUnit(data, body, staffRef) {
     }
     return { data: out };
   }
-  const free = line ? qty - overReceived(line, qty) : qty;
+  // Штуки без кода ЧЗ — спорным «Нет кода ЧЗ» старшему (Кирилл 05.12: «это
+  // спорное старшему, как спорное, а не как брак»). До решения — в карантине,
+  // как брак: продать такую штуку нельзя.
+  if (marks.unmarked > 0) out = withNoMark(out, body, box, marks.unmarked, staffRef);
+  const free = (line ? qty - overReceived(line, qty) : qty) - marks.unmarked;
   if (shipment?.crossDock && free > 0) {
     out = crossDock(out, body.productId, free, shipment.id, box.id, at);
   }
-  return { data: out };
+  return { data: out, ...(marks.cis.length > 0 ? { marks } : {}) };
+}
+
+/** Id спорного «Нет кода ЧЗ» — от события приёмки: повтор не задвоит. */
+const noMarkId = (eventId) => `nom-${eventId}`.slice(0, 100);
+
+function withNoMark(data, body, box, qty, staffRef) {
+  const id = noMarkId(body.eventId);
+  if (list(data.disputes).some((d) => d.id === id)) return data;
+  return {
+    ...data,
+    disputes: [
+      ...list(data.disputes),
+      {
+        id,
+        kind: "no_mark",
+        boxId: box.id,
+        ...(typeof box.barcode === "string" ? { toteCode: box.barcode } : {}),
+        productId: body.productId,
+        qty,
+        raisedBy: staffRef,
+        raisedAt: body.at,
+      },
+    ],
+  };
 }
 
 /**
@@ -264,7 +298,9 @@ function applyRecvUndo(data, body, staffRef) {
   const held = list(data.disputes).some(
     (d) =>
       !d.resolution &&
-      (d.id === `ovr-${scan.id}`.slice(0, 100) || d.id === `def-${scan.id}`.slice(0, 100)),
+      (d.id === `ovr-${scan.id}`.slice(0, 100) ||
+        d.id === `def-${scan.id}`.slice(0, 100) ||
+        d.id === noMarkId(scan.id)),
   );
   if (held) return { flag: "disputed" };
   if (frozenBox(data, box.id)) return { flag: "late" };

@@ -70,6 +70,8 @@ export const ru = {
   "product.codesPlaceholder": "Через запятую",
   "product.codesHint":
     "Если на товаре несколько кодов: EAN, баркод WB, код Ozon. Сканер найдёт товар по любому.",
+  "product.marked": "Нужен Честный знак",
+  "product.markedHint": "Обязательная маркировка: на приёмке сканируют код каждой штуки",
   "product.codeShared":
     "Такой же код у товара: {names}. Если это один товар разных продавцов — так и должно быть, сканер на приёмке возьмёт товар из поставки.",
   "product.barcodeEmpty": "Введите штрихкод — ярлык появится здесь",
@@ -354,6 +356,8 @@ export const en: Record<keyof typeof ru, string> = {
   "product.codesPlaceholder": "Comma-separated",
   "product.codesHint":
     "If the product has several codes: EAN, WB barcode, Ozon code. The scanner finds the product by any of them.",
+  "product.marked": "Requires Chestny Znak marking",
+  "product.markedHint": "Mandatory marking: receiving scans the code of every unit",
   "product.codeShared":
     "The same code is on: {names}. If it is the same product from different sellers, that is fine: receiving picks the product from the shipment.",
   "product.barcodeEmpty": "Enter a barcode — the label will appear here",

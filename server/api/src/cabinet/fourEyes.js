@@ -46,7 +46,13 @@ async function decisionsForbidden(c, ctx, items) {
 }
 
 /** Решение, которое само меняет остаток (`changesStock` в `lib/disputes.ts`). */
-const WRITES_OFF = new Set(["shortage", "not_packable", "receive_overage", "inventory_short"]);
+const WRITES_OFF = new Set([
+  "shortage",
+  "not_packable",
+  "no_mark",
+  "receive_overage",
+  "inventory_short",
+]);
 const MOVES_GOODS = (d) =>
   (d.resolution === "written_off" && WRITES_OFF.has(d.kind)) ||
   (d.resolution === "accepted" && d.kind === "inventory_over");
