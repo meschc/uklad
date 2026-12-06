@@ -1822,3 +1822,76 @@ test(
     assert.equal(ok.status, 200, JSON.stringify(ok.json));
   },
 );
+
+test(
+  "четыре глаза в оплате: свою ставку и свои отметки смены кабинетом не править",
+  { skip: SKIP },
+  async () => {
+    const a = await owner("snap-rate4@sklad.ru", "10.0.1.23");
+    const staff = (mine, other = 300) => [
+      { id: "stf-1", name: "Я", role: "Начальник", hourlyRate: mine },
+      { id: "stf-2", name: "Иван", role: "Кладовщик", hourlyRate: other },
+    ];
+    const ev = (id, staffId, type, at) => ({ id, staffId, type, at });
+    const base = [ev("e1", "stf-1", "shift_start", 1000), ev("e2", "stf-2", "shift_start", 1000)];
+    const doc = (rates, staffEvents) => ({
+      warehouse: { id: "wh_1", name: "ставки", staff: rates },
+      mark: "ставки",
+      products: [],
+      staffEvents,
+    });
+    const save = (version, d) =>
+      call("/api/cabinet/snapshot", { ...a, body: { version, format: 8, data: d } });
+    const first = await save(0, doc(staff(400), base));
+    assert.equal(first.status, 200, JSON.stringify(first.json));
+    await db.root.query(`UPDATE uklad.members SET staff_ref = 'stf-1' WHERE org_id = $1`, [a.org]);
+    const v = first.json.version;
+    // Своя ставка — нельзя ни поднять, ни снять.
+    assert.equal((await save(v, doc(staff(900), base))).status, 403);
+    assert.equal((await save(v, doc(staff(undefined), base))).status, 403);
+    // Свою отметку смены — ни дописать, ни сдвинуть, ни удалить.
+    const late = ev("e3", "stf-1", "shift_end", 14 * 3_600_000);
+    assert.equal((await save(v, doc(staff(400), [...base, late]))).status, 403);
+    const moved = [ev("e1", "stf-1", "shift_start", 1), base[1]];
+    assert.equal((await save(v, doc(staff(400), moved))).status, 403);
+    assert.equal((await save(v, doc(staff(400), [base[1]]))).status, 403);
+    // Чужую отметку на себя — тоже нельзя.
+    const stolen = [base[0], ev("e2", "stf-1", "shift_start", 1000)];
+    assert.equal((await save(v, doc(staff(400), stolen))).status, 403);
+    // Своё действие в кабинете (скан) — можно; чужая ставка и отметка — можно.
+    const ok = await save(
+      v,
+      doc(staff(400, 350), [
+        ...base,
+        ev("e4", "stf-1", "pick_scan", 2000),
+        ev("e5", "stf-2", "shift_end", 3000),
+      ]),
+    );
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    // Правкой строками — то же: своя ставка и своя отметка не проходят.
+    const { splitRecords } = require("../src/cabinet/records.js");
+    const now = ok.json.version;
+    const changes = (d, extra = {}) => {
+      const s = splitRecords(d);
+      return call("/api/cabinet/snapshot/changes", {
+        ...a,
+        body: {
+          version: now,
+          format: 8,
+          doc: Object.fromEntries(Object.entries(s.doc).filter(([k]) => k !== "products")),
+          slots: s.slots,
+          upsert: s.items.filter((i) => i.d === "staffEvents" && i.ref === extra.only),
+          remove: [],
+        },
+      });
+    };
+    const evs = [
+      ...base,
+      ev("e4", "stf-1", "pick_scan", 2000),
+      ev("e5", "stf-2", "shift_end", 3000),
+    ];
+    assert.equal((await changes(doc(staff(900, 350), evs))).status, 403);
+    const sneak = [...evs, ev("e6", "stf-1", "shift_end", 14 * 3_600_000)];
+    assert.equal((await changes(doc(staff(400, 350), sneak), { only: "e6" })).status, 403);
+  },
+);
