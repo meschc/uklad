@@ -32,5 +32,9 @@ export const world = (n) => ({
     { id: `t-${n}`, barcode: `UK-BOX-9${n}`, lines: [] },
   ],
   requests: [{ id: `r-${n}`, productId: "pr1", qty: 2, status: "new", note: "Тула" }],
-  devices: [{ id: "dev-pick", name: "ТСД сборки", station: "picking", createdAt: 1 }],
+  devices: [
+    { id: "dev-pick", name: "ТСД сборки", station: "picking", createdAt: 1 },
+    { id: "dev-ship", name: "Погрузка", station: "shipping", createdAt: 1 },
+    { id: "dev-pack", name: "Стол упаковки", station: "pack", createdAt: 1 },
+  ],
 });
