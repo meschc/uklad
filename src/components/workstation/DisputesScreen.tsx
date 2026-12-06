@@ -25,6 +25,7 @@ import { Select } from "@/components/ui/select";
 import { EmptyState, ScreenShell } from "@/components/fulfillment/ScreenShell";
 import { CellInput } from "@/components/ui/table-cells";
 import { formatAddress } from "@/lib/address";
+import { whereElse } from "@/lib/disputeElsewhere";
 import { useNow } from "./useNow";
 import { FormError } from "@/components/ui/field";
 import { CodeTail } from "@/components/fulfillment/CodeTail";
@@ -365,10 +366,27 @@ function Line({
   askedBy?: string;
 }) {
   const t = useT();
+  const boxes = useEditor((s) => s.boxes);
+  const elsewhere =
+    d.resolution || (d.kind !== "receive_overage" && d.kind !== "inventory_short")
+      ? []
+      : whereElse(boxes, d.productId, d.boxId);
   return (
     <>
       <Td>
         <p className="font-medium">{name}</p>
+        {elsewhere.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {t("disputes.elsewhere")}{" "}
+            {elsewhere.slice(0, 3).map((e, i) => (
+              <span key={e.code}>
+                {i > 0 && ", "}
+                <CodeTail code={e.code} /> — {e.qty}
+              </span>
+            ))}
+            {elsewhere.length > 3 && ` ${t("disputes.elsewhereMore", { n: elsewhere.length - 3 })}`}
+          </p>
+        )}
         {d.kind === "op_rejected" && <RejectedOp d={d} />}
         {d.writeOffRequest && (
           <p className="text-xs font-medium">
