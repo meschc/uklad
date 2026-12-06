@@ -10,8 +10,9 @@
 import { login } from "./client.mjs";
 import * as smoke from "./scenarios/smoke.mjs";
 import * as pick from "./scenarios/pick.mjs";
+import * as roles from "./scenarios/roles.mjs";
 
-const SCENARIOS = { smoke, pick };
+const SCENARIOS = { smoke, pick, roles };
 const base = process.env.STG_URL ?? "https://staging.u-klad.ru";
 const { STG_EMAIL: email, STG_PASSWORD: password, STG_ORG: orgName } = process.env;
 if (!email || !password || !orgName) {
