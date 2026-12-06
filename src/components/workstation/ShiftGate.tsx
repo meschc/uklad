@@ -2,6 +2,7 @@ import { Coffee, Hourglass, Timer, type LucideIcon } from "lucide-react";
 import { useEditor } from "@/lib/store";
 import { workstationRepository } from "@/lib/data";
 import { shiftState } from "@/lib/workstation";
+import { autoClosedAt } from "@/lib/shiftAutoEnd";
 import { useT, type MsgKey } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 
@@ -23,7 +24,10 @@ const GATE: Record<
 
 export function ShiftGate({ staffId, children }: { staffId: string; children: React.ReactNode }) {
   const t = useT();
-  const state = useEditor((s) => shiftState(s.staffEvents, staffId));
+  const state = useEditor((s) => shiftState(s.staffEvents, staffId, Date.now()));
+  // Прошлую смену закрыла система (забыли закрыть): человек видит, по какому
+  // времени её посчитали, и что дольше — к старшему (`shiftAutoEnd.ts`).
+  const autoAt = useEditor((s) => (state === "off" ? autoClosedAt(s.staffEvents, staffId) : null));
   if (state === "on") return <>{children}</>;
   const gate = GATE[state];
   const Icon = gate.icon;
@@ -39,6 +43,18 @@ export function ShiftGate({ staffId, children }: { staffId: string; children: Re
         <Icon className="size-6" />
       </span>
       <p className="max-w-sm text-base font-medium">{t(gate.text)}</p>
+      {autoAt !== null && (
+        <p className="max-w-sm text-sm text-muted-foreground">
+          {t("ws.gate.autoClosed", {
+            time: new Date(autoAt).toLocaleString("ru-RU", {
+              day: "numeric",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+          })}
+        </p>
+      )}
       <Button size="lg" className="h-14 w-full max-w-xs text-base" onClick={() => void mark()}>
         {t(`ws.mark.${gate.mark}`)}
       </Button>

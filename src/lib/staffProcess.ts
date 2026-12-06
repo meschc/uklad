@@ -1,5 +1,6 @@
 import type { StaffEvent, WorkstationKind } from "./types";
 import { shiftState } from "./workstation";
+import { withAutoEnds } from "./shiftAutoEnd";
 
 /**
  * Участок сотрудника — по тому, где он работает, а не по должности.
@@ -21,8 +22,9 @@ const MARKS = new Set<StaffEvent["type"]>([
   "shift_end",
 ]);
 
-const own = (events: readonly StaffEvent[], staffId: string) =>
-  events.filter((e) => e.staffId === staffId).sort((a, b) => a.at - b.at);
+// С досчитанными концами забытых смен (`shiftAutoEnd.ts`).
+const own = (events: readonly StaffEvent[], staffId: string, now?: number) =>
+  withAutoEnds(events, staffId, now);
 
 export interface CurrentProcess {
   station: WorkstationKind;
@@ -34,9 +36,10 @@ export interface CurrentProcess {
 export function currentProcess(
   events: readonly StaffEvent[],
   staffId: string,
+  now?: number,
 ): CurrentProcess | null {
-  if (shiftState(events, staffId) === "off") return null;
-  const list = own(events, staffId);
+  if (shiftState(events, staffId, now) === "off") return null;
+  const list = own(events, staffId, now);
   let start = 0;
   list.forEach((e, i) => {
     if (e.type === "shift_start") start = i;
@@ -64,7 +67,7 @@ export function processMs(
   to: number,
 ): Partial<Record<WorkstationKind, number>> {
   const out: Partial<Record<WorkstationKind, number>> = {};
-  const list = own(events, staffId);
+  const list = own(events, staffId, to);
   let on = false;
   let station: WorkstationKind | undefined;
   let pending = 0; // часы смены до первого известного участка

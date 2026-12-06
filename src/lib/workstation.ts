@@ -1,4 +1,5 @@
 import type { BreakPolicy, StaffEvent, StationSession } from "./types";
+import { withAutoEnds } from "./shiftAutoEnd";
 
 /**
  * Рабочее место и смена сотрудника — чистые правила, о хранилище не знают.
@@ -71,10 +72,9 @@ const SHIFT_TYPES = new Set([
 ]);
 
 /** Отметки смены одного сотрудника по времени. Сканы и упаковки в счёт часов не входят. */
-function shiftMarks(events: readonly StaffEvent[], staffId: string): StaffEvent[] {
-  return events
-    .filter((e) => e.staffId === staffId && SHIFT_TYPES.has(e.type))
-    .sort((a, b) => a.at - b.at);
+function shiftMarks(events: readonly StaffEvent[], staffId: string, now?: number): StaffEvent[] {
+  // Забытая смена закрыта системой (`shiftAutoEnd.ts`), а не тянется неделю.
+  return withAutoEnds(events, staffId, now).filter((e) => SHIFT_TYPES.has(e.type));
 }
 
 /**
@@ -94,13 +94,21 @@ export const MANAGER_ROLE = /управля|заместител|руковод|
 export const MARK_UNDO_MS = 5_000;
 
 /** Когда началось текущее состояние смены — для таймера перерыва в шапке. */
-export function stateSince(events: readonly StaffEvent[], staffId: string): number | null {
-  return shiftMarks(events, staffId).at(-1)?.at ?? null;
+export function stateSince(
+  events: readonly StaffEvent[],
+  staffId: string,
+  now?: number,
+): number | null {
+  return shiftMarks(events, staffId, now).at(-1)?.at ?? null;
 }
 
 /** Где сейчас сотрудник: не на смене, работает или на перерыве. */
-export function shiftState(events: readonly StaffEvent[], staffId: string): ShiftState {
-  const last = shiftMarks(events, staffId).at(-1);
+export function shiftState(
+  events: readonly StaffEvent[],
+  staffId: string,
+  now?: number,
+): ShiftState {
+  const last = shiftMarks(events, staffId, now).at(-1);
   if (!last || last.type === "shift_end") return "off";
   if (last.type === "break_start") return "break";
   return last.type === "idle_start" ? "idle" : "on";
@@ -161,7 +169,7 @@ function stateMs(
     const b = Math.min(end, to);
     if (b > a) total += b - a;
   };
-  for (const e of shiftMarks(events, staffId)) {
+  for (const e of shiftMarks(events, staffId, to)) {
     if (e.at >= to) break;
     add(e.at);
     if (e.type === "shift_start" || e.type === "break_end" || e.type === "idle_end") state = "on";
@@ -226,10 +234,14 @@ export function autoIdleSince(
 }
 
 /** Начало текущей смены (последняя отметка «начал смену»), если смена открыта. */
-export function shiftStartedAt(events: readonly StaffEvent[], staffId: string): number | null {
-  if (shiftState(events, staffId) === "off") return null;
+export function shiftStartedAt(
+  events: readonly StaffEvent[],
+  staffId: string,
+  now?: number,
+): number | null {
+  if (shiftState(events, staffId, now) === "off") return null;
   return (
-    shiftMarks(events, staffId)
+    shiftMarks(events, staffId, now)
       .filter((e) => e.type === "shift_start")
       .at(-1)?.at ?? null
   );
@@ -254,11 +266,11 @@ export function nextBreak(
   events: readonly StaffEvent[],
   staffId: string,
   policy: BreakPolicy,
-  _now: number,
+  now: number,
 ): NextBreak | null {
-  const start = shiftStartedAt(events, staffId);
+  const start = shiftStartedAt(events, staffId, now);
   if (start == null) return null;
-  const marks = shiftMarks(events, staffId).filter((e) => e.at >= start);
+  const marks = shiftMarks(events, staffId, now).filter((e) => e.at >= start);
   const lastResume = marks.filter((e) => e.type === "break_end").at(-1)?.at ?? start;
   // Обед — первое наступление `lunchFrom` после начала смены, а не «сегодня»:
   // у ночной смены с 20:00 обед в 02:00 приходится уже на следующие сутки.

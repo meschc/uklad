@@ -33,7 +33,7 @@ export function useStationKeys(
     };
     const run = (action: StationKey, id: string) => {
       const s = useEditor.getState();
-      const state = shiftState(s.staffEvents, id);
+      const state = shiftState(s.staffEvents, id, Date.now());
       const marks = allowedMarks(state);
       if (action === "shift" || action === "log") return toggleRef.current(action);
       if (action === "break") {

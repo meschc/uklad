@@ -31,7 +31,7 @@ export function ShiftBar({ staffId, onOpen }: { staffId: string; onOpen: () => v
   const now = useNow(1000);
   const events = useEditor((s) => s.staffEvents);
   const policy = useEditor((s) => s.breakPolicy);
-  const start = shiftStartedAt(events, staffId);
+  const start = shiftStartedAt(events, staffId, now);
 
   if (start == null)
     return (
@@ -46,11 +46,11 @@ export function ShiftBar({ staffId, onOpen }: { staffId: string; onOpen: () => v
       />
     );
 
-  const state = shiftState(events, staffId);
+  const state = shiftState(events, staffId, now);
   const onBreak = state === "break";
   const next = onBreak ? null : nextBreak(events, staffId, policy, now);
   const ready = !!next && now >= next.at;
-  const since = stateSince(events, staffId) ?? now;
+  const since = stateSince(events, staffId, now) ?? now;
   const overdue = ready && now - next.at > OVERDUE_MS;
   const undoable = onBreak && now - since < MARK_UNDO_MS;
 

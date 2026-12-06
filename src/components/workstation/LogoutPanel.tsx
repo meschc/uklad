@@ -18,7 +18,7 @@ import { FormError } from "@/components/ui/field";
  */
 export function LogoutPanel({ member }: { member: StaffMember }) {
   const t = useT();
-  const start = useEditor((s) => shiftStartedAt(s.staffEvents, member.id));
+  const start = useEditor((s) => shiftStartedAt(s.staffEvents, member.id, Date.now()));
   const mark = useCommand(workstationRepository.mark, { exclusive: true });
   const logout = useCommand(workstationRepository.logout, { exclusive: true });
   const pending = mark.pending || logout.pending;

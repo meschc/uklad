@@ -1,4 +1,5 @@
 import type { BreakPolicy, StaffEvent } from "./types";
+import { withAutoEnds } from "./shiftAutoEnd";
 
 /**
  * Оплачиваемые часы смены (Кирилл 16.11: «оплачивается не всегда 12 часов,
@@ -46,9 +47,8 @@ const MARK: Partial<Record<StaffEvent["type"], State>> = {
 
 /** Смены сотрудника отрезками состояний; открытая смена тянется до `until`. */
 export function shifts(events: readonly StaffEvent[], staffId: string, until: number): Seg[][] {
-  const marks = events
-    .filter((e) => e.staffId === staffId && MARK[e.type])
-    .sort((a, b) => a.at - b.at);
+  // Забытая смена закрыта системой (`shiftAutoEnd.ts`), а не тянется до `until`.
+  const marks = withAutoEnds(events, staffId, until).filter((e) => MARK[e.type]);
   const out: Seg[][] = [];
   let cur: Seg[] | null = null;
   let state: State = "off";

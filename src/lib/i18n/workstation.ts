@@ -524,6 +524,8 @@ export const ru = {
   "ws.equip.waitScan": "ждёт первый скан",
   "ws.equip.lastScan": "скан в {t}",
   "ws.gate.off": "Смена не начата. Задания откроются, когда вы начнёте смену.",
+  "ws.gate.autoClosed":
+    "Прошлую смену не закрыли — система закрыла её по последнему действию: {time}. Работали дольше — скажите старшему, он добавит часы.",
 
   "ws.tote.step1": "Тара с товаром",
   "ws.tote.step1Hint": "Отсканируйте короб, который привезли к столу: с приёмки или со сборки.",
@@ -1285,6 +1287,8 @@ export const en: Record<keyof typeof ru, string> = {
   "ws.equip.waitScan": "waiting for a scan",
   "ws.equip.lastScan": "scan at {t}",
   "ws.gate.off": "Shift not started. Tasks open once you start your shift.",
+  "ws.gate.autoClosed":
+    "Your last shift was not closed, so it was closed at your last action: {time}. Worked longer? Tell the senior, they will add the hours.",
 
   "ws.tote.step1": "Source tote",
   "ws.tote.step1Hint": "Scan the tote brought to the desk — from receiving or from picking.",

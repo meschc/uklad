@@ -155,7 +155,7 @@ export const createWorkstationSlice: SliceCreator<WorkstationSlice> = (set, get)
     const now = nowMs();
     const staffId = liveStaffId(s, now);
     if (!staffId) return false;
-    if (!allowedMarks(shiftState(s.staffEvents, staffId)).includes(type)) return false;
+    if (!allowedMarks(shiftState(s.staffEvents, staffId, Date.now())).includes(type)) return false;
     set({
       staffEvents: [
         ...s.staffEvents,
