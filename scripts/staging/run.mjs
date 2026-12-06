@@ -1,0 +1,44 @@
+// Прогон влитого на staging скриптами (Кирилл 06.12: инструменты — в
+// репозитории, не во временной папке).
+//
+//   STG_EMAIL=… STG_PASSWORD=… [STG_URL=https://staging.u-klad.ru] \
+//     node scripts/staging/run.mjs [сценарий…]
+//
+// Пароль и почта — только из окружения, в репозиторий не попадают.
+// Сценарий кладёт свой кабинет поверх кабинета компании: нужна отдельная
+// компания прогона (STG_ORG — её название), не «ФФ Прогон» с данными.
+import { login } from "./client.mjs";
+import * as smoke from "./scenarios/smoke.mjs";
+import * as pick from "./scenarios/pick.mjs";
+
+const SCENARIOS = { smoke, pick };
+const base = process.env.STG_URL ?? "https://staging.u-klad.ru";
+const { STG_EMAIL: email, STG_PASSWORD: password, STG_ORG: orgName } = process.env;
+if (!email || !password || !orgName) {
+  console.error("нужны STG_EMAIL, STG_PASSWORD и STG_ORG (компания прогона)");
+  process.exit(2);
+}
+
+const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SCENARIOS);
+let failed = 0;
+for (const name of names) {
+  const sc = SCENARIOS[name];
+  if (!sc) {
+    console.error(`нет сценария «${name}»: ${Object.keys(SCENARIOS).join(", ")}`);
+    process.exit(2);
+  }
+  const fresh = () => login(base, email, password, orgName);
+  const check = (what, ok, detail) => {
+    if (!ok) failed += 1;
+    console.log(
+      `${ok ? "✓" : "✗"} ${name}: ${what}${ok || detail === undefined ? "" : ` — ${JSON.stringify(detail)}`}`,
+    );
+  };
+  try {
+    await sc.run({ fresh, check });
+  } catch (e) {
+    failed += 1;
+    console.log(`✗ ${name}: упал — ${e.message}`);
+  }
+}
+process.exit(failed ? 1 : 0);
