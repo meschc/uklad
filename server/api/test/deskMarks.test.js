@@ -3,11 +3,18 @@
  * здесь — чужой или повторный код, принятый как настоящий (площадка
  * откажет в отгрузке), или штука без кода, ушедшая в сборку.
  */
-/* global require */
+/* global require, Buffer */
 /* eslint-disable @typescript-eslint/no-require-imports */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { parseMark, checkMarks, storeMarks } = require("../src/cabinet/deskMarks");
+const { randomBytes } = require("node:crypto");
+const {
+  parseMark,
+  checkMarks,
+  storeMarks,
+  markSealer,
+  openMark,
+} = require("../src/cabinet/deskMarks");
 const { applyRecvUnit, applyRecvUndo } = require("../src/cabinet/deskReceive");
 const { heldQty } = require("../src/cabinet/overageHold");
 
@@ -121,6 +128,8 @@ test("нет кода: спорное «Нет кода ЧЗ» старшему,
   assert.equal(undo.flag, "disputed");
 });
 
+const SEAL = { sealer: markSealer(randomBytes(32)), orgId: "org-1" };
+
 test("запись кодов: принятые — вставкой, отменённый скан освобождает свои", async () => {
   const calls = [];
   const c = { query: async (sql, args) => calls.push({ sql, args }) };
@@ -142,16 +151,55 @@ test("запись кодов: принятые — вставкой, отмен
     ],
     "desk-1",
     "wh-1",
+    SEAL,
   );
   assert.equal(calls.length, 2);
   assert.match(calls[0].sql, /UPDATE uklad\.marking_codes SET released_at/);
   assert.deepEqual(calls[0].args, [["rv-0"]]);
   assert.match(calls[1].sql, /INSERT INTO uklad\.marking_codes/);
-  assert.deepEqual(JSON.parse(calls[1].args[0]), [
-    { cis: "c1", code: "f1", event: "rv-1", product: "p1", box: "b1", staff: "stf-ivan", at: AT },
-  ]);
+  const [row] = JSON.parse(calls[1].args[0]);
+  const { code, ...rest } = row;
+  assert.deepEqual(rest, {
+    cis: "c1",
+    event: "rv-1",
+    product: "p1",
+    box: "b1",
+    staff: "stf-ivan",
+    at: AT,
+  });
+  // Полный код уходит в базу только шифротекстом.
+  assert.notEqual(code, "f1");
+  const blob = Buffer.from(code, "base64");
+  assert.equal(openMark(SEAL.sealer, "org-1", { cis: "c1", full_code_sealed: blob }), "f1");
   // Пачка без кодов и без отмен в базу не ходит.
   calls.length = 0;
   await storeMarks(c, [], "desk-1", null);
   assert.equal(calls.length, 0);
+});
+
+test("без ключа шифрования коды не принимаются и открытым не пишутся", async () => {
+  assert.equal(markSealer(null), null);
+  assert.equal(markSealer(Buffer.alloc(16)), null);
+  // Скан с кодами — отказ `mark_key`; без кодов («нет кода») — как обычно.
+  const locked = { marksTaken: new Map(), marksLocked: true };
+  assert.equal(applyRecvUnit(data(), unit(), "stf-ivan", locked).flag, "mark_key");
+  const none = applyRecvUnit(data(), unit({ marks: [], unmarked: 2 }), "stf-ivan", locked);
+  assert.equal(none.flag, undefined);
+  assert.equal(checkMarks(data().products[0], unit(), new Map(), true).flag, "mark_key");
+  // Дошли коды до записи без шифра — исключение, пачка откатывается.
+  const c = { query: async () => {} };
+  const res = [
+    {
+      op: { kind: "recv_unit", body: { eventId: "rv-1", productId: "p1", boxId: "b1", at: AT } },
+      status: "applied",
+      marks: { cis: ["c1"], full: ["f1"], unmarked: 0 },
+    },
+  ];
+  await assert.rejects(storeMarks(c, res, "desk-1", null, null), /no sealer/);
+  // Шифр другого ключа и шифротекст чужой компании не открываются.
+  const blob = SEAL.sealer.seal("f1", "marking:org-1:c1");
+  assert.throws(() => openMark(SEAL.sealer, "org-2", { cis: "c1", full_code_sealed: blob }));
+  assert.throws(() =>
+    openMark(markSealer(randomBytes(32)), "org-1", { cis: "c1", full_code_sealed: blob }),
+  );
 });

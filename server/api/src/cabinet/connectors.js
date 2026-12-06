@@ -3,7 +3,7 @@
  *
  * Браузер ключ селлера отдаёт один раз — при сохранении — и больше его не
  * видит: сервер хранит ключ зашифрованным (AES-256-GCM, ключ шифрования —
- * `CONNECTOR_SECRET_KEY` в окружении, не в базе) и сам ходит к площадке.
+ * `CONNECTOR_SECRET_KEY` в окружении, не в базе, `secretBox.js`) и сам ходит к площадке.
  * Адаптеры кабинета (`src/lib/connectors`) шлют сюда `ConnectorRequest`, а
  * в ответ получают JSON площадки как есть.
  *
@@ -33,7 +33,8 @@
  */
 /* global require, module, fetch, AbortSignal, Buffer, URLSearchParams */
 /* eslint-disable @typescript-eslint/no-require-imports */
-const { createCipheriv, createDecipheriv, randomBytes } = require("node:crypto");
+const { randomBytes } = require("node:crypto");
+const { createSealer } = require("./secretBox");
 const { createRateLimit } = require("../rateLimit");
 const { managerWarehouse } = require("./managerScope");
 const { logAction } = require("./audit");
@@ -208,33 +209,6 @@ function queryString(query) {
   }
   const s = q.toString();
   return s ? `?${s}` : "";
-}
-
-/** Шифр ключа селлера. `key` — 32 байта из окружения. */
-function createSealer(key) {
-  if (!Buffer.isBuffer(key) || key.length !== 32) return null;
-  return {
-    seal(plain, aad) {
-      const iv = randomBytes(12);
-      const c = createCipheriv("aes-256-gcm", key, iv);
-      c.setAAD(Buffer.from(aad));
-      const body = Buffer.concat([c.update(JSON.stringify(plain), "utf8"), c.final()]);
-      return Buffer.concat([iv, c.getAuthTag(), body]);
-    },
-    open(blob, aad) {
-      const d = createDecipheriv("aes-256-gcm", key, blob.subarray(0, 12));
-      d.setAAD(Buffer.from(aad));
-      d.setAuthTag(blob.subarray(12, 28));
-      return JSON.parse(Buffer.concat([d.update(blob.subarray(28)), d.final()]).toString("utf8"));
-    },
-  };
-}
-
-/** `CONNECTOR_SECRET_KEY`: 32 байта в base64. Нет или не тот размер — `null`. */
-function readSecretKey(value) {
-  if (typeof value !== "string" || !value) return null;
-  const buf = Buffer.from(value, "base64");
-  return buf.length === 32 ? buf : null;
 }
 
 const str = (v, max) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : "");
@@ -663,7 +637,5 @@ module.exports = {
   createConnectors,
   allowed,
   queryString,
-  createSealer,
-  readSecretKey,
   askPlatform,
 };

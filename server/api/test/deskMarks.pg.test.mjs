@@ -1,9 +1,24 @@
-// Коды «Честного знака» с приёмки (миграция 076, `deskMarks.js`): строками в
-// базе, один код компании — один раз, отмена скана освобождает, полный код
-// не попадает ни в снимок, ни в журнал операций.
+// Коды «Честного знака» с приёмки (миграции 076–077, `deskMarks.js`): строками в
+// базе, полный код — шифротекстом, один код компании — один раз, отмена скана
+// освобождает, полный код не попадает ни в снимок, ни в журнал операций.
+/* global Buffer */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SKIP, db, call, company, cabinetData, makeDesk, ops, serverEvents } from "./deskStand.mjs";
+import { createRequire } from "node:module";
+import {
+  SKIP,
+  SECRET_KEY,
+  db,
+  call,
+  company,
+  cabinetData,
+  makeDesk,
+  ops,
+  serverEvents,
+} from "./deskStand.mjs";
+
+const require = createRequire(import.meta.url);
+const { markSealer, openMark } = require("../src/cabinet/deskMarks.js");
 
 const GS = "\u001d";
 const EAN = "4601234567893";
@@ -68,12 +83,19 @@ test("коды ЧЗ: принятые — в таблице, повтор и б�
     ],
   );
   const rows = await db.root.query(
-    `SELECT cis, full_code, event_ref, box_ref, staff_ref FROM uklad.marking_codes
+    `SELECT cis, full_code_sealed, event_ref, box_ref, staff_ref FROM uklad.marking_codes
      WHERE org_id = $1 ORDER BY cis`,
     [a.org],
   );
+  // В базе — шифротекст: ни серийника, ни криптохвоста открытым текстом.
+  for (const x of rows.rows) {
+    assert.equal(x.full_code_sealed.includes(Buffer.from("SER00")), false);
+    assert.equal(x.full_code_sealed.includes(Buffer.from("Q".repeat(44))), false);
+  }
+  // Открывает только сервер с ключом и только для своей компании и кода.
+  const sealer = markSealer(SECRET_KEY);
   assert.deepEqual(
-    rows.rows.map((x) => [x.cis, x.full_code, x.event_ref, x.box_ref, x.staff_ref]),
+    rows.rows.map((x) => [x.cis, openMark(sealer, a.org, x), x.event_ref, x.box_ref, x.staff_ref]),
     [
       [`010${EAN}21SER0000000001`, mark("SER0000000001"), "ev-mark-1", "b7", "stf-ivan"],
       [`010${EAN}21SER0000000002`, mark("SER0000000002"), "ev-mark-1", "b7", "stf-ivan"],
@@ -92,6 +114,50 @@ test("коды ЧЗ: принятые — в таблице, повтор и б�
     [a.org],
   );
   assert.equal(journal.rows[0].n, 0);
+  const [one, two] = rows.rows;
+  const other = "00000000-0000-4000-8000-000000000000";
+  assert.throws(() => openMark(sealer, other, one));
+  assert.throws(() => openMark(sealer, a.org, { ...two, full_code_sealed: one.full_code_sealed }));
+  assert.throws(() => openMark(markSealer(Buffer.alloc(32, 7)), a.org, one));
+});
+
+test("коды ЧЗ: удаление компании по 152-ФЗ стирает её коды", { skip: SKIP }, async () => {
+  const { a, desk } = await stand("marks-purge@sklad.ru", "10.0.6.3", "b9");
+  const r = await ops(desk, [
+    {
+      key: "key-purge-1",
+      kind: "recv_unit",
+      body: {
+        eventId: "ev-purge-1",
+        staffId: "stf-ivan",
+        at: Date.now() - 500,
+        productId: "pr1",
+        boxId: "b9",
+        qty: 1,
+        marks: [mark("PURGE00000001")],
+      },
+    },
+  ]);
+  assert.equal(r.json.results[0].status, "applied");
+  const count = async () =>
+    (
+      await db.root.query(`SELECT count(*)::int AS n FROM uklad.marking_codes WHERE org_id = $1`, [
+        a.org,
+      ])
+    ).rows[0].n;
+  assert.equal(await count(), 1);
+  // Удаление по просьбе владельца назначено больше 30 дней назад.
+  await db.root.query(
+    `UPDATE auth.accounts SET delete_requested_at = now() - interval '31 days'
+     WHERE email = 'marks-purge@sklad.ru'`,
+  );
+  await db.root.query(`SELECT auth.purge_deleted()`);
+  assert.equal(await count(), 0);
+  // А роль приложения коды удалять по-прежнему не может.
+  const grants = await db.root.query(
+    `SELECT has_table_privilege('uklad_app', 'uklad.marking_codes', 'DELETE') AS d`,
+  );
+  assert.equal(grants.rows[0].d, false);
 });
 
 test(

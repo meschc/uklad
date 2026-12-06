@@ -140,6 +140,7 @@ export const ru = {
   "journal.reason.backdated": "Сервер не принял: задним числом",
   "journal.reason.mark": "Сервер не принял: код ЧЗ не от этого товара",
   "journal.reason.mark_dup": "Сервер не принял: этот код ЧЗ уже принят",
+  "journal.reason.mark_key": "Сервер не принял: хранение кодов ЧЗ не настроено",
 };
 
 export const en: Record<keyof typeof ru, string> = {
@@ -279,4 +280,5 @@ export const en: Record<keyof typeof ru, string> = {
   "journal.reason.backdated": "Rejected: backdated",
   "journal.reason.mark": "Rejected: marking code is not for this product",
   "journal.reason.mark_dup": "Rejected: marking code already received",
+  "journal.reason.mark_key": "Rejected: marking code storage is not set up",
 };

@@ -27,6 +27,7 @@ const REASONS = new Set([
   "backdated",
   "mark",
   "mark_dup",
+  "mark_key",
 ]);
 /** Процессы стола (`ws.station.*`): переход между ними — `station_switch`. */
 const STATIONS = new Set([

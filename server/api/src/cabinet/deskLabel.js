@@ -19,7 +19,8 @@
  */
 /* global require, module, setTimeout, URL, AbortSignal, Buffer */
 /* eslint-disable @typescript-eslint/no-require-imports */
-const { allowed, askPlatform, createSealer } = require("./connectors");
+const { allowed, askPlatform } = require("./connectors");
+const { createSealer } = require("./secretBox");
 const { deskPlace } = require("./deskPlace");
 const { warehousesOf } = require("./viewerPlace");
 const { may, loadDeskPerms } = require("./deskPerms");
