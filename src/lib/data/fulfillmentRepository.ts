@@ -271,6 +271,9 @@ export function createFulfillmentRepository(
                   lineId: input.lineId,
                   discrepancy: input.discrepancy,
                   ...(input.defect ? { defect: true } : {}),
+                  // Коды ЧЗ — только серверу (`deskMarks.js`), в стор не пишутся.
+                  ...(input.marks ? { marks: input.marks } : {}),
+                  ...(input.unmarked ? { unmarked: input.unmarked } : {}),
                 };
               },
             ),

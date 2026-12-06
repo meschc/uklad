@@ -38,7 +38,9 @@ type GoodsKind = Exclude<ApprovalKind, "switch" | "seller">;
 const GOODS: Record<GoodsKind, readonly DisputeKind[]> = {
   shortage: ["shortage", "not_in_tote"],
   mismatch: ["extra", "receive_overage"],
-  defect: ["not_packable"],
+  // Нет кода ЧЗ — к браку в фильтре: штука в карантине и продать её нельзя,
+  // хотя спорное своё, не «брак» (Кирилл 05.12).
+  defect: ["not_packable", "no_mark"],
   inventory: ["inventory_short", "inventory_over"],
 };
 const KINDS: readonly ApprovalKind[] = [

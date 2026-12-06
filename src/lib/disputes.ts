@@ -7,6 +7,7 @@ import type { Box, Dispute, DisputeResolution } from "./types";
 export const writesOffGoods = (d: Pick<Dispute, "kind">): boolean =>
   d.kind === "shortage" ||
   d.kind === "not_packable" ||
+  d.kind === "no_mark" ||
   d.kind === "receive_overage" ||
   d.kind === "inventory_short";
 
@@ -117,8 +118,9 @@ export function adoptInto(boxes: readonly Box[], d: Dispute): Box[] {
  * его не собирают и в кроссдок не отдают. Сколько штук товара в таре держит открытое «Лишнее с приёмки».
  * Решение «оставить» снимает карантин, «убрать» уводит штуки из тары.
  */
-// Брак (`not_packable`) — с приёмки или упаковки — тоже в карантине: лежит
-// в таре на учёте, но собрать или отдать в кроссдок его нельзя.
+// Брак (`not_packable`) — с приёмки или упаковки — и штуки без кода ЧЗ
+// (`no_mark`) тоже в карантине: лежат в таре на учёте, но собрать или отдать
+// в кроссдок их нельзя.
 export function heldQty(
   disputes: readonly Dispute[],
   boxId: string | undefined,
@@ -128,7 +130,9 @@ export function heldQty(
   return disputes
     .filter(
       (d) =>
-        ((d.kind === "receive_overage" && !!d.lineId) || d.kind === "not_packable") &&
+        ((d.kind === "receive_overage" && !!d.lineId) ||
+          d.kind === "not_packable" ||
+          d.kind === "no_mark") &&
         !d.resolution &&
         d.boxId === boxId &&
         d.productId === productId,
@@ -138,6 +142,9 @@ export function heldQty(
 
 /** Спорное «брак» с приёмки: id от события приёмки — тот же, что ставит сервер. */
 export const defectDisputeId = (eventId: string): string => `def-${eventId}`.slice(0, 100);
+
+/** Спорное «Нет кода ЧЗ» с приёмки: id от события, как у сервера (`deskReceive.js`). */
+export const noMarkDisputeId = (eventId: string): string => `nom-${eventId}`.slice(0, 100);
 
 /** Сколько товара в таре можно взять в работу: всё, кроме излишка в карантине. */
 export function freeInBox(disputes: readonly Dispute[], box: Box, productId: string): number {

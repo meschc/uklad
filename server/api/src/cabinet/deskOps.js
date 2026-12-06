@@ -49,6 +49,7 @@ const { applySortClose, applySortPlace, applySortUndo } = require("./deskSort");
 const { applyTaskTake, applyTaskDone } = require("./deskTasks");
 const { GOODS_DECIDE, may } = require("./deskPerms");
 const { cacheKey, rowsOf } = require("./deskCache");
+const { takenMarks, noteMarks, storeMarks } = require("./deskMarks");
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
@@ -332,7 +333,10 @@ function applyDeskOps(data, ops, who, now, received = new Map(), verify = null) 
         events = Array.isArray(next.staffEvents) ? next.staffEvents : [];
         changed = true;
       }
-      results.push({ op, status: "applied", staffRef });
+      // Коды ЧЗ скана — в ответ (их пишет `storeMarks`) и в занятые: тот же
+      // код дальше в этой пачке — повтор, а после отмены скана — уже нет.
+      noteMarks(who.marksTaken, op, r);
+      results.push({ op, status: "applied", staffRef, ...(r.marks ? { marks: r.marks } : {}) });
       continue;
     }
     if (op.kind === "shift_mark") {
@@ -438,7 +442,7 @@ function cleanBody(body) {
   if (isObject(body.cell)) out.cell = body.cell;
   if (typeof body.partial === "boolean") out.partial = body.partial;
   if (Number.isInteger(body.ms)) out.ms = body.ms;
-  for (const k of ["qty", "pallets", "boxes", "declaredPallets", "declaredBoxes"]) {
+  for (const k of ["qty", "unmarked", "pallets", "boxes", "declaredPallets", "declaredBoxes"]) {
     if (Number.isInteger(body[k])) out[k] = body[k];
   }
   return out;
@@ -518,8 +522,10 @@ async function runDeskOps(c, deskId, ops, who, now, deps = {}) {
   // Склад стола (`deskPlace.js`): операции видят только его, а не склад,
   // открытый сейчас у руководителя. Нет склада — каждая операция помечена.
   const place = deps.place ? deps.place(base) : { data: base, back: (x) => x };
+  // Коды ЧЗ, которые компания уже приняла (`deskMarks.js`): повтор — отказ.
+  const marksTaken = await takenMarks(c, fresh);
   const { applied, view } = place
-    ? applyAtPlace(place, base, fresh, who, now, received, deps.verify ?? null)
+    ? applyAtPlace(place, base, fresh, { ...who, marksTaken }, now, received, deps.verify ?? null)
     : {
         applied: {
           data: base,
@@ -571,6 +577,7 @@ async function runDeskOps(c, deskId, ops, who, now, deps = {}) {
         typeof place?.ref === "string" ? place.ref : null,
       ],
     );
+    await storeMarks(c, applied.results, deskId, typeof place?.ref === "string" ? place.ref : null);
   }
   let version = cur.version;
   let cache = null;

@@ -77,6 +77,7 @@ export function ProductDialog({
     barcode: product?.barcode ?? presetBarcode ?? "",
     // Другие коды того же товара: EAN производителя, баркод WB, код Ozon.
     codes: (product?.codes ?? []).join(", "),
+    marked: product?.marked === true,
     category: product?.category ?? categories[0] ?? "",
     partnerId: product?.partnerId ?? "",
     imageUrl: product?.imageUrl ?? "",
@@ -177,6 +178,7 @@ export function ProductDialog({
       sku: skuTrim,
       barcode,
       codes: extraCodes.length > 0 ? extraCodes : undefined,
+      marked: form.marked || undefined,
       category: form.category,
       widthCm: dim(form.widthCm),
       heightCm: dim(form.heightCm),
@@ -293,6 +295,19 @@ export function ProductDialog({
             className="h-9 font-mono"
           />
         </Field>
+        {/* eslint-disable-next-line jsx-a11y/label-has-associated-control -- поле и подпись внутри label, текст на уровень глубже, чем ждёт правило */}
+        <label className="flex cursor-pointer items-start gap-2.5">
+          <input
+            type="checkbox"
+            checked={form.marked}
+            onChange={(e) => set({ marked: e.target.checked })}
+            className="mt-0.5 size-4 accent-primary"
+          />
+          <span>
+            <span className="block text-sm">{t("product.marked")}</span>
+            <span className="block text-xs text-muted-foreground">{t("product.markedHint")}</span>
+          </span>
+        </label>
         {sameCode.length > 0 && (
           <p className="text-xs warn-chip">
             {t("product.codeShared", { names: sameCode.map((p) => p.name).join(", ") })}

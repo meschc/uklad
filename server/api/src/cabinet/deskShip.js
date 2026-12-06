@@ -127,7 +127,13 @@ function applyShipRun(data, body, staffRef) {
   };
 }
 
-const WRITES_OFF = new Set(["shortage", "not_packable", "receive_overage", "inventory_short"]);
+const WRITES_OFF = new Set([
+  "shortage",
+  "not_packable",
+  "no_mark",
+  "receive_overage",
+  "inventory_short",
+]);
 /**
  * Переложить найденное в другую тару — то же правило, что в браузере
  * (`src/lib/disputes.ts`, `moveInto`). Нечего или некуда — `null`.

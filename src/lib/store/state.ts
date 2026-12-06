@@ -486,6 +486,13 @@ export interface ReceiveInput {
   discrepancy?: Discrepancy;
   /** Брак: на учёт, спорным «брак» старшему и в карантин (`heldQty`). */
   defect?: boolean;
+  /**
+   * Товар с отметкой «Нужен Честный знак»: полные коды отсканированных штук.
+   * Уходят только на сервер (`deskMarks.js`), в сторе не хранятся.
+   */
+  marks?: string[];
+  /** Сколько штук без кода ЧЗ: спорным «Нет кода ЧЗ» старшему, в карантин. */
+  unmarked?: number;
 }
 
 export interface FulfillmentSlice {

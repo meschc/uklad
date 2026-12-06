@@ -172,7 +172,13 @@ function overageDisputes(shipments, events, known, boxes, existing) {
   }
   return out;
 }
-const WRITE_OFF = new Set(["shortage", "not_packable", "receive_overage", "inventory_short"]);
+const WRITE_OFF = new Set([
+  "shortage",
+  "not_packable",
+  "no_mark",
+  "receive_overage",
+  "inventory_short",
+]);
 
 /**
  * Свести остатки стола. `merged` — запись после остальных правил (заявки и

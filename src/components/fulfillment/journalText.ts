@@ -25,6 +25,8 @@ const REASONS = new Set([
   "time",
   "late",
   "backdated",
+  "mark",
+  "mark_dup",
 ]);
 /** Процессы стола (`ws.station.*`): переход между ними — `station_switch`. */
 const STATIONS = new Set([
@@ -43,6 +45,7 @@ const DISPUTES = new Set([
   "not_in_tote",
   "extra",
   "not_packable",
+  "no_mark",
   "receive_overage",
   "inventory_short",
   "inventory_over",

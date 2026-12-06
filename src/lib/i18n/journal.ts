@@ -138,6 +138,8 @@ export const ru = {
   "journal.reason.time": "Сервер не принял: время не сходится",
   "journal.reason.late": "Сервер не принял: пришло слишком поздно",
   "journal.reason.backdated": "Сервер не принял: задним числом",
+  "journal.reason.mark": "Сервер не принял: код ЧЗ не от этого товара",
+  "journal.reason.mark_dup": "Сервер не принял: этот код ЧЗ уже принят",
 };
 
 export const en: Record<keyof typeof ru, string> = {
@@ -275,4 +277,6 @@ export const en: Record<keyof typeof ru, string> = {
   "journal.reason.time": "Rejected: time does not match",
   "journal.reason.late": "Rejected: arrived too late",
   "journal.reason.backdated": "Rejected: backdated",
+  "journal.reason.mark": "Rejected: marking code is not for this product",
+  "journal.reason.mark_dup": "Rejected: marking code already received",
 };

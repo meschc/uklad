@@ -18,9 +18,11 @@ function heldQty(disputes, boxId, productId) {
   return list(disputes)
     .filter(
       (d) =>
-        // Брак с приёмки или упаковки — тоже карантин до решения старшего.
+        // Брак с приёмки или упаковки и штуки без кода ЧЗ — тоже карантин
+        // до решения старшего.
         ((d.kind === "receive_overage" && typeof d.lineId === "string") ||
-          d.kind === "not_packable") &&
+          d.kind === "not_packable" ||
+          d.kind === "no_mark") &&
         !d.resolution &&
         d.boxId === boxId &&
         d.productId === productId,

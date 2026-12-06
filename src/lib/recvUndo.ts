@@ -1,6 +1,6 @@
 import type { Box, Dispute, ExpectedShipment, ReceivingEvent } from "./types";
 import { frozenBoxes } from "./inventory";
-import { defectDisputeId, overageDisputeId } from "./disputes";
+import { defectDisputeId, noMarkDisputeId, overageDisputeId } from "./disputes";
 
 /**
  * Отмена своего скана приёмки (`recv_undo`, Кирилл 27.11) — те же правила,
@@ -69,7 +69,10 @@ export function planRecvUndo(
   if (shipment?.status === "closed") return { ok: false, problem: "late" };
   const held = (s.disputes ?? []).some(
     (d) =>
-      !d.resolution && (d.id === overageDisputeId(scan.id) || d.id === defectDisputeId(scan.id)),
+      !d.resolution &&
+      [overageDisputeId(scan.id), defectDisputeId(scan.id), noMarkDisputeId(scan.id)].includes(
+        d.id,
+      ),
   );
   if (held) return { ok: false, problem: "disputed" };
   return { ok: true, plan: { scan, box, ...(shipment ? { shipmentId: shipment.id } : {}) } };

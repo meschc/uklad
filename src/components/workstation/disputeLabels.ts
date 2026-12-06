@@ -12,6 +12,7 @@ const KIND_KEY: Record<DisputeKind, MsgKey> = {
   inventory_short: "disputes.kind.inventory_short",
   inventory_over: "disputes.kind.inventory_over",
   op_rejected: "disputes.kind.op_rejected",
+  no_mark: "disputes.kind.no_mark",
 };
 
 /** Подпись вида: «нет на месте» из сборки (`mis-…`) — своей строкой. */

@@ -3,7 +3,7 @@ import { generateBoxBarcode, generatePalletBarcode, labelNumber } from "../barco
 import { EMPTY_RECEIVING, resumeProgress } from "../receiving";
 import { mergeCargo } from "../cargo";
 import { planRecvUndo, takeOut } from "../recvUndo";
-import { defectDisputeId, overageDisputeId, overReceived } from "../disputes";
+import { defectDisputeId, noMarkDisputeId, overageDisputeId, overReceived } from "../disputes";
 import type { Box, Dispute, ExpectedShipment, Pallet, ReceivingEvent } from "../types";
 import type { FulfillmentSlice, SliceCreator } from "./state";
 
@@ -70,7 +70,8 @@ export const createFulfillmentSlice: SliceCreator<FulfillmentSlice> = (set, get)
    * отмена откатывала бы приёмку по частям, а метрики дашборда ловили бы
    * промежуточное состояние.
    */
-  receiveProduct: ({ productId, qty, boxId, shipmentId, lineId, staffId, discrepancy, defect }) => {
+  receiveProduct: (input) => {
+    const { productId, qty, boxId, shipmentId, lineId, staffId, discrepancy, defect } = input;
     const n = Math.max(1, Math.round(qty));
     const event: ReceivingEvent = {
       id: uid("recv"),
@@ -90,35 +91,24 @@ export const createFulfillmentSlice: SliceCreator<FulfillmentSlice> = (set, get)
       .expectedShipments.find((sh) => sh.id === shipmentId)
       ?.lines.find((l) => l.id === lineId && l.productId === productId);
     const over = line ? overReceived(line, n) : 0;
-    const hold: Dispute[] = over
-      ? [
-          {
-            id: overageDisputeId(event.id),
-            kind: "receive_overage",
-            boxId,
-            toteCode: get().boxes.find((b) => b.id === boxId)?.barcode,
-            productId,
-            qty: over,
-            lineId,
-            raisedBy: staffId ?? "manager",
-            raisedAt: event.timestamp,
-          },
-        ]
-      : [];
+    const held = (kind: Dispute["kind"], id: string, count: number): Dispute => ({
+      id,
+      kind,
+      boxId,
+      toteCode: get().boxes.find((b) => b.id === boxId)?.barcode,
+      productId,
+      qty: count,
+      ...(kind === "receive_overage" ? { lineId } : {}),
+      raisedBy: staffId ?? "manager",
+      raisedAt: event.timestamp,
+    });
+    const hold: Dispute[] = over ? [held("receive_overage", overageDisputeId(event.id), over)] : [];
     // Брак — спорным «брак» старшему: штуки на учёте в таре, но в работу не
     // идут, пока он не решит (`heldQty`). То же заводит сервер (`deskReceive.js`).
-    if (defect) {
-      hold.push({
-        id: defectDisputeId(event.id),
-        kind: "not_packable",
-        boxId,
-        toteCode: get().boxes.find((b) => b.id === boxId)?.barcode,
-        productId,
-        qty: n,
-        raisedBy: staffId ?? "manager",
-        raisedAt: event.timestamp,
-      });
-    }
+    if (defect) hold.push(held("not_packable", defectDisputeId(event.id), n));
+    // Штуки без кода ЧЗ — спорным «Нет кода ЧЗ», тоже в карантин (Кирилл 05.12).
+    const unmarked = Math.min(n, Math.max(0, Math.round(input.unmarked ?? 0)));
+    if (!defect && unmarked > 0) hold.push(held("no_mark", noMarkDisputeId(event.id), unmarked));
 
     set((s) => ({
       ...(hold.length ? { disputes: [...(s.disputes ?? []), ...hold] } : {}),

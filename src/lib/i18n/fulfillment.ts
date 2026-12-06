@@ -337,6 +337,20 @@ export const ru = {
   "recv.qty.confirm": "Подтвердить",
   "recv.qty.cancel": "К другому товару",
   "recv.qty.defect": "Брак",
+  "recv.mark.banner": "Обязательная маркировка: сканируйте Честный знак каждой штуки",
+  "recv.mark.label": "Код ЧЗ: штука {n} из {total}",
+  "recv.mark.hint": "Квадратный код DataMatrix на товаре или его этикетке",
+  "recv.mark.none": "Нет кода",
+  "recv.mark.progress": "Коды: {n} · без кода: {none} · всего {total}",
+  "recv.mark.ok": "Код принят",
+  "recv.mark.bad": "Это не код Честного знака — сканируйте квадратный DataMatrix",
+  "recv.mark.noCrypto":
+    "Код без криптохвоста: сканер его обрезал. Пересканируйте или позовите старшего",
+  "recv.mark.foreign": "Код другого товара: GTIN не совпадает со штрихкодом карточки",
+  "recv.mark.noEan":
+    "В карточке нет штрихкода EAN, код не сверить. Нажмите «Нет кода» — решит старший",
+  "recv.mark.dup": "Этот код уже отсканирован",
+  "recv.mark.noneAdded": "{n} шт. без кода ЧЗ → тара {code}. Отложите отдельно, решит старший",
   "recv.undo.start": "Отменить последний скан",
   "recv.undo.done": "Скан отменён: {name} × {n} убрано из тары {code}. Примите верное число заново",
   "recv.undo.missing": "Этот скан уже отменён",
@@ -842,6 +856,21 @@ export const en: Record<keyof typeof ru, string> = {
   "recv.qty.confirm": "Confirm",
   "recv.qty.cancel": "Another product",
   "recv.qty.defect": "Defect",
+  "recv.mark.banner": "Mandatory marking: scan the Chestny Znak code of every unit",
+  "recv.mark.label": "Marking code: unit {n} of {total}",
+  "recv.mark.hint": "Square DataMatrix code on the product or its label",
+  "recv.mark.none": "No code",
+  "recv.mark.progress": "Codes: {n} · no code: {none} · total {total}",
+  "recv.mark.ok": "Code accepted",
+  "recv.mark.bad": "Not a Chestny Znak code — scan the square DataMatrix",
+  "recv.mark.noCrypto":
+    "The code has no crypto tail: the scanner cut it off. Rescan or call the shift lead",
+  "recv.mark.foreign": "Code of another product: GTIN does not match the product barcode",
+  "recv.mark.noEan":
+    "The product card has no EAN barcode, the code cannot be checked. Press “No code” — the shift lead decides",
+  "recv.mark.dup": "This code has already been scanned",
+  "recv.mark.noneAdded":
+    "{n} pcs without a marking code → tote {code}. Set them aside, the shift lead decides",
   "recv.undo.start": "Undo last scan",
   "recv.undo.done":
     "Scan undone: {name} × {n} removed from tote {code}. Receive the right quantity again",
