@@ -8,9 +8,10 @@ import type { StaffEvent } from "./types";
  * последнее действие человека в эти 12 часов — скан, задание, перерыв,
  * простой. Ушёл через 8 часов — оплачено 8, а не 12. Работал дольше 12, не
  * закрыв смену, — оплачено до 12, остальное старший добавляет поправкой.
- * Смену, закрытую самим человеком, не режем, если он закрыл её за работой
- * (последнее действие не раньше чем за 2 ч до закрытия). Закрыл утром
- * вчерашнюю — это забытая смена, она тоже кончается последним действием.
+ * Смену дольше 12 ч, закрытую самим человеком, не режем, только если он
+ * работал всю смену без разрыва больше 2 ч между действиями. Был разрыв
+ * (ушёл домой, утром отсканировал и закрыл) — смена кончается последним
+ * действием перед первым разрывом и не позже 12 ч (замечание «Безопасности»).
  *
  * Конец досчитывается в расчёте и в данные не пишется: поправить его можно
  * только поправкой часов, а не правкой журнала смен. Открытая последняя
@@ -40,19 +41,24 @@ export function withAutoEnds(
     const actions = own.slice(i, k);
     const lastBefore = (t: number) =>
       actions.reduce((m, e) => (e.at <= t && e.at > m ? e.at : m), start);
-    let forgotten: boolean;
+    let end: number | null = null;
     if (stop?.type === "shift_end") {
-      forgotten = stop.at > limit && stop.at - lastBefore(stop.at) > CLOSE_GAP_MS;
+      if (stop.at > limit) {
+        // Первый разрыв больше 2 ч между соседними действиями, считая с начала.
+        const times = [...actions.map((e) => e.at), stop.at];
+        const gap = times.findIndex((t, n) => n > 0 && t - times[n - 1] > CLOSE_GAP_MS);
+        if (gap > 0) end = Math.min(times[gap - 1], lastBefore(limit));
+      }
     } else {
       const until = stop ? stop.at : now;
-      forgotten = until !== undefined && until > limit;
+      if (until !== undefined && until > limit) end = lastBefore(limit);
     }
-    if (forgotten) {
+    if (end !== null) {
       ends.push({
         id: `auto-end-${staffId}-${start}`,
         staffId,
         type: "shift_end",
-        at: lastBefore(limit),
+        at: end,
         auto: true,
       });
     }

@@ -30,12 +30,6 @@ describe("забытая смена", () => {
     expect(workedMs(e, "ivan", 0, 24 * H)).toBe(11.5 * H);
   });
 
-  it("закрыл сам через 14 ч за работой — не режем", () => {
-    const e = [ev("shift_start", 0), ev("pick_scan", 13.5 * H), ev("shift_end", 14 * H)];
-    expect(workedMs(e, "ivan", 0, 24 * H)).toBe(14 * H);
-    expect(autoClosedAt(e, "ivan", 24 * H)).toBeNull();
-  });
-
   it("идущая смена до 12 ч считается до «сейчас», не режется", () => {
     const e = [ev("shift_start", 0)];
     expect(workedMs(e, "ivan", 0, 5 * H)).toBe(5 * H);
@@ -64,7 +58,9 @@ describe("забытая смена", () => {
 
 describe("закрыл утром вчерашнюю смену", () => {
   it("закрытие через 20 ч без работы перед ним — забытая смена, до последнего действия", () => {
-    const e = [ev("shift_start", 0), ev("pick_scan", 9 * H), ev("shift_end", 20 * H)];
+    const e = [ev("shift_start", 0)];
+    for (let h = 1; h <= 9; h++) e.push(ev("pick_scan", h * H));
+    e.push(ev("shift_end", 20 * H));
     expect(workedMs(e, "ivan", 0, 24 * H)).toBe(9 * H);
   });
 });
@@ -72,4 +68,19 @@ describe("закрыл утром вчерашнюю смену", () => {
 it("ушёл на перерыв и не вернулся: смена закрыта, а не «на перерыве»", () => {
   const e = [ev("shift_start", 0), ev("break_start", 4 * H)];
   expect(shiftState(e, "ivan", 20 * H)).toBe("off");
+});
+
+it("ушёл домой, утром один скан и закрыл: конец — последнее действие перед разрывом", () => {
+  // Замечание «Безопасности» к #384: 9:00 → действия до 17:00 → разрыв 16 ч → скан и закрытие.
+  const e = [ev("shift_start", 9 * H)];
+  for (let h = 10; h <= 17; h++) e.push(ev("pick_scan", h * H));
+  e.push(ev("pick_scan", 33 * H), ev("shift_end", 33 * H + 5 * 60_000));
+  expect(workedMs(e, "ivan", 0, 40 * H)).toBe(8 * H);
+});
+
+it("работал без разрывов 14 ч и закрыл сам: не режем", () => {
+  const e = [ev("shift_start", 0)];
+  for (let h = 1; h <= 14; h++) e.push(ev("pick_scan", h * H));
+  e.push(ev("shift_end", 14 * H));
+  expect(workedMs(e, "ivan", 0, 24 * H)).toBe(14 * H);
 });
