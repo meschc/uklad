@@ -397,6 +397,8 @@ export const ru = {
   "disputes.cancel": "Отмена",
   "disputes.noteRequired": "Для правки учёта укажите причину",
   "disputes.selfWriteOff": "Расхождение, которое нашли вы, решает другой старший",
+  "disputes.cardless":
+    "Попросите владельца вписать вашу почту в вашу карточку сотрудника: до этого списать и оприходовать товар нельзя.",
   "disputes.notInTote":
     "В таре меньше, чем нужно списать. Пересчитайте тару: найденное верните, а не списывайте",
   "devices.title": "Устройства",
@@ -1166,6 +1168,8 @@ export const en: Record<keyof typeof ru, string> = {
   "disputes.cancel": "Cancel",
   "disputes.noteRequired": "Enter a reason for the stock adjustment",
   "disputes.selfWriteOff": "A difference you found must be decided by another supervisor",
+  "disputes.cardless":
+    "Ask the owner to add your email to your employee card: until then you can’t write off or book goods.",
   "disputes.notInTote":
     "The tote holds less than you are writing off. Recount it: return what you find instead",
   "devices.title": "Devices",

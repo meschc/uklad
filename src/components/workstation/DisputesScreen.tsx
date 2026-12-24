@@ -66,7 +66,10 @@ export function DisputesScreen({
   query = "",
   inApprovals = false,
   show = "both",
+  cardless = false,
 }: {
+  /** Руководитель без карточки сотрудника: остаток решением не меняет (`isCardless`). */
+  cardless?: boolean;
   /** Что показать: «Подтверждения» делят на вкладки «Ждут решения» и «Решённые». */
   show?: "open" | "done" | "both";
   /** Только эти виды — фильтр страницы «Подтверждения». */
@@ -120,6 +123,11 @@ export function DisputesScreen({
     ? mayWriteOffGoods(session, badgeStaff, onServer)
     : !perms || perms.includes("goods.writeoff");
 
+  // Просить списание можно и без карточки, решать — нет: сервер не отличит
+  // своё спорное от чужого.
+  const locked = (d: Dispute, r: DisputeResolution) =>
+    cardless && !badgeStaff && needsSecondPair(d, r) && (r !== "written_off" || mayWriteOff);
+
   const nameOf = (id?: string) => products.find((p) => p.id === id)?.name ?? "—";
   const who = (id: string) =>
     id === "manager" ? t("disputes.manager") : (staff.find((m) => m.id === id)?.name ?? "—");
@@ -163,6 +171,11 @@ export function DisputesScreen({
           </p>
         )}
       {show !== "done" && <CancelledLooseTable canResolve={canResolve} by={by} />}
+      {show !== "done" &&
+        canResolve &&
+        open.some((d) => mayAdjust(d) && resolutionsFor(d).some((r) => locked(d, r))) && (
+          <p className="mb-4 text-sm text-muted-foreground">{t("disputes.cardless")}</p>
+        )}
       {show === "done" ? null : open.length === 0 ? (
         inApprovals || loose > 0 ? null : (
           <EmptyState
@@ -274,7 +287,7 @@ export function DisputesScreen({
                     ) : (
                       <div className="flex flex-wrap gap-2 md:flex-nowrap">
                         {resolutionsFor(d).map((r) =>
-                          r === "written_off" && d.writeOffRequest ? (
+                          locked(d, r) ? null : r === "written_off" && d.writeOffRequest ? (
                             // Просьба уже есть: начальник подтверждает одним
                             // нажатием (причина — из просьбы), остальным ждать.
                             mayWriteOff && d.writeOffRequest.by !== by ? (

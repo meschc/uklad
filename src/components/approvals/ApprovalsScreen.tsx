@@ -13,6 +13,8 @@ import { TableSearch } from "@/components/ui/data-table";
 import { card } from "@/components/ui/card";
 import { EmbeddedShell } from "@/components/fulfillment/embeddedShell";
 import { DisputesScreen } from "@/components/workstation/DisputesScreen";
+import { useTeam } from "@/components/account/useTeam";
+import { isCardless } from "@/lib/data/teamRepository";
 import type { DisputeKind } from "@/lib/types";
 import { openObjections } from "@/lib/supplyAct";
 import { SellerObjections } from "./SellerObjections";
@@ -69,6 +71,8 @@ export function ApprovalsScreen({
   const perms = useEditor((s) => s.session.permissions);
   const maySwitch = mayDecideSwitch(perms);
   const mayDecide = !perms || perms.includes("goods.decide");
+  // Без своей карточки руководитель товар не списывает (`selfDecision` сервера).
+  const team = useTeam();
   const own = usePendingSwitches(maySwitch && !shared);
   const { items, refresh } = shared ?? own;
   const decide = useCommand(switchRepository.decide);
@@ -79,6 +83,7 @@ export function ApprovalsScreen({
   const [query, setQuery] = useState("");
   const disputes = useEditor((s) => s.disputes);
   const staff = useEditor((s) => s.warehouse.staff);
+  const cardless = isCardless(team.state, staff ?? []);
   const answers = useEditor((s) => s.receivingAnswers);
 
   // Возражения продавцов — с сервера своим опросом; в демо они уже в сторе.
@@ -227,7 +232,13 @@ export function ApprovalsScreen({
           {showSeller && <SellerObjections query={query} canDecide={mayDecide} />}
           {goodsKinds !== null && (
             <EmbeddedShell.Provider value={true}>
-              <DisputesScreen kinds={goodsKinds} query={query} inApprovals show={tab} />
+              <DisputesScreen
+                kinds={goodsKinds}
+                query={query}
+                inApprovals
+                show={tab}
+                cardless={cardless}
+              />
             </EmbeddedShell.Provider>
           )}
         </>
