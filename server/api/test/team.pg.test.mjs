@@ -1144,7 +1144,10 @@ test(
       warehouse: {
         id: WH,
         name: "Склад",
-        staff: [{ id: "s1", name: "Иван" }],
+        staff: [
+          { id: "s1", name: "Иван" },
+          { id: "s-chief", name: "Начальник" },
+        ],
         floors: [{ id: "f1" }],
         partners: [{ id: "ptr-a", name: "Ромашка" }],
       },
@@ -1171,7 +1174,10 @@ test(
       body: { version: await version(boss), format: 8, data },
     });
     assert.equal(put.status, 200, JSON.stringify(put.json));
-    const chief = await join(boss, "chief-root@example.com", r["Начальник склада"]);
+    // Со своей карточкой: без неё начальник чужую оплату не правит (`payCardless`).
+    const chief = await join(boss, "chief-root@example.com", r["Начальник склада"], {
+      staffRef: "s-chief",
+    });
     const seen = (await call("GET", "/api/cabinet/snapshot", chief)).json.snapshot.data;
     assert.deepEqual(
       seen.staffEvents.map((x) => x.id),
