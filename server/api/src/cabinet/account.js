@@ -5,7 +5,8 @@
  * (`server/db/migrations/009`). Подтверждается паролем: открытая на чужом
  * компьютере вкладка не должна стирать компанию одним нажатием. Все сессии
  * гаснут сразу, на почту уходит письмо с датой; вернуться и отменить можно,
- * войдя паролем. Через 30 дней аккаунт обезличивается (`auth.purge_deleted`).
+ * войдя паролем. Через 30 дней аккаунт обезличивается (`auth.purge_deleted`),
+ * а компания без руководителя стирается целиком (`auth.erase_closed_orgs`, 078).
  *
  * Маршруты:
  *   GET  /api/auth/account                  — почта, дата удаления, сколько других сессий
@@ -237,12 +238,30 @@ function createAccount({ pool, auth, send, cfg, log }) {
     return true;
   }
 
-  // Ежесуточно, вместе с уборкой сессий: истёкшие 30 дней — обезличить.
-  const purge = () =>
-    pool
-      .query(`SELECT auth.purge_deleted() AS n`)
-      .then(({ rows }) => rows[0].n && log.info?.(`[uklad] обезличено аккаунтов: ${rows[0].n}`))
-      .catch((e) => log.error("[uklad] удаление аккаунтов:", e.message));
+  /**
+   * Ежесуточно, вместе с уборкой сессий: истёкшие 30 дней — обезличить, а
+   * закрытые при этом компании — стереть целиком (миграция 078). Двумя
+   * запросами, то есть двумя транзакциями: закрытие видно всем раньше, чем
+   * начнётся стирание. Стирание идёт, даже если первый шаг упал: в очереди
+   * могут ждать компании с прошлой ночи.
+   */
+  async function purge() {
+    try {
+      const { rows } = await pool.query(`SELECT auth.purge_deleted() AS n`);
+      if (rows[0].n) log.info?.(`[uklad] обезличено аккаунтов: ${rows[0].n}`);
+    } catch (e) {
+      log.error("[uklad] удаление аккаунтов:", e.message);
+    }
+    try {
+      const { rows } = await pool.query(`SELECT * FROM auth.erase_closed_orgs()`);
+      for (const r of rows) {
+        if (r.error) log.error(`[uklad] компания ${r.org_id} не стёрта:`, r.error);
+        else log.info?.(`[uklad] компания ${r.org_id} стёрта`);
+      }
+    } catch (e) {
+      log.error("[uklad] стирание компаний:", e.message);
+    }
+  }
 
   return { handle, purge };
 }
