@@ -289,7 +289,8 @@ export const ru = {
     "Это руководитель другого склада. Подтвердите руководителем этого склада или владельцем компании.",
   "ws.kiosk.unbind": "Отвязать устройство",
   "ws.kiosk.unbindHint": "Отсканируйте бейдж руководителя",
-  "ws.kiosk.unbindHintServer": "Отсканируйте бейдж старшего или войдите паролем руководителя",
+  "ws.kiosk.unbindHintServer":
+    "Бейдж старшего отвяжет устройство, пароль руководителя сразу откроет и кабинет",
   "ws.device.queueNotEmpty": "Работа ещё отправляется на сервер. Подождите и повторите",
   "ws.kiosk.cancel": "Отмена",
   "disputes.title": "Спорные",
@@ -1055,7 +1056,8 @@ export const en: Record<keyof typeof ru, string> = {
     "This is a manager of another warehouse. Confirm with a manager of this warehouse or the company owner.",
   "ws.kiosk.unbind": "Unbind device",
   "ws.kiosk.unbindHint": "Scan a manager's badge",
-  "ws.kiosk.unbindHintServer": "Scan a senior's badge or use a manager's password",
+  "ws.kiosk.unbindHintServer":
+    "A senior's badge unbinds the device; a manager's password also opens the workspace",
   "ws.device.queueNotEmpty": "Work is still being sent to the server. Wait and try again",
   "ws.kiosk.cancel": "Cancel",
   "disputes.title": "Disputes",

@@ -239,6 +239,7 @@ export const ru = {
   "sync.err.noWarehouse":
     "Руководитель ещё не назначил вам склад. Попросите его открыть вашу карточку в «Персонале» и сохранить.",
   "profile.logoutConfirm": "Выйти и стереть",
+  "login.deskUnbound": "Устройство отвязано. Войдите, чтобы открыть кабинет",
   "login.loggedOutOffline":
     "Вы вышли на этом устройстве, но сервер не ответил: там сессия ещё жива. Если компьютер чужой, войдите и выйдите снова, когда появится связь.",
   "login.newPassword": "Новый пароль",
@@ -618,6 +619,7 @@ export const en: Record<keyof typeof ru, string> = {
   "sync.err.noWarehouse":
     "Your manager hasn't assigned you a warehouse yet. Ask them to open your card in Staff and save it.",
   "profile.logoutConfirm": "Sign out and erase",
+  "login.deskUnbound": "The device is unbound. Sign in to open the workspace",
   "login.loggedOutOffline":
     "You're signed out on this device, but the server didn't respond, so the session is still alive there. On a shared computer, sign in and out again once you're back online.",
   "login.newPassword": "New password",

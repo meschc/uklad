@@ -208,7 +208,8 @@ describe("workstationRepository: стол с пропуском на серве�
     );
     expect((await repo.unbindDevice("UK-STF-BBBBBBBBBBBBBBBBBBBBBB")).ok).toBe(true);
     expect(port.get().revokeDevice).toHaveBeenCalledWith("dev-1");
-    expect(port.get().sessionLost).toHaveBeenCalled();
+    // С пометкой «отвязан», но без почты: бейдж — не вход.
+    expect(port.get().sessionLost).toHaveBeenCalledWith({});
   });
 
   it("неотправленная работа в очереди — отвязать нельзя, сервер не спрашиваем", async () => {
@@ -239,7 +240,7 @@ describe("workstationRepository: стол с пропуском на серве�
     expect((await repo.unbindDeviceByPassword("Boss@sklad.ru", "пароль")).ok).toBe(true);
     expect(port.get().revokeDevice).toHaveBeenCalledWith("dev-1");
     // Сервер открыл вход: экран входа узнает руководителя без второго пароля.
-    expect(port.get().sessionLost).toHaveBeenCalledWith("boss@sklad.ru");
+    expect(port.get().sessionLost).toHaveBeenCalledWith({ email: "boss@sklad.ru" });
   });
 
   it("отвязка паролем при неотправленной работе — сервер не спрашиваем", async () => {
