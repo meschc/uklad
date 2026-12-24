@@ -117,7 +117,9 @@ test(
     });
     assert.equal(wrong.status, 403);
 
-    const del = await call("/api/auth/account/delete", { ...a, body: { password: PW } });
+    const ip = "10.0.2.7";
+    const del = await call("/api/auth/account/delete", { ...a, ip, body: { password: PW } });
+    assert.equal(del.status, 200);
     assert.equal(del.status, 200);
     const days = (Date.parse(del.json.deleteAt) - Date.now()) / 86_400_000;
     assert.ok(days > 29.9 && days <= 30, `через 30 дней, а не ${days}`);
@@ -244,32 +246,46 @@ test("руководитель ушёл: бейдж-сотрудники стё�
   assert.equal(org.rows[0].name, "Удалённая компания");
 });
 
-test("есть другой руководитель с паролем — компания живёт", { skip: SKIP }, async () => {
-  const a = await owner("del-e@sklad.ru", "10.0.2.7");
-  await owner("del-f@sklad.ru", "10.0.2.7");
-  const other = await db.root.query(`SELECT id FROM auth.accounts WHERE email = 'del-f@sklad.ru'`);
-  await db.root.query(
-    `INSERT INTO uklad.members (org_id, account_id, role_id, display_name, status)
+test(
+  "остался начальник склада: видит дату, через 30 дней компания стёрта",
+  { skip: SKIP },
+  async () => {
+    const a = await owner("del-e@sklad.ru", "10.0.2.7");
+    await owner("del-f@sklad.ru", "10.0.2.7");
+    const other = await db.root.query(
+      `SELECT id FROM auth.accounts WHERE email = 'del-f@sklad.ru'`,
+    );
+    await db.root.query(
+      `INSERT INTO uklad.members (org_id, account_id, role_id, display_name, status)
      VALUES ($1, $2, $3, 'Пётр', 'active')`,
-    [a.org, other.rows[0].id, await role(a.org, "Начальник склада")],
-  );
-  await call("/api/cabinet/snapshot", {
-    ...a,
-    body: { version: 0, format: 8, data: { warehouse: { id: "wh", name: "живой" } } },
-  });
-  await call("/api/auth/account/delete", { ...a, body: { password: PW } });
-  await expire("del-e@sklad.ru");
-  await account.purge();
-  const org = await db.root.query(`SELECT deleted_at FROM uklad.orgs WHERE id = $1`, [a.org]);
-  assert.equal(org.rows[0].deleted_at, null);
-  const snap = await db.root.query(`SELECT 1 FROM uklad.cabinet_snapshots WHERE org_id = $1`, [
-    a.org,
-  ]);
-  assert.equal(snap.rows.length, 1);
-});
+      [a.org, other.rows[0].id, await role(a.org, "Начальник склада")],
+    );
+    await call("/api/cabinet/snapshot", {
+      ...a,
+      body: { version: 0, format: 8, data: { warehouse: { id: "wh", name: "живой" } } },
+    });
+    const chief = await login("del-f@sklad.ru", "10.0.2.7");
+    const before = await call("/api/auth/account", chief);
+    assert.equal(before.json.companyDeleteAt, null, JSON.stringify(before));
+    const ip = "10.0.2.7";
+    const del = await call("/api/auth/account/delete", { ...a, ip, body: { password: PW } });
+    assert.equal(del.status, 200);
+    const info = (await call("/api/auth/account", chief)).json;
+    assert.equal(info.companyDeleteAt, del.json.deleteAt);
+    assert.equal(info.deleteAt, null, "сам начальник ничего не удалял");
+    await expire("del-e@sklad.ru");
+    await purgeAndErase();
+    const org = await db.root.query(`SELECT deleted_at FROM uklad.orgs WHERE id = $1`, [a.org]);
+    assert.ok(org.rows[0].deleted_at);
+    const snap = await db.root.query(`SELECT 1 FROM uklad.cabinet_snapshots WHERE org_id = $1`, [
+      a.org,
+    ]);
+    assert.equal(snap.rows.length, 0);
+  },
+);
 
 test(
-  "оба руководителя удаляются: компания ждёт второго, он успевает передумать",
+  "оба владельца удаляются: компания ждёт второго, он успевает передумать",
   { skip: SKIP },
   async () => {
     const a = await owner("del-h@sklad.ru", "10.0.2.8");
@@ -278,7 +294,7 @@ test(
     await db.root.query(
       `INSERT INTO uklad.members (org_id, account_id, role_id, display_name, status)
      VALUES ($1, $2, $3, 'Пётр', 'active')`,
-      [a.org, bAcc.rows[0].id, await role(a.org, "Начальник склада")],
+      [a.org, bAcc.rows[0].id, await role(a.org, "Владелец")],
     );
     await call("/api/auth/account/delete", { ...a, body: { password: PW } });
     await call("/api/auth/account/delete", { ...b, body: { password: PW } });

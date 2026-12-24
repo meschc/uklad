@@ -45,6 +45,18 @@ function setup({ trialUntil, kind = "warehouse", period = "month" } = {}) {
   return { db, store, invoices, id, letters };
 }
 
+test("компании удалённой или уходящей счёт не выставить ни обходом, ни кнопкой", async () => {
+  const { store, invoices, id, letters } = setup({ trialUntil: "2026-11-15T20:59:59.999Z" });
+  store.updateAccount(id, { org_id: "org-1" }, new Date());
+  await invoices.markLeaving(async (orgs) => orgs);
+  assert.deepEqual(await invoices.issueDue("2026-11-10T10:00:00.000Z"), []);
+  assert.match(invoices.issue(store.account(id), "2026-11-10T10:00:00.000Z").error, /удал/);
+  assert.equal(letters.length, 0);
+  // Владелец передумал — следующий обход выставит счёт.
+  await invoices.markLeaving(async () => []);
+  assert.equal((await invoices.issueDue("2026-11-10T11:00:00.000Z")).length, 1);
+});
+
 test("без реквизитов счета не выставляются", () => {
   assert.equal(readPayee({ ...PAYEE, PAYEE_BIK: " " }), null);
 });

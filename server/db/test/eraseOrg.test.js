@@ -41,7 +41,8 @@ const tables = async () =>
 
 const role = (org, boss) =>
   id(
-    `SELECT id FROM uklad.roles WHERE org_id = $1 AND ('staff.manage' = ANY (permissions)) = $2
+    `SELECT id FROM uklad.roles WHERE org_id = $1 AND ('org.manage' = ANY (permissions)) = $2
+       AND ($2 OR NOT 'staff.manage' = ANY (permissions))
      ORDER BY created_at, id LIMIT 1`,
     [org, boss],
   );
@@ -465,6 +466,95 @@ test("выключенный второй руководитель не держ
   await ask(a.boss, 31);
   assert.deepEqual(await night(), [{ org_id: a.org, error: null }]);
   assert.deepEqual(await traces("metkak"), []);
+});
+
+/** Начальник склада: руководит людьми, но компанией не владеет. */
+async function manager(org, email) {
+  const acc = await account(email);
+  await enter(org);
+  await db.root.query(
+    `INSERT INTO uklad.members (org_id, account_id, role_id, display_name, status)
+     SELECT $1, $2, id, 'Начальник', 'active' FROM uklad.roles
+     WHERE org_id = $1 AND name = 'Начальник склада' LIMIT 1`,
+    [org, acc],
+  );
+  return acc;
+}
+const due = async () => (await db.notifier.query(`SELECT * FROM auth.leaving_due(100)`)).rows;
+const noticed = (r) =>
+  db.notifier.query(
+    `SELECT auth.leaving_noticed(account_id, leaves_at, step) FROM auth.leaving_due(100)
+     WHERE account_id = $1`,
+    [r.account_id],
+  );
+
+test("владелец ушёл, начальник склада остался: предупреждён трижды, компания стёрта", async () => {
+  const a = await fill("metkap");
+  const boss = await manager(a.org, "chief@metkap.ru");
+  assert.deepEqual(await due(), [], "никто не уходит — писем нет");
+  for (const [days, step] of [
+    [0, 1],
+    [24, 2],
+    [29.5, 3],
+  ]) {
+    await db.root.query(
+      `UPDATE auth.accounts SET delete_requested_at = now() - $2::float8 * interval '1 day'
+       WHERE id = $1`,
+      [a.boss, days],
+    );
+    const [r, ...rest] = await due();
+    assert.deepEqual([r.account_id, r.email, r.step], [boss, "chief@metkap.ru", step]);
+    assert.deepEqual(rest, [], "кладовщику и владельцу не пишем");
+    await noticed(r);
+    assert.deepEqual(await due(), [], "второй раз о том же не пишем");
+  }
+  await ask(a.boss, 31);
+  assert.deepEqual(await night(), [{ org_id: a.org, error: null }]);
+  assert.deepEqual(await traces("metkap"), []);
+});
+
+test("владелец передумал: писем больше нет; начальник уходит сам — компания живёт", async () => {
+  const a = await fill("metkaq");
+  const chief = await manager(a.org, "chief@metkaq.ru");
+  await ask(a.boss, 1);
+  assert.equal((await due()).length, 1);
+  await db.root.query(`UPDATE auth.accounts SET delete_requested_at = NULL WHERE id = $1`, [
+    a.boss,
+  ]);
+  assert.deepEqual(await due(), []);
+  await ask(chief, 31);
+  assert.deepEqual(await night(), []);
+  assert.ok(await count("uklad.products", a));
+});
+
+test("второй владелец держит компанию, пока не уйдёт сам", async () => {
+  const a = await fill("metkar");
+  const second = await account("second@metkar.ru");
+  await member(a.org, second, "Второй");
+  await manager(a.org, "chief@metkar.ru");
+  await ask(a.boss, 31);
+  assert.deepEqual(await due(), []);
+  assert.deepEqual(await night(), []);
+  await ask(second, 2);
+  assert.equal((await due()).length, 1);
+  await ask(second, 31);
+  assert.deepEqual(await night(), [{ org_id: a.org, error: null }]);
+});
+
+test("счета: уходящие и стёртые компании названы, живые — нет", async () => {
+  const live = await fill("metkas");
+  const leaving = await fill("metkat");
+  const gone = await fill("metkau");
+  await ask(gone.boss, 31);
+  await night();
+  await ask(leaving.boss, 1);
+  const { rows } = await db.pool.query(`SELECT auth.leaving_orgs($1::uuid[]) AS id`, [
+    [live.org, leaving.org, gone.org],
+  ]);
+  assert.deepEqual(rows.map((r) => r.id).sort(), [leaving.org, gone.org].sort());
+  // Почты начальников и список уходящих приложению не выданы.
+  await assert.rejects(db.pool.query(`SELECT * FROM auth.leaving_due(1)`), /permission denied/);
+  await assert.rejects(db.pool.query(`SELECT * FROM auth.leaving_managers()`), /permission denied/);
 });
 
 test("сброс пароля до подтверждения почты: старая компания стёрта, аккаунт жив", async () => {

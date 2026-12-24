@@ -160,6 +160,9 @@ function adminStore(db) {
     // Разница за смену тарифа, ₽ (плюс — доплата, минус — зачёт): уходит в
     // следующий счёт одной строкой и обнуляется (`invoices.issue`).
     tariff_adjust: "INTEGER NOT NULL DEFAULT 0",
+    // Компания удалена или её владелец назначил удаление: счета ей не
+    // выставляем. Обновляет обход счетов (`invoices.markLeaving`).
+    leaving: "INTEGER NOT NULL DEFAULT 0",
   });
   // Таблицы заявок создаёт db.js; в тестах админки их может не быть.
   const hasLeads = db.prepare(`SELECT 1 FROM sqlite_master WHERE name = 'leads'`).get();

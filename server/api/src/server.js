@@ -722,10 +722,16 @@ function main() {
     const payee = readPayee(process.env);
     if (!payee) console.log("[uklad] счета не выставляются: не заданы реквизиты PAYEE_*");
     const invoices = createInvoices({ db: db.raw, payee, send: mail.sendTo });
+    const leavingOrgs = async (orgs) =>
+      (await pool.query(`SELECT auth.leaving_orgs($1::uuid[]) AS id`, [orgs])).rows.map(
+        (r) => r.id,
+      );
     // Раз в час: кому до конца срока 7 дней, выставить счёт и отправить письмом.
+    // База кабинета не ответила — обход пропускаем: лучше счёт через час, чем
+    // счёт удалённой компании.
     const billRound = () =>
-      invoices
-        .issueDue(new Date().toISOString())
+      (pool ? invoices.markLeaving(leavingOrgs) : Promise.resolve())
+        .then(() => invoices.issueDue(new Date().toISOString()))
         .then((made) => made.length && console.log(`[uklad] выставлено счетов: ${made.length}`))
         .catch((e) => console.error("[uklad] обход счетов:", e.message));
     billRound();
