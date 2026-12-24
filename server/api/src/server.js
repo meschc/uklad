@@ -597,7 +597,9 @@ function main() {
     const { createAccount } = require("./cabinet/account");
     const account = createAccount({ pool, auth, send, cfg, log: console });
     account.purge();
-    setInterval(account.purge, DAY_MS).unref();
+    // Раз в час, а не в сутки: закрытая компания ждёт стирания час, и обещанные
+    // 30 дней не должны превращаться в 31.
+    setInterval(account.purge, DAY_MS / 24).unref();
     const { createSnapshot } = require("./cabinet/snapshot");
     // Лимиты тарифа и неоплата (planLimits): склады, сотрудники, продавцы.
     const { createPlanLimits } = require("./cabinet/planLimits");

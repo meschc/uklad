@@ -1,6 +1,6 @@
 // Удаление аккаунта (миграция 009): только с паролем, все сессии гаснут,
 // войти и отменить можно 30 дней, потом аккаунт обезличивается, а компания
-// без людей гаснет вместе со снимком. Выход на других устройствах.
+// без людей стирается (целиком — `server/db/test/eraseOrg.test.js`). Выход на других устройствах.
 /* global process, fetch, setTimeout */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -137,6 +137,15 @@ test(
   },
 );
 
+/** Закрыть и, как через час, стереть: компания ждёт в очереди не меньше часа (078). */
+async function purgeAndErase() {
+  await account.purge();
+  await db.root.query(
+    `UPDATE auth.org_erasures SET closed_at = closed_at - interval '2 hours' WHERE erased_at IS NULL`,
+  );
+  await account.purge();
+}
+
 test(
   "через 30 дней аккаунт обезличен, компания без людей гаснет со снимком",
   { skip: SKIP },
@@ -164,7 +173,7 @@ test(
     await db.root.query(
       `UPDATE auth.accounts SET delete_requested_at = now() - interval '31 days' WHERE email = 'del-b@sklad.ru'`,
     );
-    await account.purge();
+    await purgeAndErase();
     acc = await db.root.query(`SELECT email FROM auth.accounts WHERE email = 'del-b@sklad.ru'`);
     assert.equal(acc.rows.length, 0, "почты больше нет");
     const org = await db.root.query(`SELECT deleted_at FROM uklad.orgs WHERE id = $1`, [a.org]);
@@ -218,29 +227,22 @@ const expire = (email) =>
     [email],
   );
 
-test(
-  "руководитель ушёл: бейдж-сотрудники обезличены, компания погашена",
-  { skip: SKIP },
-  async () => {
-    const a = await owner("del-d@sklad.ru", "10.0.2.6");
-    const { rows } = await db.root.query(
-      `INSERT INTO uklad.members (org_id, role_id, display_name, status)
+test("руководитель ушёл: бейдж-сотрудники стёрты вместе с компанией", { skip: SKIP }, async () => {
+  const a = await owner("del-d@sklad.ru", "10.0.2.6");
+  const { rows } = await db.root.query(
+    `INSERT INTO uklad.members (org_id, role_id, display_name, status)
      VALUES ($1, $2, 'Иван', 'active') RETURNING id`,
-      [a.org, await role(a.org, "Кладовщик / оператор")],
-    );
-    await call("/api/auth/account/delete", { ...a, body: { password: PW } });
-    await expire("del-d@sklad.ru");
-    await account.purge();
-    const m = await db.root.query(
-      `SELECT display_name, deleted_at FROM uklad.members WHERE id = $1`,
-      [rows[0].id],
-    );
-    assert.equal(m.rows[0].display_name, null);
-    assert.ok(m.rows[0].deleted_at);
-    const org = await db.root.query(`SELECT deleted_at FROM uklad.orgs WHERE id = $1`, [a.org]);
-    assert.ok(org.rows[0].deleted_at);
-  },
-);
+    [a.org, await role(a.org, "Кладовщик / оператор")],
+  );
+  await call("/api/auth/account/delete", { ...a, body: { password: PW } });
+  await expire("del-d@sklad.ru");
+  await purgeAndErase();
+  const m = await db.root.query(`SELECT 1 FROM uklad.members WHERE id = $1`, [rows[0].id]);
+  assert.equal(m.rows.length, 0);
+  const org = await db.root.query(`SELECT name, deleted_at FROM uklad.orgs WHERE id = $1`, [a.org]);
+  assert.ok(org.rows[0].deleted_at);
+  assert.equal(org.rows[0].name, "Удалённая компания");
+});
 
 test("есть другой руководитель с паролем — компания живёт", { skip: SKIP }, async () => {
   const a = await owner("del-e@sklad.ru", "10.0.2.7");

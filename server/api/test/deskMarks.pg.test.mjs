@@ -152,6 +152,8 @@ test("коды ЧЗ: удаление компании по 152-ФЗ стира�
      WHERE email = 'marks-purge@sklad.ru'`,
   );
   await db.root.query(`SELECT auth.purge_deleted()`);
+  await db.root.query(`UPDATE auth.org_erasures SET closed_at = closed_at - interval '2 hours'`);
+  await db.root.query(`SELECT auth.erase_closed_orgs()`);
   assert.equal(await count(), 0);
   // А роль приложения коды удалять по-прежнему не может.
   const grants = await db.root.query(
