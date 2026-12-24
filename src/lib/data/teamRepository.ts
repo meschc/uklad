@@ -68,6 +68,17 @@ export interface TeamState {
   deskRoles: Record<string, string>;
 }
 
+/**
+ * Руководитель, не привязанный к карточке сотрудника (или её удалили): оплату
+ * людей сервер ему не даёт (`ownPay` в `fourEyes.js`) — не знает, какая
+ * карточка его. Владельца это не касается. Команды нет (демо) — не касается.
+ */
+export function isCardless(team: TeamState | null, staff: { id: string }[]): boolean {
+  if (!team || team.myPermissions.includes(OWNER_PERM)) return false;
+  const ref = team.members.find((m) => m.id === team.me)?.staffRef;
+  return !ref || !staff.some((m) => m.id === ref);
+}
+
 /** Роль «Продавец» (миграция 039): по умолчанию и без прав. */
 const isSellerRole = (r: TeamRole) =>
   r.builtIn && r.name === "Продавец" && r.permissions.length === 0;

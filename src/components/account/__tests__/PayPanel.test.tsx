@@ -49,6 +49,15 @@ describe("панель оплаты: свою оплату не правят", (
     expect(screen.queryByRole("button", { name: "Добавить" })).toBeNull();
   });
 
+  test("руководитель без карточки — чужую оплату тоже не правит", () => {
+    setup();
+    render(
+      <PayPanel row={row("ivan")} from={0} to={Date.now()} canEdit cardless onClose={() => {}} />,
+    );
+    expect(screen.getByText(/Попросите владельца вписать вашу почту/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Добавить" })).toBeNull();
+  });
+
   test("чужая строка — форма с видом «Часы»", () => {
     setup();
     render(<PayPanel row={row("ivan")} from={0} to={Date.now()} canEdit onClose={() => {}} />);
