@@ -25,7 +25,9 @@ const { AccountDataSection } = await import("../AccountDataSection");
 
 beforeEach(() => {
   leave.mockReset();
-  repo.info.mockResolvedValue(ok({ email: "a@b.ru", deleteAt: null, otherSessions: 2 }));
+  repo.info.mockResolvedValue(
+    ok({ email: "a@b.ru", deleteAt: null, companyDeleteAt: null, otherSessions: 2 }),
+  );
   repo.revokeOthers.mockResolvedValue(ok(2));
 });
 
@@ -60,7 +62,7 @@ describe("Безопасность и данные", () => {
     render(<AccountDataSection />);
     expect(screen.getByText("Проверяем…")).toBeTruthy();
     expect(screen.queryByText("Только это устройство")).toBeNull();
-    answer(ok({ email: "a@b.ru", deleteAt: null, otherSessions: 1 }));
+    answer(ok({ email: "a@b.ru", deleteAt: null, companyDeleteAt: null, otherSessions: 1 }));
     expect(await screen.findByText("Ещё устройств со входом: 1")).toBeTruthy();
   });
 

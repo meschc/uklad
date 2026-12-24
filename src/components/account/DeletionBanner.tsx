@@ -1,42 +1,72 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
-import { accountRepository } from "@/lib/data/accountRepository";
+import { accountRepository, type AccountInfo } from "@/lib/data/accountRepository";
 import { useEditor } from "@/lib/store";
 import { useCommand } from "@/lib/useCommand";
 import { useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { card } from "@/components/ui/card";
+import { downloadBackup } from "./backupDownload";
 
 /**
- * Аккаунт назначен к удалению, а человек вошёл снова — первым делом на
- * главной говорим, когда его сотрут, и даём отменить одной кнопкой. Так
- * устроено у Google и Telegram: вход в срок не отменяет удаление сам, решает
- * человек.
+ * Первым делом на главной — о назначенном удалении.
+ *
+ * Своём: человек вошёл снова — говорим, когда его сотрут, и даём отменить
+ * одной кнопкой. Так устроено у Google и Telegram: вход в срок не отменяет
+ * удаление сам, решает человек.
+ *
+ * Компании: её удаляет владелец, а начальник склада работает дальше. Письмо
+ * могло потеряться, поэтому дата и архив — здесь же.
  */
 export function DeletionBanner() {
   const t = useT();
   const server = useEditor((s) => s.session.source === "server");
-  const [deleteAt, setDeleteAt] = useState<string | null>(null);
+  const [info, setInfo] = useState<AccountInfo | null>(null);
   const restore = useCommand(accountRepository.restore);
+  const download = useCommand(downloadBackup);
 
   useEffect(() => {
     if (!server) return;
     void accountRepository.info().then((res) => {
-      if (res.ok && res.data) setDeleteAt(res.data.deleteAt);
+      if (res.ok) setInfo(res.data);
     });
   }, [server]);
 
-  if (!deleteAt) return null;
-  const date = new Date(deleteAt).toLocaleDateString(t.lang, {
-    day: "numeric",
-    month: "long",
-  });
+  const day = (iso: string) =>
+    new Date(iso).toLocaleDateString(t.lang, { day: "numeric", month: "long" });
 
   const onRestore = async () => {
     const res = await restore.run();
-    if (res.ok) setDeleteAt(null);
+    if (res.ok) setInfo((i) => (i ? { ...i, deleteAt: null } : i));
   };
 
+  return (
+    <>
+      {info?.deleteAt && (
+        <Notice
+          title={t("account.banner.title", { date: day(info.deleteAt) })}
+          body={restore.error ? t(restore.error) : t("account.banner.body")}
+        >
+          <Button size="sm" disabled={restore.pending} onClick={onRestore}>
+            {t("account.banner.restore")}
+          </Button>
+        </Notice>
+      )}
+      {info?.companyDeleteAt && (
+        <Notice
+          title={t("account.leaving.title", { date: day(info.companyDeleteAt) })}
+          body={download.error ? t(download.error) : t("account.leaving.body")}
+        >
+          <Button size="sm" disabled={download.pending} onClick={() => void download.run()}>
+            {t("account.exportButton")}
+          </Button>
+        </Notice>
+      )}
+    </>
+  );
+}
+
+function Notice(props: { title: string; body: string; children: React.ReactNode }) {
   return (
     <div
       role="alert"
@@ -46,14 +76,10 @@ export function DeletionBanner() {
     >
       <AlertTriangle className="size-5 shrink-0 text-destructive" />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold">{t("account.banner.title", { date })}</p>
-        <p className="text-xs text-muted-foreground">
-          {restore.error ? t(restore.error) : t("account.banner.body")}
-        </p>
+        <p className="text-sm font-semibold">{props.title}</p>
+        <p className="text-xs text-muted-foreground">{props.body}</p>
       </div>
-      <Button size="sm" disabled={restore.pending} onClick={onRestore}>
-        {t("account.banner.restore")}
-      </Button>
+      {props.children}
     </div>
   );
 }

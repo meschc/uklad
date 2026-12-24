@@ -27,7 +27,9 @@
  * нет. Текст и имя видны в кабинете; уведомление браузера — на своём
  * экране, его показ текста настраивается в профиле (`notify_preview`).
  */
-/* global module, setInterval */
+/* global require, module, setInterval, URL */
+/* eslint-disable @typescript-eslint/no-require-imports */
+const { companyLeavesLetter } = require("./letters");
 
 const TELEGRAM = { minAge: "1 minute", quiet: "0 seconds", every: 30_000 };
 const EMAIL = { minAge: "1 hour", quiet: "6 hours", every: 5 * 60_000 };
@@ -117,6 +119,35 @@ function createNotifier({ pool, telegram, mail, appUrl, log }) {
     return sent;
   }
 
+  /**
+   * Владелец удаляет компанию — письма начальникам склада: сразу, за неделю и
+   * за день (миграция 079). Не ушло — следующий проход попробует снова.
+   */
+  async function tickLeaving() {
+    if (!mail) return 0;
+    const { rows } = await pool.query(
+      `SELECT *, leaves_at::text AS leaves_exact FROM auth.leaving_due($1)`,
+      [BATCH],
+    );
+    let sent = 0;
+    for (const r of rows) {
+      try {
+        const letter = companyLeavesLetter(new Date(r.leaves_at), r.step, new URL(appUrl).origin);
+        await mail.sendTo({ to: r.email, ...letter });
+      } catch (err) {
+        log.error("[uklad] письмо об удалении компании:", err.message);
+        continue;
+      }
+      await pool.query(`SELECT auth.leaving_noticed($1, $2, $3::smallint)`, [
+        r.account_id,
+        r.leaves_exact,
+        r.step,
+      ]);
+      sent++;
+    }
+    return sent;
+  }
+
   /** Проходы по таймеру. Следующий не начинается, пока не кончился прежний. */
   function start() {
     const every = (fn, ms) => {
@@ -135,10 +166,11 @@ function createNotifier({ pool, telegram, mail, appUrl, log }) {
     };
     every(tickTelegram, TELEGRAM.every);
     every(tickEmail, EMAIL.every);
+    every(tickLeaving, EMAIL.every);
     every(() => pool.query(`SELECT auth.chat_purge()`), 86_400_000);
   }
 
-  return { tickTelegram, tickEmail, start };
+  return { tickTelegram, tickEmail, tickLeaving, start };
 }
 
 module.exports = { createNotifier, telegramText, emailLetter };

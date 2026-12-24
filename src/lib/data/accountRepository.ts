@@ -6,6 +6,8 @@ export interface AccountInfo {
   email: string;
   /** Когда аккаунт сотрут; `null` — удаление не назначено. */
   deleteAt: string | null;
+  /** Начальнику склада: когда сотрут компанию, потому что её удаляет владелец. */
+  companyDeleteAt: string | null;
   /** Открытых сессий на других устройствах. */
   otherSessions: number;
 }
@@ -27,6 +29,7 @@ export const accountRepository = {
     return ok({
       email: String(body.email ?? ""),
       deleteAt: typeof body.deleteAt === "string" ? body.deleteAt : null,
+      companyDeleteAt: typeof body.companyDeleteAt === "string" ? body.companyDeleteAt : null,
       otherSessions: typeof body.otherSessions === "number" ? body.otherSessions : 0,
     });
   },

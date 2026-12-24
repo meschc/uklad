@@ -155,13 +155,19 @@ function createInvoices({ db, payee = null, send = null, log = console }) {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     forPeriod: db.prepare(`SELECT 1 FROM invoices WHERE account_id = ? AND period_from = ?`),
-    unsent: db.prepare(`SELECT * FROM invoices WHERE status = 'issued' AND sent_at IS NULL`),
+    unsent: db.prepare(
+      `SELECT i.* FROM invoices i JOIN accounts a ON a.id = i.account_id
+       WHERE i.status = 'issued' AND i.sent_at IS NULL AND a.leaving = 0`,
+    ),
+    linked: db.prepare(`SELECT id, org_id, leaving FROM accounts WHERE org_id IS NOT NULL`),
+    setLeaving: db.prepare(`UPDATE accounts SET leaving = ? WHERE id = ?`),
     sent: db.prepare(`UPDATE invoices SET sent_at = ? WHERE id = ?`),
     close: db.prepare(
       `UPDATE invoices SET status = ?, paid_at = ?, closed_by = ? WHERE id = ? AND status = 'issued'`,
     ),
     accounts: db.prepare(
-      `SELECT * FROM accounts WHERE kind = 'warehouse' AND status = 'active' AND archived_at IS NULL`,
+      `SELECT * FROM accounts WHERE kind = 'warehouse' AND status = 'active' AND archived_at IS NULL
+         AND leaving = 0`,
     ),
     account: db.prepare(`SELECT * FROM accounts WHERE id = ?`),
     setAdjust: db.prepare(`UPDATE accounts SET tariff_adjust = ? WHERE id = ?`),
@@ -174,6 +180,7 @@ function createInvoices({ db, payee = null, send = null, log = console }) {
   /** Выставить счёт аккаунту. Причина отказа — строкой, для админки. */
   const issue = inTx(db, (a, nowIso) => {
     if (a.kind !== "warehouse") return { error: "Счёт выставляется только складу." };
+    if (a.leaving) return { error: "Компания удалена или удаляется: счёт не выставляется." };
     if (q.openOf.get(a.id)) return { error: "У аккаунта уже есть неоплаченный счёт." };
     const price = monthlyPrice(a);
     if (!price) return { error: "У тарифа нет цены: впишите её в карточке." };
@@ -207,6 +214,21 @@ function createInvoices({ db, payee = null, send = null, log = console }) {
     } catch (e) {
       log.error?.(`[uklad] счёт ${inv.number} не ушёл: ${e.message}`);
       return false;
+    }
+  }
+
+  /**
+   * Отметить, чьи компании удалены или уходят. `leavingOrgs` спрашивает базу
+   * кабинета (`auth.leaving_orgs`). Владелец отменил удаление — отметка
+   * снимается, и счёт выставит ближайший обход.
+   */
+  async function markLeaving(leavingOrgs) {
+    const linked = q.linked.all();
+    if (!linked.length) return;
+    const gone = new Set(await leavingOrgs(linked.map((a) => a.org_id)));
+    for (const a of linked) {
+      const leaving = gone.has(a.org_id) ? 1 : 0;
+      if (leaving !== a.leaving) q.setLeaving.run(leaving, a.id);
     }
   }
 
@@ -282,6 +304,7 @@ function createInvoices({ db, payee = null, send = null, log = console }) {
     byId: (id) => q.byId.get(id),
     issue: (a, nowIso) => issue(a, nowIso),
     deliver,
+    markLeaving,
     issueDue,
     markPaid,
     cancel,

@@ -44,7 +44,7 @@ export const ru = {
   "account.passwordDone": "Пароль изменён. На других устройствах вход закрыт.",
   "account.err.samePassword": "Новый пароль совпадает с текущим. Придумайте другой.",
   "account.deleteWhat":
-    "Удалим почту, пароль, имя и фото. Если в компании не останется другого руководителя, сотрём и её: склады, товары, приёмки и заявки. Перед удалением скачайте архив выше.",
+    "Удалим почту, пароль, имя и фото. Если вы владелец, сотрём и компанию: склады, товары, приёмки, заявки и доступ сотрудников. Начальников склада предупредим письмом. Перед удалением скачайте архив выше.",
   "account.deleteGrace":
     "Удаление через 30 дней. До этого можно войти и отменить его. Все сессии закроются сразу.",
   "account.deletePassword": "Пароль от аккаунта",
@@ -52,6 +52,9 @@ export const ru = {
   "account.banner.title": "Аккаунт удалят {date}",
   "account.banner.body": "Вы просили удалить аккаунт. Если передумали, отмените удаление.",
   "account.banner.restore": "Отменить удаление",
+  "account.leaving.title": "Компанию удалят {date}",
+  "account.leaving.body":
+    "Владелец удаляет аккаунт, а с ним и компанию: склады, товары, заявки и доступ сотрудников. Скачайте архив до этой даты. Отменить удаление может только владелец.",
   "account.err.network": "Сервер не ответил. Попробуйте ещё раз.",
   "account.err.password": "Пароль не подходит.",
   "account.err.tooOften": "Слишком много попыток. Подождите минуту.",
@@ -421,7 +424,7 @@ export const en: Record<keyof typeof ru, string> = {
   "account.passwordDone": "Password changed. Other devices are signed out.",
   "account.err.samePassword": "The new password matches the current one. Choose another.",
   "account.deleteWhat":
-    "We will delete your email, password, name and photo. If no other manager is left in the company, it is erased too: warehouses, products, receipts and requests. Download the archive above first.",
+    "We will delete your email, password, name and photo. If you are the owner, the company is erased too: warehouses, products, receipts, requests and staff access. We will email the warehouse managers. Download the archive above first.",
   "account.deleteGrace":
     "Deletion happens in 30 days. Until then you can sign in and cancel it. All sessions close right away.",
   "account.deletePassword": "Account password",
@@ -430,6 +433,9 @@ export const en: Record<keyof typeof ru, string> = {
   "account.banner.body":
     "You asked to delete this account. Changed your mind? Cancel the deletion.",
   "account.banner.restore": "Cancel deletion",
+  "account.leaving.title": "The company will be deleted on {date}",
+  "account.leaving.body":
+    "The owner is deleting their account and the company with it: warehouses, products, requests and staff access. Download the archive before then. Only the owner can cancel the deletion.",
   "account.err.network": "The server did not respond. Try again.",
   "account.err.password": "Wrong password.",
   "account.err.tooOften": "Too many attempts. Wait a minute.",

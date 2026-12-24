@@ -6,10 +6,11 @@
  * компьютере вкладка не должна стирать компанию одним нажатием. Все сессии
  * гаснут сразу, на почту уходит письмо с датой; вернуться и отменить можно,
  * войдя паролем. Через 30 дней аккаунт обезличивается (`auth.purge_deleted`),
- * а компания без руководителя стирается целиком (`auth.erase_closed_orgs`, 078).
+ * а компания без владельца стирается целиком (`auth.erase_closed_orgs`, 078).
  *
  * Маршруты:
- *   GET  /api/auth/account                  — почта, дата удаления, сколько других сессий
+ *   GET  /api/auth/account                  — почта, дата удаления, сколько других сессий,
+ *                                             когда сотрут компанию (начальнику склада)
  *   POST /api/auth/account/delete           — { password } → удаление через 30 дней
  *   POST /api/auth/account/restore          — отменить удаление
  *   POST /api/auth/sessions/revoke-others   — выйти на всех устройствах, кроме этого
@@ -54,11 +55,16 @@ function createAccount({ pool, auth, send, cfg, log }) {
     const hash = tokenHash(req);
     const me = hash && (await mine(hash));
     if (!me) return send(res, 401, { ok: false });
-    const { rows } = await pool.query(`SELECT auth.other_sessions($1) AS n`, [hash]);
+    const { rows } = await pool.query(
+      `SELECT auth.other_sessions($1) AS n, auth.company_leaves($1) AS leaves`,
+      [hash],
+    );
     return send(res, 200, {
       ok: true,
       email: me.email,
       deleteAt: me.delete_at ? new Date(me.delete_at).toISOString() : null,
+      // Владелец удаляет компанию: начальник склада видит дату (079).
+      companyDeleteAt: rows[0].leaves ? new Date(rows[0].leaves).toISOString() : null,
       otherSessions: rows[0].n,
     });
   }
