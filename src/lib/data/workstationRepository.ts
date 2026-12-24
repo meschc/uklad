@@ -324,11 +324,13 @@ export function createWorkstationRepository(
         if (!desk.ok) return desk;
         if (desk.data === false) return fail("ws.device.notManager");
         if (desk.data === true) {
-          // Пропуск стола погашен: этот браузер снова обычный, и дальше
-          // в него входят паролем — экран входа, данные на месте.
+          // Пропуск стола погашен: этот браузер снова обычный. Кабинет бейдж
+          // не открывает — он напечатан на карточке, и по его фото вошёл бы
+          // любой. Экран входа говорит, что стол отвязан, и после пароля
+          // ведёт в тот же склад (Кирилл 10.12: «выкидывает»).
           const s = port.get();
           if (s.thisDeviceId) s.revokeDevice(s.thisDeviceId);
-          s.sessionLost();
+          s.sessionLost({});
           return ok(undefined);
         }
         const who = await badges.check(code);
@@ -354,7 +356,7 @@ export function createWorkstationRepository(
       // Сервер вместе с отвязкой открыл вход руководителя (почта и пароль
       // только что введены): экран входа узнает куку и сразу пустит в
       // кабинет, второго такого же входа нет (Кирилл 20.11).
-      s.sessionLost(email.trim().toLowerCase());
+      s.sessionLost({ email: email.trim().toLowerCase() });
       return ok(undefined);
     },
     packStart: async (source, target) => {

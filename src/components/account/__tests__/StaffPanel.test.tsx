@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { useEditor } from "@/lib/store";
+import { OWNER_PERM } from "@/lib/permModules";
 import { useT } from "@/lib/i18n";
 import type { TeamMember, TeamState } from "@/lib/data/teamRepository";
 import type { StaffMember } from "@/lib/types";
@@ -13,7 +15,7 @@ import { StaffPanel } from "../StaffPanel";
  */
 const OLEG: StaffMember = { id: "stf-oleg", name: "Олег", role: "Начальник", hourlyRate: 400 };
 
-const member = (id: string, staffRef: string): TeamMember => ({
+const member = (id: string, staffRef: string | null): TeamMember => ({
   id,
   name: "Олег",
   email: "oleg@sklad.ru",
@@ -29,7 +31,12 @@ const member = (id: string, staffRef: string): TeamMember => ({
 
 const team = (me: string): TeamState => ({
   me,
-  members: [member("m-oleg", "stf-oleg")],
+  members: [
+    member("m-oleg", "stf-oleg"),
+    member("m-boss", "stf-boss"),
+    member("m-new", null),
+    member("m-gone", "stf-deleted"),
+  ],
   sellers: [],
   roles: [],
   ownerRoles: [],
@@ -38,10 +45,22 @@ const team = (me: string): TeamState => ({
   deskRoles: {},
 });
 
-function Panel({ me }: { me: string }) {
+beforeEach(() =>
+  useEditor.setState((s) => ({
+    warehouse: { ...s.warehouse, staff: [OLEG, { ...OLEG, id: "stf-boss" }] },
+  })),
+);
+
+function Panel({ me, owner = false }: { me: string; owner?: boolean }) {
   const t = useT();
   return (
-    <StaffPanel member={OLEG} team={team(me)} onTeamChanged={() => {}} onClose={() => {}} t={t} />
+    <StaffPanel
+      member={OLEG}
+      team={{ ...team(me), myPermissions: owner ? [OWNER_PERM] : [] }}
+      onTeamChanged={() => {}}
+      onClose={() => {}}
+      t={t}
+    />
   );
 }
 
@@ -56,6 +75,17 @@ describe("карточка сотрудника: свою ставку не ме
 
   test("чужая карточка — ставку править можно", () => {
     render(<Panel me="m-boss" />);
+    expect(rate().disabled).toBe(false);
+  });
+
+  test.each(["m-new", "m-gone"])("руководитель без живой карточки (%s) — ставка закрыта", (me) => {
+    render(<Panel me={me} />);
+    expect(rate().disabled).toBe(true);
+    expect(screen.getByText(/Попросите владельца вписать вашу почту/)).toBeTruthy();
+  });
+
+  test("владелец без карточки — ставку править можно", () => {
+    render(<Panel me="m-new" owner />);
     expect(rate().disabled).toBe(false);
   });
 });

@@ -255,6 +255,8 @@ export const ru = {
   "pay.err.hours": "Укажите часы: например 2 или −1,5, не больше 24",
   "pay.bySystem": "Учла система: {h} ч",
   "pay.byManager": "Поправка старшего: {h} ч",
+  "pay.cardless":
+    "Попросите владельца вписать вашу почту в вашу карточку сотрудника: до этого ставки и часы закрыты.",
   "pay.selfLocked": "Свою оплату правит другой руководитель: себе часы и деньги не добавляют.",
   "pay.autoList": "Смены, закрытые системой",
   "pay.autoClosed": "{day}: смену не закрыли, система закрыла её в {time} по последнему действию",
@@ -756,6 +758,8 @@ export const en: Record<keyof typeof ru, string> = {
   "pay.err.hours": "Enter hours, e.g. 2 or −1.5, no more than 24",
   "pay.bySystem": "Counted by the system: {h} h",
   "pay.byManager": "Senior's correction: {h} h",
+  "pay.cardless":
+    "Ask the owner to add your email to your employee card: until then rates and hours are locked.",
   "pay.selfLocked":
     "Your own pay is changed by another manager: nobody adds hours or money to themselves.",
   "pay.autoList": "Shifts closed by the system",

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { selectRole, useEditor } from "@/lib/store";
 import { staffRepository } from "@/lib/data";
+import { isCardless } from "@/lib/data/teamRepository";
 import { useTeam } from "./useTeam";
 import { useCommand } from "@/lib/useCommand";
 import { telHref } from "@/lib/phone";
@@ -281,7 +282,7 @@ export function StaffScreen() {
         </>
       )}
       {tab === "schedule" && <BreakPolicyCard />}
-      {tab === "output" && <StaffOutput />}
+      {tab === "output" && <StaffOutput cardless={isCardless(team.state, staff)} />}
       {tab === "access" && <TeamAccess />}
 
       {panel && (panel === "new" || panelMember) && (

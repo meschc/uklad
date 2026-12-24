@@ -48,7 +48,7 @@ const STATIONS: WorkstationKind[] = [
   "shipping",
 ];
 
-export function StaffOutput() {
+export function StaffOutput({ cardless }: { cardless?: boolean }) {
   const t = useT();
   const staff = useEditor((s) => s.warehouse.staff ?? []);
   const warehouseName = useEditor((s) => s.warehouse.name);
@@ -280,6 +280,7 @@ export function StaffOutput() {
           from={from}
           to={to}
           canEdit={canEdit}
+          cardless={cardless}
           onClose={() => setPanel(null)}
         />
       )}

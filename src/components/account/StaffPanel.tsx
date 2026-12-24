@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Mail, X } from "lucide-react";
 import type { StaffMember } from "@/lib/types";
 import { staffRepository } from "@/lib/data";
-import { teamRepository, type TeamState } from "@/lib/data/teamRepository";
+import { isCardless, teamRepository, type TeamState } from "@/lib/data/teamRepository";
 import { useCommand } from "@/lib/useCommand";
 import { flushServerSync } from "@/lib/store/serverSync";
 import { formatPhone, PHONE_MAX_LENGTH } from "@/lib/phone";
@@ -87,6 +87,8 @@ export function StaffPanel({
   // Свою ставку не меняет никто, как и свою оплату (сервер, `selfRate`):
   // поднял себе ставку — поднял сумму за все свои часы без поправки.
   const ownCard = linked != null && linked.id === team?.me;
+  const staff = useEditor((s) => s.warehouse.staff);
+  const cardless = isCardless(team, staff ?? []);
 
   /** Записать карточку; вернуть её id. */
   const persist = async () => {
@@ -218,10 +220,10 @@ export function StaffPanel({
           </Field>
           <Field
             label={`${t("staff.rate")}, ${t("staff.rateUnit")}`}
-            hint={ownCard ? t("staff.panel.rateSelf") : undefined}
+            hint={ownCard ? t("staff.panel.rateSelf") : cardless ? t("pay.cardless") : undefined}
           >
             <Input
-              disabled={ownCard}
+              disabled={ownCard || cardless}
               maxLength={10}
               value={form.rate ?? ""}
               onChange={(e) => patch({ rate: formatRate(e.target.value) })}
