@@ -34,6 +34,13 @@ const code = (v) =>
 const LOAD_RE = /^UK-(BOX|PLT|OUT|LBL|ORD)-[A-Z0-9_-]{1,40}$/;
 const target = (r) => requestDestination(r);
 
+/**
+ * Собрано, но товар ещё в таре сборки (`unpackedIds` в `src/lib/outbound.ts`):
+ * по учёту такая заявка не уезжает, что бы ни прислал стол.
+ */
+const waitsPacking = (r) =>
+  r.status === "done" && Boolean(r.toteId) && !r.packedAt && Number(r.pickedQty ?? r.qty) > 0;
+
 function applyShipRun(data, body, staffRef) {
   const shipments = list(data.shipments);
   if (shipments.some((s) => s.id === body.eventId)) return { data };
@@ -64,6 +71,11 @@ function applyShipRun(data, body, staffRef) {
   // Тара на хранении (на полке или невскрытое место приёмки) в машину не
   // едет: по документам уехало бы то, что стоит на складе.
   const stored = [...list(data.boxes), ...list(data.pallets)].filter((x) => x.address || x.sealed);
+  // Тара сборки с неупакованным — не место погрузки: сначала стол упаковки.
+  const waiting = new Set(requests.filter(waitsPacking).map((r) => r.toteId));
+  if (list(data.boxes).some((b) => waiting.has(b.id) && loaded.has(code(b.barcode)))) {
+    return { flag: "unpacked" };
+  }
   for (const u of units) {
     if (stored.some((x) => code(x.barcode) === u)) return { flag: "bad" };
     // Уехавший короб второй раз не грузят.
@@ -87,7 +99,9 @@ function applyShipRun(data, body, staffRef) {
   // Заявка уезжает, только если все её открытые короба отгрузки в машине
   // (`planLoad`): иначе продавец увидит «Уехало», а короб останется у стола.
   // Остальные ждут следующей машины.
-  const leaving = ready.filter((r) =>
+  const packed = ready.filter((r) => !waitsPacking(r));
+  if (packed.length === 0) return { flag: "unpacked" };
+  const leaving = packed.filter((r) =>
     open.every((b) => !reqsOf(b).includes(r.id) || loaded.has(code(b.code))),
   );
   const going = new Set(leaving.map((r) => r.id));

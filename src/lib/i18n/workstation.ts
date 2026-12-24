@@ -103,6 +103,7 @@ export const ru = {
     "В один рейс нельзя разные назначения или неполные заказы. Разделите рейс и повторите",
   "ws.opShipCancelled":
     "Заказ отменили, пока посылка была у вас. Не грузите и не сортируйте её, отдайте старшему",
+  "ws.opShipUnpacked": "Рейс не записан: заказы ещё в таре сборки. Упакуйте их на столе упаковки",
   "ws.opTaskTaken": "Эту работу уже взял другой сотрудник. Выберите другую в списке",
   "ws.opTaskClosed": "Работа уже закрыта или снята. Обновите список",
   "ws.task.nobody": "Работа записывается за вошедшим по бейджу — войдите заново",
@@ -279,6 +280,9 @@ export const ru = {
   "ws.ship.split":
     "В машине короб с заказом, чей второй короб ещё у стола. Догрузите его — без него рейс не уйдёт",
   "ws.ship.stored": "{code} стоит на хранении — в машину не грузят",
+  "ws.ship.unpacked":
+    "Не упаковано заказов: {n}. Они останутся на складе, упакуйте их на столе упаковки",
+  "ws.ship.toteUnpacked": "В {code} неупакованные заказы. Отнесите тару на стол упаковки",
   "ws.panel.close": "Закрыть",
   "ws.device.nameEmpty": "Назовите устройство — по имени столы и различают",
   "ws.device.nameShort": "Назовите устройство словом: хотя бы две буквы, например «Упаковка 2»",
@@ -870,6 +874,8 @@ export const en: Record<keyof typeof ru, string> = {
     "One run can't hold different destinations or incomplete orders. Split the run and try again",
   "ws.opShipCancelled":
     "The order was cancelled while you had the parcel. Do not load or sort it, hand it to the shift lead",
+  "ws.opShipUnpacked":
+    "Trip not recorded: the orders are still in picking totes. Pack them at the packing station",
   "ws.opTaskTaken": "Another employee has already taken this task. Pick another one from the list",
   "ws.opTaskClosed": "The task is already closed or removed. Refresh the list",
   "ws.task.nobody": "The task is saved for whoever scanned a badge: sign in again",
@@ -1048,6 +1054,9 @@ export const en: Record<keyof typeof ru, string> = {
   "ws.ship.split":
     "A loaded box holds an order whose other box is still at the desk. Load it too — the run won't leave without it",
   "ws.ship.stored": "{code} is in storage — it does not go on the truck",
+  "ws.ship.unpacked":
+    "Orders not packed: {n}. They stay in the warehouse, pack them at the packing station",
+  "ws.ship.toteUnpacked": "{code} holds unpacked orders. Take it to the packing station",
   "ws.panel.close": "Close",
   "ws.device.nameEmpty": "Name the device — that is how desks are told apart",
   "ws.device.nameShort": "Name the device with a word: at least two letters, e.g. “Packing 2”",

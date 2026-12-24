@@ -128,6 +128,28 @@ test("заявка не уезжает без своего короба, тар�
   );
 });
 
+test("собранное и не упакованное в рейс не идёт, даже если стол его прислал (24.12)", () => {
+  const d = data();
+  d.boxes = [{ id: "t1", barcode: "UK-BOX-1", lines: [{ productId: "p1", qty: 1 }] }];
+  d.requests[3] = { id: "r9", productId: "p1", qty: 1, status: "done", toteId: "t1", note: "Тула" };
+  d.outboundBoxes = d.outboundBoxes.slice(0, 1);
+  // Упакованные уезжают, неупакованная ждёт на складе.
+  const r = applyShipRun(d, run({ requestIds: ["r1", "r2", "r9"] }), "stf-ivan");
+  assert.deepEqual(r.data.shipments[0].requestIds, ["r1", "r2"]);
+  assert.equal(r.data.requests[3].status, "done");
+  // Рейс из одной неупакованной: код места, которого нет в учёте, не помогает.
+  const only = (units) => applyShipRun(d, run({ requestIds: ["r9"], units }), "stf-ivan").flag;
+  assert.equal(only(["UK-OUT-NOPE"]), "unpacked");
+  // Саму тару сборки в машину тоже не грузят — даже вместе с упакованным.
+  assert.equal(
+    applyShipRun(d, run({ units: ["UK-OUT-1", "uk-box-1"] }), "stf-ivan").flag,
+    "unpacked",
+  );
+  // Кроссдок: тары нет, товар держит сама заявка — едет как раньше.
+  delete d.requests[3].toteId;
+  assert.equal(only(["UK-PLT-7"]), undefined);
+});
+
 test("решение спорного: только старший, списание с причиной и не тем, кто нашёл", () => {
   const body = (over) => ({ eventId: "dr-1", at: AT, disputeId: "d1", ...over });
   assert.equal(resolve(data(), body({ resolution: "returned" }), "stf-ivan").flag, "not_yours");
