@@ -137,6 +137,15 @@ test(
   },
 );
 
+/** Закрыть и, как через час, стереть: компания ждёт в очереди не меньше часа (078). */
+async function purgeAndErase() {
+  await account.purge();
+  await db.root.query(
+    `UPDATE auth.org_erasures SET closed_at = closed_at - interval '2 hours' WHERE erased_at IS NULL`,
+  );
+  await account.purge();
+}
+
 test(
   "через 30 дней аккаунт обезличен, компания без людей гаснет со снимком",
   { skip: SKIP },
@@ -164,7 +173,7 @@ test(
     await db.root.query(
       `UPDATE auth.accounts SET delete_requested_at = now() - interval '31 days' WHERE email = 'del-b@sklad.ru'`,
     );
-    await account.purge();
+    await purgeAndErase();
     acc = await db.root.query(`SELECT email FROM auth.accounts WHERE email = 'del-b@sklad.ru'`);
     assert.equal(acc.rows.length, 0, "почты больше нет");
     const org = await db.root.query(`SELECT deleted_at FROM uklad.orgs WHERE id = $1`, [a.org]);
@@ -227,7 +236,7 @@ test("руководитель ушёл: бейдж-сотрудники стё�
   );
   await call("/api/auth/account/delete", { ...a, body: { password: PW } });
   await expire("del-d@sklad.ru");
-  await account.purge();
+  await purgeAndErase();
   const m = await db.root.query(`SELECT 1 FROM uklad.members WHERE id = $1`, [rows[0].id]);
   assert.equal(m.rows.length, 0);
   const org = await db.root.query(`SELECT name, deleted_at FROM uklad.orgs WHERE id = $1`, [a.org]);

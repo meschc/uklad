@@ -293,9 +293,12 @@ const ask = (acc, days) =>
     [acc, `${days} days`],
   );
 
-/** Ночная уборка — как `account.js`: под ролью приложения, двумя транзакциями. */
+/** Уборка — как `account.js`: под ролью приложения, двумя транзакциями, стирание — час спустя. */
 async function night() {
   await db.pool.query(`SELECT auth.purge_deleted()`);
+  await db.root.query(
+    `UPDATE auth.org_erasures SET closed_at = closed_at - interval '2 hours' WHERE erased_at IS NULL`,
+  );
   return (await db.pool.query(`SELECT * FROM auth.erase_closed_orgs()`)).rows;
 }
 
@@ -377,7 +380,7 @@ test("раньше срока и после отмены не стирается
   assert.deepEqual(await dump(a), was);
 });
 
-test("обрыв посередине: компания цела, следующей ночью стёрта, другие не ждут", async () => {
+test("обрыв посередине: компания цела, со следующей попытки стёрта, другие не ждут", async () => {
   const a = await fill("metkad");
   const b = await fill("metkae");
   await ask(a.boss, 32);
@@ -472,6 +475,35 @@ test("сброс пароля до подтверждения почты: ста
   assert.deepEqual(await night(), [{ org_id: a.org, error: null }]);
   const [acc] = await q(`SELECT email, disabled_at FROM auth.accounts WHERE id = $1`, [a.boss]);
   assert.deepEqual(acc, { email: a.email, disabled_at: null });
+});
+
+test("закрытая только что компания ждёт час: запрос, начатый до закрытия, успевает закончиться", async () => {
+  const a = await fill("metkan");
+  await ask(a.boss, 31);
+  await db.pool.query(`SELECT auth.purge_deleted()`);
+  assert.deepEqual((await db.pool.query(`SELECT * FROM auth.erase_closed_orgs()`)).rows, []);
+  assert.ok(await count("uklad.products", a));
+  assert.deepEqual(await night(), [{ org_id: a.org, error: null }]);
+  assert.deepEqual(await traces("metkan"), []);
+});
+
+test("флаг стирания на живой компании ничего не открывает даже владельцу таблиц", async () => {
+  const a = await fill("metkao");
+  const c = db.root;
+  await c.query("BEGIN");
+  try {
+    await c.query("SET LOCAL ROLE uklad_owner");
+    await c.query(
+      `SELECT set_config('app.org_id', $1, true), set_config('app.erase', 'on', true)`,
+      [a.org],
+    );
+    for (const t of ["products", "stock", "audit_events", "desk_ops", "contracts"]) {
+      const { rowCount } = await c.query(`DELETE FROM uklad.${t} WHERE org_id = $1`, [a.org]);
+      assert.equal(rowCount, 0, t);
+    }
+  } finally {
+    await c.query("ROLLBACK");
+  }
 });
 
 test("приложение само стереть компанию не может", async () => {

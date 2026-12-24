@@ -7,16 +7,17 @@
 -- имена участников. Оставались товары, остатки, движения, операции столов,
 -- журнал действий, чаты, бейджи, приглашения с почтой, согласие с IP.
 --
--- Теперь в два шага, двумя транзакциями (`account.js`, раз в сутки):
+-- Теперь в два шага, двумя транзакциями (`account.js`, раз в час):
 --   1. `auth.purge_deleted()` — как раньше: истёкшие 30 дней обезличивают
 --      аккаунт. Компанию без руководителя `auth.close_org` закрывает: люди
 --      выключены, сессии, столы и приглашения отозваны, компания стоит в
 --      очереди `auth.org_erasures`.
 --   2. `auth.erase_closed_orgs()` — стирает компании из очереди. Каждая — своя
 --      подтранзакция: стёрта целиком или не тронута вовсе; ошибка остаётся в
---      `last_error`, следующей ночью — новая попытка.
+--      `last_error`, через час — новая попытка.
 -- Шаги порознь, потому что закрытие должно быть видно всем до стирания:
--- иначе запрос живой сессии дописал бы строки в уже стёртую компанию.
+-- иначе запрос живой сессии дописал бы строки в уже стёртую компанию. Между
+-- ними не меньше часа.
 --
 -- Что остаётся и почему:
 --   • строка `uklad.orgs` без названия — на неё ссылаются договоры и товары
@@ -54,14 +55,15 @@ CREATE INDEX reservations_stock ON uklad.reservations (org_id, stock_id);
 -- политики прячут часть строк (товар продавца с закрытым договором, чат, где
 -- человек не участник), а у журналов удаления нет вовсе. Политики ниже — только
 -- для владельца, под флагом (как `auth.notifier_on`, 007) и только на
--- компанию транзакции. Права DELETE у `uklad_app` по-прежнему нет.
+-- компанию транзакции. Флаг может поставить любая сессия, поэтому его одного
+-- мало: компания должна стоять в очереди, то есть быть закрытой. В политиках
+-- функция стоит подзапросом — считается один раз на запрос, а не на строку.
+-- Права DELETE у `uklad_app` по-прежнему нет.
 CREATE FUNCTION auth.erase_on() RETURNS boolean
 LANGUAGE sql STABLE AS $$
   SELECT coalesce(current_setting('app.erase', true), '') = 'on'
-$$;
-CREATE FUNCTION auth.erasing(p_org uuid) RETURNS boolean
-LANGUAGE sql STABLE AS $$
-  SELECT auth.erase_on() AND p_org = uklad.current_org()
+     AND EXISTS (SELECT 1 FROM auth.org_erasures e
+                 WHERE e.org_id = uklad.current_org() AND e.erased_at IS NULL)
 $$;
 
 DROP POLICY marking_codes_purge ON uklad.marking_codes;
@@ -71,26 +73,26 @@ BEGIN
   FOREACH t IN ARRAY ARRAY['products', 'stock', 'stock_log', 'stock_moves', 'desk_ops',
                            'marking_codes', 'audit_events', 'contracts'] LOOP
     EXECUTE format('CREATE POLICY erase_read ON uklad.%I FOR SELECT TO uklad_owner
-                    USING (auth.erasing(org_id))', t);
+                    USING ((SELECT auth.erase_on()) AND org_id = uklad.current_org())', t);
     EXECUTE format('CREATE POLICY erase_rows ON uklad.%I FOR DELETE TO uklad_owner
-                    USING (auth.erasing(org_id))', t);
+                    USING ((SELECT auth.erase_on()) AND org_id = uklad.current_org())', t);
   END LOOP;
 END $$;
 -- Договор, где стёртая компания — продавец: удаляется вместе с последним из двоих.
 CREATE POLICY erase_seller_rows ON uklad.contracts FOR DELETE TO uklad_owner
-  USING (auth.erasing(seller_org_id));
+  USING ((SELECT auth.erase_on()) AND seller_org_id = uklad.current_org());
 -- Чат принадлежит всем компаниям из `org_ids`.
 CREATE POLICY erase_rows ON uklad.conversations FOR DELETE TO uklad_owner
-  USING (auth.erase_on() AND uklad.current_org() = ANY (org_ids));
+  USING ((SELECT auth.erase_on()) AND uklad.current_org() = ANY (org_ids));
 DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['conversation_members', 'messages'] LOOP
     EXECUTE format('CREATE POLICY erase_read ON uklad.%I FOR SELECT TO uklad_owner
-      USING (auth.erase_on() AND EXISTS (SELECT 1 FROM uklad.conversations v
+      USING ((SELECT auth.erase_on()) AND EXISTS (SELECT 1 FROM uklad.conversations v
         WHERE v.id = conversation_id AND uklad.current_org() = ANY (v.org_ids)))', t);
     EXECUTE format('CREATE POLICY erase_rows ON uklad.%I FOR DELETE TO uklad_owner
-      USING (auth.erase_on() AND EXISTS (SELECT 1 FROM uklad.conversations v
+      USING ((SELECT auth.erase_on()) AND EXISTS (SELECT 1 FROM uklad.conversations v
         WHERE v.id = conversation_id AND uklad.current_org() = ANY (v.org_ids)))', t);
   END LOOP;
 END $$;
@@ -264,6 +266,8 @@ END $$;
 
 -- ── Очередь ─────────────────────────────────────────────────────────────────
 -- `error` пустой — стёрта. Второй экземпляр сервера уходит ни с чем.
+-- Час между закрытием и стиранием: запрос, начатый до закрытия, успевает
+-- закончиться, и его строка не останется сиротой в стёртой компании.
 CREATE FUNCTION auth.erase_closed_orgs() RETURNS TABLE (org_id uuid, error text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = auth, uklad, pg_temp AS $$
 #variable_conflict use_column
@@ -272,7 +276,8 @@ DECLARE v_error text;
 BEGIN
   IF NOT pg_try_advisory_xact_lock(hashtext('uklad.erase_closed_orgs')) THEN RETURN; END IF;
   FOR v_org IN SELECT e.org_id FROM auth.org_erasures e
-               WHERE e.erased_at IS NULL ORDER BY e.closed_at LOOP
+               WHERE e.erased_at IS NULL AND e.closed_at < now() - interval '1 hour'
+               ORDER BY e.closed_at LOOP
     v_error := NULL;
     BEGIN
       PERFORM auth.erase_org(v_org);
@@ -284,7 +289,7 @@ BEGIN
   END LOOP;
 END $$;
 
--- ── Ежесуточное обезличивание (009, 077) ────────────────────────────────────
+-- ── Обезличивание (009, 077) ────────────────────────────────────
 -- Изменилось: закрытие компании — через `close_org`, стирание — отдельно;
 -- выключенный руководитель больше не считается живым (войти он не может, а
 -- компания из-за него не стёрлась бы никогда); уход бывшего сотрудника чужую
@@ -377,7 +382,6 @@ END $$;
 
 REVOKE EXECUTE ON FUNCTION
   auth.erase_on(),
-  auth.erasing(uuid),
   auth.forget_account(uuid),
   auth.close_org(uuid),
   auth.erase_org(uuid),
