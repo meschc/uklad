@@ -128,10 +128,32 @@ const OWN_ROWS = {
   staffEvents: { facts: markFacts, fresh: (d) => SHIFT_MARKS.has(d.type) || !justNow(d.at) },
 };
 
-/** Карточка сотрудника участника (`members.staff_ref`); нет — своей оплаты нет. */
-async function ownStaff(c, ctx) {
-  const me = await c.query(`SELECT staff_ref FROM uklad.members WHERE id = $1`, [ctx.memberId]);
-  return me.rows[0]?.staff_ref ?? null;
+/**
+ * Чья оплата для этого участника «своя» — проверка по id сотрудника.
+ *
+ * - Карточка привязана (`members.staff_ref`) — своя только она.
+ * - Владелец без карточки — своей оплаты нет: смен он не ведёт.
+ * - Руководитель без карточки — «своей» считается любая: кто из сотрудников
+ *   он сам, сервер не знает, и запрет обходился бы тем, что карточку не
+ *   привязали (узел `l-pay-self-guard`). Привязывает её другой человек — себе
+ *   нельзя (`team:self`). Карточку удалили — привязки всё равно что нет:
+ *   иначе хватило бы удалить свою и завести новую.
+ */
+async function ownPay(c, ctx) {
+  const { rows } = await c.query(
+    `SELECT m.staff_ref AS ref,
+            EXISTS (SELECT 1 FROM uklad.staff s
+                    WHERE s.org_id = m.org_id AND s.ref = m.staff_ref AND s.deleted_at IS NULL)
+            OR EXISTS (SELECT 1 FROM uklad.warehouses w
+                       WHERE w.org_id = m.org_id AND w.deleted_at IS NULL AND NOT w.staff_rows
+                         AND w.card->'staff' @> jsonb_build_array(
+                               jsonb_build_object('id', m.staff_ref))) AS live
+     FROM uklad.members m WHERE m.id = $1`,
+    [ctx.memberId],
+  );
+  const { ref = null, live = false } = rows[0] ?? {};
+  if (ctx.can("org.manage")) return ref === null ? null : (id) => id === ref;
+  return live ? (id) => id === ref : (id) => typeof id === "string";
 }
 
 /**
@@ -139,16 +161,16 @@ async function ownStaff(c, ctx) {
  * правит никто — ни поправку часов, ни премию, ни удержание, ни отметки
  * своей смены: ни добавить, ни изменить, ни удалить. Кто правит — участник
  * по своей карточке сотрудника (`members.staff_ref`), как у списания
- * (`selfDecision`); чья строка — и по присланному, и по базе. Без карточки
- * (владелец без смен) своей оплаты нет.
+ * (`selfDecision`); чья строка — и по присланному, и по базе. Кто без
+ * карточки — `ownPay`.
  */
 async function selfPay(c, ctx, items, remove = []) {
   const doms = Object.keys(OWN_ROWS);
   const sent = items.filter((i) => doms.includes(i.d) && isObject(i.data));
   const gone = remove.filter((r) => isObject(r) && doms.includes(r.d));
   if (sent.length === 0 && gone.length === 0) return false;
-  const own = await ownStaff(c, ctx);
-  if (own === null) return false;
+  const isOwn = await ownPay(c, ctx);
+  if (!isOwn) return false;
   const { rows } = await c.query(
     `SELECT warehouse_ref AS w, domain AS d, ref, data FROM uklad.cabinet_records
      WHERE org_id = uklad.current_org() AND domain = ANY($1::text[]) AND ref = ANY($2::text[])`,
@@ -161,10 +183,10 @@ async function selfPay(c, ctx, items, remove = []) {
     const rule = OWN_ROWS[i.d];
     const b = before(i);
     if (rule.facts(b) === rule.facts(i.data)) return false;
-    if (b === undefined) return i.data.staffId === own && rule.fresh(i.data);
-    return i.data.staffId === own || b?.staffId === own;
+    if (b === undefined) return isOwn(i.data.staffId) && rule.fresh(i.data);
+    return isOwn(i.data.staffId) || isOwn(b?.staffId);
   });
-  return touched || gone.some((r) => before(r)?.staffId === own);
+  return touched || gone.some((r) => isOwn(before(r)?.staffId));
 }
 
 /**
@@ -177,17 +199,18 @@ async function selfPayFull(c, ctx, split, doc) {
   if (await selfRate(c, ctx, doc)) return true;
   const doms = Object.keys(OWN_ROWS).filter((d) => split.slots.some((s) => s.d === d));
   if (doms.length === 0) return false;
-  const own = await ownStaff(c, ctx);
-  if (own === null) return false;
+  const isOwn = await ownPay(c, ctx);
+  if (!isOwn) return false;
   const { rows } = await c.query(
-    `SELECT warehouse_ref AS w, domain AS d, ref FROM uklad.cabinet_records
+    `SELECT warehouse_ref AS w, domain AS d, ref, data->>'staffId' AS staff
+     FROM uklad.cabinet_records
      WHERE org_id = uklad.current_org() AND domain = ANY($1::text[])
-       AND deleted_at IS NULL AND archived_at IS NULL AND data->>'staffId' = $2`,
-    [doms, own],
+       AND deleted_at IS NULL AND archived_at IS NULL`,
+    [doms],
   );
   const key = (i) => `${i.w}\u0000${i.d}\u0000${i.ref}`;
   const sent = new Set(split.items.filter((i) => doms.includes(i.d)).map(key));
-  return rows.some((r) => !sent.has(key(r)));
+  return rows.some((r) => isOwn(r.staff) && !sent.has(key(r)));
 }
 
 /** Ставка карточки: число больше нуля, остальное — «ставки нет». */
@@ -206,27 +229,29 @@ const rateOf = (card) =>
 async function selfRate(c, ctx, doc) {
   if (!isObject(doc)) return false;
   const whs = [doc.warehouse, ...(Array.isArray(doc.otherWarehouses) ? doc.otherWarehouses : [])];
-  const own = await ownStaff(c, ctx);
-  if (own === null) return false;
+  const isOwn = await ownPay(c, ctx);
+  if (!isOwn) return false;
   const sent = [];
   for (const w of whs) {
     if (!isObject(w) || !Array.isArray(w.staff)) continue;
-    for (const m of w.staff) if (isObject(m) && m.id === own) sent.push([w.id, rateOf(m)]);
+    for (const m of w.staff) {
+      if (isObject(m) && isOwn(m.id)) sent.push([w.id, m.id, rateOf(m)]);
+    }
   }
   if (sent.length === 0) return false;
   const { rows } = await c.query(
-    `SELECT s.warehouse_ref AS w, s.card FROM uklad.staff s
-     WHERE s.org_id = uklad.current_org() AND s.ref = $1 AND s.deleted_at IS NULL
+    `SELECT s.warehouse_ref AS w, s.ref, s.card FROM uklad.staff s
+     WHERE s.org_id = uklad.current_org() AND s.ref = ANY($1::text[]) AND s.deleted_at IS NULL
      UNION ALL
-     SELECT w.ref, e FROM uklad.warehouses w,
+     SELECT w.ref, e->>'id', e FROM uklad.warehouses w,
             jsonb_array_elements(CASE jsonb_typeof(w.card->'staff')
               WHEN 'array' THEN w.card->'staff' ELSE '[]' END) e
      WHERE w.org_id = uklad.current_org() AND w.deleted_at IS NULL AND NOT w.staff_rows
-       AND e->>'id' = $1`,
-    [own],
+       AND e->>'id' = ANY($1::text[])`,
+    [sent.map(([, id]) => id)],
   );
-  const was = new Map(rows.map((r) => [r.w, rateOf(r.card)]));
-  return sent.some(([w, rate]) => (was.get(w) ?? null) !== rate);
+  const was = new Map(rows.map((r) => [`${r.w}\u0000${r.ref}`, rateOf(r.card)]));
+  return sent.some(([w, id, rate]) => (was.get(`${w}\u0000${id}`) ?? null) !== rate);
 }
 
 module.exports = { decisionsForbidden, selfPay, selfPayFull, selfRate };

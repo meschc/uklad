@@ -40,12 +40,15 @@ export function PayPanel({
   from,
   to,
   canEdit,
+  cardless = false,
   onClose,
 }: {
   row: StaffOutput;
   from: number;
   to: number;
   canEdit: boolean;
+  /** Руководитель без карточки сотрудника: оплату не правит (`isCardless`). */
+  cardless?: boolean;
   onClose: () => void;
 }) {
   const t = useT();
@@ -55,7 +58,7 @@ export function PayPanel({
   const staff = useEditor((s) => s.warehouse.staff);
   const user = useEditor((s) => s.session.user);
   const mine = myStaffId(staff, user) === row.staffId;
-  const editable = canEdit && !mine;
+  const editable = canEdit && !mine && !cardless;
   // Период зарплаты длиннее окна кабинета (7 дней): ошибки — с архивом.
   const events = useWithArchive("staffEvents");
   const list = all
@@ -251,7 +254,11 @@ export function PayPanel({
           </section>
         )}
 
-        {canEdit && mine && <p className="text-sm text-muted-foreground">{t("pay.selfLocked")}</p>}
+        {canEdit && (mine || cardless) && (
+          <p className="text-sm text-muted-foreground">
+            {t(cardless ? "pay.cardless" : "pay.selfLocked")}
+          </p>
+        )}
 
         {editable && (
           <section className="flex flex-col gap-3">
