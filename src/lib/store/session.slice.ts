@@ -87,12 +87,13 @@ export const createSessionSlice: SliceCreator<SessionSlice> = (set, get) => ({
 
   // Данные кабинета пока в браузере (переезд на сервер — по модулям), поэтому
   // после входа навигация та же, что у демо: `setRole` уводит на «свой» экран.
-  sessionLost: (email) =>
+  sessionLost: (unbound) =>
     set((s) => ({
       session: {
         ...s.session,
         source: undefined,
-        ...(email ? { user: { ...s.session.user, email }, resumeHere: true } : {}),
+        ...(unbound ? { resumeHere: true } : {}),
+        ...(unbound?.email ? { user: { ...s.session.user, email: unbound.email } } : {}),
       },
       appView: "login",
       selection: [],
@@ -112,7 +113,7 @@ export const createSessionSlice: SliceCreator<SessionSlice> = (set, get) => ({
       },
     }));
     get().setRole(role);
-    // Руководитель отвязал стол паролем — он в том же складе, где стол стоял.
+    // Стол отвязали здесь же — вошедший в том же складе, где стол стоял.
     if (resumeHere && role === "warehouse") get().goToEditor();
     // Продавец склада: партнёр — из учётной записи на сервере (миграция 039),
     // а не первый в списке, как в демо.

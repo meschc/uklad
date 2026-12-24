@@ -42,6 +42,9 @@ export function ServerLoginForm({ onProbed }: { onProbed?: () => void } = {}) {
   // сначала предупреждает, что эти данные сотрутся.
   const ownerOrgId = useEditor((s) => s.session.orgId);
   const lastEmail = useEditor((s) => s.session.user.email);
+  // Стол здесь отвязали бейджем: без объяснения это выглядело, будто
+  // человека выкинуло из кабинета (Кирилл 10.12).
+  const deskUnbound = useEditor((s) => s.session.resumeHere === true);
   const [switchTo, setSwitchTo] = useState<ReturnType<typeof roleOf>>(null);
 
   const [step, setStep] = useState<Step>("signIn");
@@ -248,6 +251,11 @@ export function ServerLoginForm({ onProbed }: { onProbed?: () => void } = {}) {
         )}
 
         <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
+          {step === "signIn" && !notice && deskUnbound && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("login.deskUnbound")}
+            </p>
+          )}
           {notice && notice !== "login.codeSent" && (
             <p className="text-sm text-muted-foreground">{t(notice, { email: email.trim() })}</p>
           )}

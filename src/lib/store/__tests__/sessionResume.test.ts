@@ -4,8 +4,9 @@ import { createSessionSlice } from "../session.slice";
 import type { EditorState, SessionSlice } from "../state";
 
 /**
- * Руководитель отвязал стол паролем (разбор 27.11): сервер открыл его вход,
- * и он попадает в тот же склад, где стоял стол, а не в список складов.
+ * Стол отвязали на нём самом (разбор 27.11, Кирилл 10.12): паролем — сервер
+ * сразу открыл вход, бейджем — человек входит сам; в обоих случаях он
+ * попадает в тот же склад, где стоял стол, а не в список складов.
  */
 const sessionSlice = createSessionSlice as unknown as StateCreator<
   EditorState,
@@ -30,11 +31,25 @@ function makeStore() {
 describe("вход после отвязки стола", () => {
   test("владелец с несколькими складами — в тот же склад", () => {
     const store = makeStore();
-    store.getState().sessionLost("boss@example.ru");
+    store.getState().sessionLost({ email: "boss@example.ru" });
     expect(store.getState().appView).toBe("login");
     store.getState().startServerSession("boss@example.ru", "warehouse", "org-1");
     expect(store.getState().appView).toBe("editor");
     // Пометка одноразовая: следующий вход идёт обычным путём.
+    expect(store.getState().session.resumeHere).toBeUndefined();
+  });
+
+  test("отвязали бейджем: кабинет закрыт до входа, потом тот же склад", () => {
+    const store = makeStore();
+    store.getState().sessionLost({});
+    expect(store.getState().appView).toBe("login");
+    expect(store.getState().session.source).toBeUndefined();
+    // Опрос стола после отвязки получает 401 и ещё раз гасит вход: пометка
+    // «стол отвязан» должна это пережить.
+    store.getState().sessionLost();
+    expect(store.getState().session.resumeHere).toBe(true);
+    store.getState().startServerSession("boss@example.ru", "warehouse", "org-1");
+    expect(store.getState().appView).toBe("editor");
     expect(store.getState().session.resumeHere).toBeUndefined();
   });
 
