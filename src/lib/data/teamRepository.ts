@@ -70,8 +70,8 @@ export interface TeamState {
 
 /**
  * Руководитель, не привязанный к карточке сотрудника (или её удалили): оплату
- * людей сервер ему не даёт (`ownPay` в `fourEyes.js`) — не знает, какая
- * карточка его. Владельца это не касается. Команды нет (демо) — не касается.
+ * людей и списание спорного сервер ему не даёт (`ownPay`, `selfDecision` в
+ * `fourEyes.js`) — не знает, какая карточка его. Владельца это не касается. Команды нет (демо) — не касается.
  */
 export function isCardless(team: TeamState | null, staff: { id: string }[]): boolean {
   if (!team || team.myPermissions.includes(OWNER_PERM)) return false;

@@ -51,6 +51,15 @@ describe("DisputesScreen", () => {
     expect(await screen.findByText("Решено")).toBeTruthy();
   });
 
+  test("руководитель без карточки: вернуть можно, списать нельзя и сказано почему", () => {
+    raise();
+    render(<DisputesScreen cardless />);
+
+    expect(screen.queryByRole("button", { name: "Списать" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Вернуть/ })).toBeTruthy();
+    expect(screen.getByText(/Попросите\sвладельца/)).toBeTruthy();
+  });
+
   test("просроченный вход по бейджу не превращается в права руководителя", () => {
     useEditor.setState({
       stationSession: { staffId: "s1", station: "pack", startedAt: 0, expiresAt: 1 },

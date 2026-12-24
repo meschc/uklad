@@ -45,6 +45,26 @@ async function decisionsForbidden(c, ctx, items) {
   return selfDecision(c, ctx, items);
 }
 
+/**
+ * Карточка сотрудника этого участника (`members.staff_ref`) и жива ли она.
+ * Привязывает её другой человек — себе нельзя (`team:self`). Карточку удалили
+ * — привязки всё равно что нет: иначе хватило бы удалить свою и завести новую.
+ */
+async function myCard(c, ctx) {
+  const { rows } = await c.query(
+    `SELECT m.staff_ref AS ref,
+            EXISTS (SELECT 1 FROM uklad.staff s
+                    WHERE s.org_id = m.org_id AND s.ref = m.staff_ref AND s.deleted_at IS NULL)
+            OR EXISTS (SELECT 1 FROM uklad.warehouses w
+                       WHERE w.org_id = m.org_id AND w.deleted_at IS NULL AND NOT w.staff_rows
+                         AND w.card->'staff' @> jsonb_build_array(
+                               jsonb_build_object('id', m.staff_ref))) AS live
+     FROM uklad.members m WHERE m.id = $1`,
+    [ctx.memberId],
+  );
+  return rows[0] ?? { ref: null, live: false };
+}
+
 /** Решение, которое само меняет остаток (`changesStock` в `lib/disputes.ts`). */
 const WRITES_OFF = new Set([
   "shortage",
@@ -63,6 +83,10 @@ const MOVES_GOODS = (d) =>
  * участник по своей карточке сотрудника (`members.staff_ref`), а не строка
  * `resolvedBy` из браузера: в ней — только «manager» или своя карточка, чужой
  * быть не может. Кто завёл — из базы, а не из записи.
+ *
+ * Руководитель без живой карточки таких решений не принимает вовсе: своё
+ * спорное, заведённое за столом, сервер от чужого не отличит («Безопасность»
+ * 24.12). Владельца это не касается.
  */
 async function selfDecision(c, ctx, items) {
   const decided = items.filter(
@@ -78,8 +102,8 @@ async function selfDecision(c, ctx, items) {
   const was = new Map(rows.map((r) => [`${r.w}\u0000${r.ref}`, r]));
   const fresh = decided.filter((i) => was.get(`${i.w}\u0000${i.ref}`)?.res !== i.data.resolution);
   if (fresh.length === 0) return false;
-  const me = await c.query(`SELECT staff_ref FROM uklad.members WHERE id = $1`, [ctx.memberId]);
-  const own = me.rows[0]?.staff_ref ?? null;
+  const { ref: own, live } = await myCard(c, ctx);
+  if (!live && !ctx.can("org.manage")) return true;
   return fresh.some((i) => {
     const by = i.data.resolvedBy;
     if (by !== "manager" && (own === null || by !== own)) return true;
@@ -131,27 +155,14 @@ const OWN_ROWS = {
 /**
  * Чья оплата для этого участника «своя» — проверка по id сотрудника.
  *
- * - Карточка привязана (`members.staff_ref`) — своя только она.
+ * - Карточка привязана (`myCard`) — своя только она.
  * - Владелец без карточки — своей оплаты нет: смен он не ведёт.
  * - Руководитель без карточки — «своей» считается любая: кто из сотрудников
  *   он сам, сервер не знает, и запрет обходился бы тем, что карточку не
- *   привязали (узел `l-pay-self-guard`). Привязывает её другой человек — себе
- *   нельзя (`team:self`). Карточку удалили — привязки всё равно что нет:
- *   иначе хватило бы удалить свою и завести новую.
+ *   привязали (узел `l-pay-self-guard`).
  */
 async function ownPay(c, ctx) {
-  const { rows } = await c.query(
-    `SELECT m.staff_ref AS ref,
-            EXISTS (SELECT 1 FROM uklad.staff s
-                    WHERE s.org_id = m.org_id AND s.ref = m.staff_ref AND s.deleted_at IS NULL)
-            OR EXISTS (SELECT 1 FROM uklad.warehouses w
-                       WHERE w.org_id = m.org_id AND w.deleted_at IS NULL AND NOT w.staff_rows
-                         AND w.card->'staff' @> jsonb_build_array(
-                               jsonb_build_object('id', m.staff_ref))) AS live
-     FROM uklad.members m WHERE m.id = $1`,
-    [ctx.memberId],
-  );
-  const { ref = null, live = false } = rows[0] ?? {};
+  const { ref, live } = await myCard(c, ctx);
   if (ctx.can("org.manage")) return ref === null ? null : (id) => id === ref;
   return live ? (id) => id === ref : (id) => typeof id === "string";
 }

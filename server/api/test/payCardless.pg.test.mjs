@@ -157,3 +157,51 @@ test("владелец без карточки правит оплату люд�
   assert.equal(await save(own, PAY_EDITS["поднять ставку"]), 200);
   assert.equal(await save(own, PAY_EDITS["добавить часы"]), 200);
 });
+
+// То же правило у спорного: за столом он работает по бейджу и заводит брак
+// сам, а в кабинете без карточки сервер не видит, что спорное его.
+const OPEN = [
+  { id: "d1", kind: "not_packable", qty: 1, raisedBy: "st-1", raisedAt: 1 },
+  { id: "d2", kind: "not_packable", qty: 1, raisedBy: "st-2", raisedAt: 1 },
+  { id: "d3", kind: "inventory_over", qty: 1, raisedBy: "st-2", raisedAt: 1 },
+];
+const decide = (id, resolution, extra) => (d) =>
+  Object.assign(
+    d.disputes.find((x) => x.id === id),
+    { resolution, resolvedBy: "manager", resolvedAt: 2, note: "x" },
+    extra,
+  );
+const raiseAll = (own) => save(own, (d) => (d.disputes = structuredClone(OPEN)));
+
+test(
+  "без карточки остаток решением не меняют, вернуть на место можно",
+  { skip: SKIP },
+  async () => {
+    const { own, chief, link } = await world(5);
+    assert.equal(await raiseAll(own), 200);
+    assert.equal(await save(chief, decide("d1", "written_off")), 403);
+    assert.equal(await save(chief, decide("d2", "written_off")), 403);
+    assert.equal(await save(chief, decide("d2", "written_off", { resolvedBy: "st-1" })), 403);
+    assert.equal(await save(chief, decide("d3", "accepted")), 403);
+    assert.equal(await save(chief, decide("d1", "returned")), 200);
+    // Карточку привязали: чужое списывает.
+    assert.equal((await link(own, "st-1")).status, 200);
+    assert.equal(await save(chief, decide("d2", "written_off")), 200);
+    // Удалил свою карточку — снова нельзя.
+    const drop = (d) => (d.warehouse.staff = d.warehouse.staff.filter((m) => m.id !== "st-1"));
+    assert.equal(await save(chief, drop), 200);
+    assert.equal(await save(chief, decide("d3", "accepted")), 403);
+  },
+);
+
+test(
+  "своё спорное не списать и с карточкой; владелец без карточки — может",
+  { skip: SKIP },
+  async () => {
+    const { own, chief, link } = await world(6);
+    assert.equal(await raiseAll(own), 200);
+    assert.equal((await link(own, "st-1")).status, 200);
+    assert.equal(await save(chief, decide("d1", "written_off")), 403);
+    assert.equal(await save(own, decide("d1", "written_off")), 200);
+  },
+);
