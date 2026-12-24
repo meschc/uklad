@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { rememberCopy, reopenedOn } from "./copy";
 
 /**
  * Отвязка стола на самом столе (Кирилл 10.12: «выкидывает и не возвращает в
@@ -29,12 +30,10 @@ async function signIn(page: Page) {
 
 /** Руководитель вошёл, открыл второй склад и сделал этот компьютер столом. */
 async function bindDesk(page: Page, name: string) {
+  await rememberCopy(page);
   await page.goto("/app/");
   await signIn(page);
-  await page.waitForFunction(
-    (email) => (localStorage.getItem("uklad-sync-v1") ?? "").includes(`"${email}"`),
-    world.desk.email,
-  );
+  await reopenedOn(page, world.desk);
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Все склады" }).click();
   await page.getByText("Склад Юг").first().click();
@@ -44,9 +43,7 @@ async function bindDesk(page: Page, name: string) {
   await page.getByRole("button", { name: "Привязать", exact: true }).click();
   await expect(page.getByRole("button", { name: "Отвязать устройство" })).toBeVisible();
   // Копия кабинета сменилась копией стола (с перезагрузкой страницы).
-  await page.waitForFunction(() =>
-    (localStorage.getItem("uklad-sync-v1") ?? "").includes('"desk"'),
-  );
+  await reopenedOn(page, "desk");
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Отвязать устройство" }).click();
 }
@@ -55,9 +52,7 @@ async function bindDesk(page: Page, name: string) {
 async function insideSouth(page: Page) {
   await expect(nav(page)).toBeVisible();
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
-  await page.waitForFunction(
-    () => !(localStorage.getItem("uklad-sync-v1") ?? '"desk"').includes('"desk"'),
-  );
+  await reopenedOn(page, world.desk);
   await page.waitForLoadState("networkidle");
   await expect(nav(page)).toBeVisible();
   await expect(page.getByText("Склад Юг").first()).toBeVisible();

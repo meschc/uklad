@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { APP_VIEWS } from "../../src/lib/appViews";
 import { unpackText } from "../../src/lib/storeCodec";
+import { rememberCopy, reopenedOn } from "./copy";
 
 /**
  * Права ролей в браузере (п. 2.7 «До запуска»). Тот же мир, что у матрицы на
@@ -53,16 +54,12 @@ async function inside(page: Page) {
 }
 
 async function login(page: Page, who: Who) {
+  await rememberCopy(page);
   await page.goto("/app/");
   await page.locator('input[type="email"]').fill(world.people[who].email);
   await page.locator('input[type="password"]').fill(world.password);
   await page.locator('button[type="submit"]').click();
-  // Кабинет кладёт снимок сервера и перезагружается: ждём, пока копия на
-  // устройстве станет копией этого человека (`uklad-sync-v1`, serverSync.ts).
-  await page.waitForFunction(
-    (email) => (localStorage.getItem("uklad-sync-v1") ?? "").includes(`"${email}"`),
-    world.people[who].email,
-  );
+  await reopenedOn(page, world.people[who]);
   await page.waitForLoadState("networkidle");
   await inside(page);
 }
@@ -274,10 +271,7 @@ test("стол: копия владельца и прежнего склада �
   await page.getByRole("button", { name: "Отвязать устройство" }).last().click();
   // Отвязка открыла вход владельца: копия стола сменится его полной копией
   // (пометка без `desk`), и только тогда он увидит второй склад.
-  await page.waitForFunction((email) => {
-    const meta = localStorage.getItem("uklad-sync-v1") ?? "";
-    return meta.includes(`"${email}"`) && !meta.includes('"desk"');
-  }, world.people.owner.email);
+  await reopenedOn(page, world.people.owner);
   await page.waitForLoadState("networkidle");
   await open(page, "warehouse", "dashboard");
   await page.getByText("Склад MARKW2").first().click();
