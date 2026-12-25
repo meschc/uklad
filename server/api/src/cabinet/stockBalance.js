@@ -22,6 +22,9 @@
  * ставит и снимает его свободно. Сборка прямо с такого места даёт заявке одну
  * штуку без тары — её и допускаем, ровно вместо снятого размещения.
  *
+ * Рейс и отмену скана приёмки кабинет не заводит вовсе — их пишет стол
+ * (`deskOnly`).
+ *
  * Считается разница, поэтому старое расхождение в базе работать не мешает.
  */
 /* global module */
@@ -147,6 +150,24 @@ function stockMismatch(before, after, unplaced = new Set()) {
   return out;
 }
 
+/**
+ * Факты, которых кабинет не заводит: рейс и отмену скана приёмки пишет только
+ * стол операцией (`ship_run`, `recv_undo`), и сервер проводит их сам. Новые в
+ * записи кабинета — выдумка: книга с ними сходится, а товара больше нет
+ * («Безопасность», #407). Привязка к настоящему рейсу дела не меняет.
+ */
+function deskOnly(before, after) {
+  const keyOf = (r) => JSON.stringify([r.w, r.d, r.ref]);
+  const facts = (r) =>
+    FACTS[r.d](r.data).some(
+      ([kind, , n]) => n !== 0 && ((kind === "gone" && r.d !== "disputes") || r.data.undoes),
+    );
+  const known = new Set(before.filter(facts).map(keyOf));
+  return after
+    .filter((r) => facts(r) && !known.has(keyOf(r)))
+    .map((r) => ({ w: r.w, product: null, delta: 0, why: `desk_only ${r.d}:${r.ref}` }));
+}
+
 /** Товары, у которых запись сняла назначенное место. */
 function unplacedIn(before, after) {
   const was = isObject(before) ? Object.keys(before) : [];
@@ -203,15 +224,10 @@ function report(log, orgId, found) {
 async function fullMismatch(c, log, orgId, before, data, items) {
   const active = typeof before.warehouse?.id === "string" ? before.warehouse.id : "";
   const old = [...stockRows(before, active), ...(await storedRows(c, items, { archived: true }))];
-  return report(
-    log,
-    orgId,
-    stockMismatch(
-      alive(old, data),
-      stockRows(data, active),
-      unplacedIn(before.placements, data.placements),
-    ),
-  );
+  const was = alive(old, data);
+  const now = stockRows(data, active);
+  const unplaced = unplacedIn(before.placements, data.placements);
+  return report(log, orgId, [...stockMismatch(was, now, unplaced), ...deskOnly(was, now)]);
 }
 
 /**
@@ -223,15 +239,9 @@ async function changesMismatch(c, log, orgId, doc, b) {
   const old = await storedRows(c, [...b.upsert, ...b.remove]);
   const isStock = (r) => STOCK_LISTS.includes(r.d);
   const unplaced = new Set(b.remove.filter((r) => r.d === "placements").map((r) => r.ref));
-  return report(
-    log,
-    orgId,
-    stockMismatch(
-      alive([...stockRows(doc, active), ...old], b.doc),
-      [...stockRows(b.doc, active), ...b.upsert.filter(isStock)],
-      unplaced,
-    ),
-  );
+  const was = alive([...stockRows(doc, active), ...old], b.doc);
+  const now = [...stockRows(b.doc, active), ...b.upsert.filter(isStock)];
+  return report(log, orgId, [...stockMismatch(was, now, unplaced), ...deskOnly(was, now)]);
 }
 
-module.exports = { stockRows, stockMismatch, unplacedIn, fullMismatch, changesMismatch };
+module.exports = { stockRows, stockMismatch, deskOnly, unplacedIn, fullMismatch, changesMismatch };

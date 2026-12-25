@@ -4,7 +4,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { stockRows, stockMismatch, unplacedIn } = require("../src/cabinet/stockBalance");
+const { stockRows, stockMismatch, deskOnly, unplacedIn } = require("../src/cabinet/stockBalance");
 
 const line = (productId, qty) => ({ productId, qty });
 const box = (id, ...lines) => ({ id, lines });
@@ -133,4 +133,29 @@ test("назначенное место: ставится свободно, сб
 test("старое расхождение и плохое количество рядом работать не мешают", () => {
   const old = next({ boxes: [box("b1", line("p1", 99)), box("b2", line("p1", -1))] });
   ok(old, { ...old, requests: [...old.requests, { id: "r2", productId: "p1", qty: 1 }] });
+});
+
+test("рейс и отмену приёмки кабинет не заводит, прежние не мешают", () => {
+  const forged = (before, after) => deskOnly(stockRows(before), stockRows(after)).length;
+  const undo = next({
+    boxes: [box("b1"), box("b2")],
+    receivingEvents: [came("e1", 7), { ...came("e2", 7), undoes: "нет такой" }],
+  });
+  ok(base, undo); // книга сходится — поэтому и нужна отдельная проверка
+  assert.equal(forged(base, undo), 1);
+  assert.equal(forged(undo, undo), 0);
+  const gone = next({
+    boxes: [box("b1"), box("b2")],
+    outboundBoxes: [{ ...box("o1", line("p1", 7)), shipmentId: "выдуман" }],
+  });
+  ok(base, gone);
+  assert.equal(forged(base, gone), 1);
+  const loose = next({
+    boxes: [box("b1", line("p1", 4)), box("b2")],
+    requests: [{ ...base.requests[0], pickedQty: 3, status: "shipped" }],
+  });
+  assert.equal(forged(base, loose), 1);
+  // Списывает и оприходует старший — это его решение, со своими правилами.
+  const off = { id: "d1", kind: "shortage", productId: "p1", qty: 2, resolution: "written_off" };
+  assert.equal(forged(base, next({ disputes: [off] })), 0);
 });

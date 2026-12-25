@@ -54,6 +54,15 @@ test("запись кабинета: товар не стереть и не на
   refused(await full(2, { ...data, boxes: [{ ...boxes[0], lines: line(8) }, boxes[1]] }));
   const opening = { ...data.receivingEvents[0], id: "e-new", qty: 5 };
   refused(await full(2, { ...data, receivingEvents: [...data.receivingEvents, opening] }));
+  // Короб «убрали» выдуманной отменой приёмки: книга сходится, товара нет.
+  const undo = { ...opening, qty: 7, opening: undefined, undoes: "нет такой" };
+  refused(
+    await full(2, {
+      ...data,
+      boxes: [{ ...boxes[0], lines: [] }, boxes[1]],
+      receivingEvents: [...data.receivingEvents, undo],
+    }),
+  );
   // Правкой: то же самое.
   const probe = await changes(2, { remove: ["b1"], boxes: 1 });
   refused(probe);
@@ -98,9 +107,7 @@ test(
     const data = stocked({
       ...cabinetData(),
       boxes: [{ id: "b1", barcode: "UK-BOX-1", lines: line(2) }],
-      outboundBoxes: [
-        { id: "o1", code: "UK-OUT-1", lines: line(3), requestIds: [], shipmentId: "s1" },
-      ],
+      outboundBoxes: [{ id: "o1", code: "UK-OUT-1", lines: line(3), requestIds: [] }],
     });
     const full = (version, d) =>
       call("/api/cabinet/snapshot", { ...a, body: { version, format: 8, data: d } });
