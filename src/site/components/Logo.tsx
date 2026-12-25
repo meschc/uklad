@@ -11,5 +11,5 @@ export function Logo({
   className?: string;
 }) {
   const t = useT();
-  return <UkladLockup tone={tone} label={t(BRAND)} className={className} />;
+  return <UkladLockup slanted tone={tone} label={t(BRAND)} className={className} />;
 }
