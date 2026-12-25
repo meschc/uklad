@@ -1,8 +1,9 @@
-import { UkladLockup } from "@/components/brand/UkladLockup";
+import { UkladWordmark } from "@/components/brand/UkladLogo";
 import { useT } from "../lib/copy";
+import { useLang } from "../lib/lang";
 import { BRAND } from "../data/brand";
 
-/** Логотип витрины — общий с кабинетом знак с подписью (`UkladLockup`). */
+/** Логотип витрины: знак и слово одним рисунком (`UkladWordmark`). */
 export function Logo({
   tone = "blue",
   className,
@@ -11,5 +12,7 @@ export function Logo({
   className?: string;
 }) {
   const t = useT();
-  return <UkladLockup slanted tone={tone} label={t(BRAND)} className={className} />;
+  return (
+    <UkladWordmark latin={useLang() === "en"} tone={tone} label={t(BRAND)} className={className} />
+  );
 }

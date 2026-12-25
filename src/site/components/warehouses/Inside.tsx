@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ArrowRight, MapPin } from "lucide-react";
-import { UkladLogoLive } from "@/components/brand/UkladLogoLive";
+import { UkladWordmark } from "@/components/brand/UkladLogo";
 import { Reveal } from "../Reveal";
 import { ru, useT, type Copy } from "../../lib/copy";
 import { href } from "../../lib/route";
@@ -66,8 +66,8 @@ export function Inside() {
         </h2>
       </Reveal>
 
-      <div className="mt-12 flex justify-center sm:mt-16">
-        <UkladLogoLive variant="stage" cell={44} label={t(T.brand)} />
+      <div className="mt-10 flex justify-center sm:mt-14 lg:mb-5">
+        <UkladWordmark className="h-11 sm:h-[52px]" label={t(T.brand)} />
       </div>
 
       {/* Плавные ветки к четырём колонкам. На узком экране колонки встают
@@ -96,7 +96,8 @@ export function Inside() {
             delay={i * 70}
             className="flex flex-col items-center text-center"
           >
-            <div className="w-full max-w-[260px] rounded-[18px] bg-[var(--wh-soft)] text-left">
+            {/* Высота у плашек одна: заголовки под ними стоят в линию. */}
+            <div className="flex h-[116px] w-full max-w-[260px] flex-col justify-center rounded-[18px] bg-[var(--wh-soft)] text-left">
               {b.ui}
             </div>
             <h3 className="mt-6 text-xl font-medium tracking-[-0.02em]">{t(b.title)}</h3>

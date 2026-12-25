@@ -12,14 +12,14 @@ import mark from "./mark.json";
  * фавиконы, иконку айфона, логотип админки и превью ссылки.
  */
 
-export const LOGO_BLUE = "#2563EB";
+const LOGO_BLUE = "#2563EB";
 type LogoProps = { className?: string; label?: string };
 
 function a11y(label?: string) {
   return label ? { role: "img", "aria-label": label } : { "aria-hidden": true };
 }
 
-/** Знак: синий на светлом. На тёмном и синем — внутри белой плитки `UkladAppTile`. */
+/** Знак: синий на светлом. На чёрном меню кабинета — внутри белой плитки `UkladAppTile`. */
 export function UkladIcon({ className, label }: LogoProps) {
   return (
     <svg
@@ -31,6 +31,36 @@ export function UkladIcon({ className, label }: LogoProps) {
       {...a11y(label)}
     >
       <path d={mark.path} fill={LOGO_BLUE} />
+    </svg>
+  );
+}
+
+/**
+ * Знак и слово «Уклад» одним рисунком: слово — контуры под тем же наклоном.
+ * `blue` — на светлом (знак синий, слово цвета текста), `white` — на синем,
+ * целиком белый и без плитки (Кирилл 25 дек), `ghost` — одним цветом текста:
+ * крупный полупрозрачный логотип в подвале. `latin` — «Uklad» для английской
+ * версии витрины.
+ */
+export function UkladWordmark({
+  className,
+  label,
+  tone = "blue",
+  latin = false,
+}: LogoProps & { tone?: "blue" | "white" | "ghost"; latin?: boolean }) {
+  const signFill = { blue: LOGO_BLUE, white: "#FFFFFF", ghost: "currentColor" }[tone];
+  const wordFill = tone === "white" ? "#FFFFFF" : "currentColor";
+  return (
+    <svg
+      viewBox={latin ? mark.lockupEn : mark.lockup}
+      width={122}
+      height={28}
+      focusable="false"
+      className={cn("h-7 w-auto shrink-0", className)}
+      {...a11y(label)}
+    >
+      <path d={mark.path} fill={signFill} />
+      <path d={latin ? mark.wordEn : mark.word} transform={mark.wordAt} fill={wordFill} />
     </svg>
   );
 }
