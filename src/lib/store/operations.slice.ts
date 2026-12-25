@@ -47,6 +47,7 @@ function withText(
 export const createOperationsSlice: SliceCreator<OperationsSlice> = (set) => ({
   tasks: [],
   serviceSettings: { enabled: {}, prices: {} },
+  sellerInvoices: [],
 
   createTask: (input) => {
     const task: WarehouseTask = {

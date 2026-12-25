@@ -4,6 +4,7 @@ import {
   CalendarClock,
   Check,
   ClipboardList,
+  FileText,
   FileInput,
   FileOutput,
   MapPin,
@@ -29,6 +30,7 @@ import { Modal } from "./Modal";
 import { Field } from "@/components/ui/field";
 import { SupplyDialog } from "./SupplyDialog";
 import { SellerSupplies } from "./SellerSupplies";
+import { SellerInvoices } from "./SellerInvoices";
 import { RequestDialog } from "./RequestDialog";
 import { StatusBadge } from "./RequestGroupCard";
 import { SellerCancel } from "./SellerCancel";
@@ -48,7 +50,7 @@ import { orderCount } from "@/lib/packing";
  * ни габаритов, ни выделения диапазона.
  */
 
-type Tab = "stock" | "requests";
+type Tab = "stock" | "requests" | "invoices";
 
 export function SellerScreen() {
   const t = useT();
@@ -67,6 +69,7 @@ export function SellerScreen() {
           options={[
             { value: "stock" as Tab, label: t("seller.tab.stock"), icon: <Package /> },
             { value: "requests" as Tab, label: t("seller.tab.requests"), icon: <ClipboardList /> },
+            { value: "invoices" as Tab, label: t("invoice.seller.title"), icon: <FileText /> },
           ]}
         />
       </header>
@@ -76,7 +79,7 @@ export function SellerScreen() {
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-5xl flex-col gap-4 px-6 py-6">
-            <RequestsTab t={t} />
+            {tab === "invoices" ? <SellerInvoices /> : <RequestsTab t={t} />}
           </div>
         </div>
       )}

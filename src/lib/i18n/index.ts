@@ -14,6 +14,7 @@ import * as workstation from "./workstation";
 import * as operations from "./operations";
 import * as support from "./support";
 import * as journal from "./journal";
+import * as invoices from "./invoices";
 
 /**
  * Мини-i18n без внешних зависимостей (ТЗ, разд. 3.3 — язык системы).
@@ -186,6 +187,7 @@ const ru = {
   ...operations.ru,
   ...support.ru,
   ...journal.ru,
+  ...invoices.ru,
 };
 
 // А здесь аннотация нужна: она требует от английского словаря ровно тот же
@@ -204,6 +206,7 @@ const en: Record<MsgKey, string> = {
   ...operations.en,
   ...support.en,
   ...journal.en,
+  ...invoices.en,
 };
 
 export const messages: Record<Lang, Record<MsgKey, string>> = { ru, en };
@@ -225,4 +228,5 @@ export const dictionaryParts = [
   operations,
   support,
   journal,
+  invoices,
 ] as const;

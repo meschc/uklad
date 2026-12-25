@@ -157,6 +157,7 @@ export default tseslint.config(
       // им нужны постоянные серые, а не токены, которые темнеют вместе с темой.
       "src/components/fulfillment/DocumentSheet.tsx",
       "src/components/fulfillment/InventorySheet.tsx",
+      "src/components/fulfillment/InvoiceSheet.tsx",
       "src/components/fulfillment/LabelCard.tsx",
       "src/components/table/Code128Svg.tsx",
     ],
@@ -176,6 +177,7 @@ export default tseslint.config(
       "**/__tests__/**",
       "src/components/fulfillment/DocumentSheet.tsx",
       "src/components/fulfillment/InventorySheet.tsx",
+      "src/components/fulfillment/InvoiceSheet.tsx",
       "src/components/fulfillment/ReportExport.tsx",
       "src/components/fulfillment/LabelCard.tsx",
       "src/components/table/Code128Svg.tsx",
