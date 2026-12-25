@@ -2,7 +2,10 @@ import type { CellAddress, FieldType, Product, ProductCategory } from "../types"
 import type { MsgKey } from "../i18n";
 import { isProduct } from "./guards";
 import { pickOne, readList, storePort, type Repository, type StorePort } from "./repository";
-import { attempt, type Result } from "./result";
+import { attempt, fail, type Result } from "./result";
+import { productsWithHistory } from "../productHistory";
+import { listWithArchive } from "../store/archive";
+import type { EditorState } from "../store/state";
 
 /**
  * Каталог (п.0.4): товары, категории и доп.поля через один вход.
@@ -59,21 +62,68 @@ export interface CatalogRepository extends Repository<Product> {
   findByCode: (code: string) => Promise<Result<Product | null>>;
 }
 
-export function createCatalogRepository(port: StorePort = storePort): CatalogRepository {
+/** Список склада с архивом: подменяется в тестах вместе с портом. */
+type ArchivedList = <K extends "receivingEvents" | "requests">(
+  key: K,
+) => Promise<EditorState[K] | null>;
+
+export function createCatalogRepository(
+  port: StorePort = storePort,
+  archived: ArchivedList = (key) =>
+    port === storePort
+      ? (listWithArchive(key) as Promise<EditorState[typeof key] | null>)
+      : Promise.resolve(port.get()[key]),
+): CatalogRepository {
   const all = () => readList(() => port.get().products, isProduct, "products");
+  // Товар, который уже был на складе, не удаляется и не меняет продавца:
+  // иначе пропадает остаток и худеет прошлый счёт (`productHistory.ts`).
+  // История — с архивом старше 7 дней; архив не доехал — не рискуем.
+  const touched = async (ids: readonly string[]): Promise<boolean> => {
+    if (ids.length === 0) return false;
+    const [receivingEvents, requests] = await Promise.all([
+      archived("receivingEvents"),
+      archived("requests"),
+    ]);
+    if (receivingEvents === null || requests === null) return true;
+    const { placements = {}, boxes = [] } = port.get();
+    const facts = {
+      placements,
+      boxes,
+      receivingEvents: receivingEvents ?? [],
+      requests: requests ?? [],
+    };
+    return productsWithHistory(facts, ids).length > 0;
+  };
+  const movesSeller = (ids: readonly string[], partnerId: string | undefined) =>
+    touched(
+      (port.get().products ?? [])
+        .filter(
+          (p) => ids.includes(p.id) && (p.partnerId || undefined) !== (partnerId || undefined),
+        )
+        .map((p) => p.id),
+    );
 
   return {
     list: all,
     get: (id) => pickOne(all, (p) => p.id === id),
     create: (input) => attempt(() => port.get().addProduct(input)),
-    update: (id, patch) => attempt(() => port.get().updateProduct(id, patch)),
-    remove: (ids) => attempt(() => port.get().deleteProducts(ids)),
+    update: async (id, patch) =>
+      "partnerId" in patch && (await movesSeller([id], patch.partnerId))
+        ? fail("catalog.partner.locked")
+        : attempt(() => port.get().updateProduct(id, patch)),
+    remove: async (ids) =>
+      (await touched(ids))
+        ? fail("catalog.delete.locked")
+        : attempt(() => port.get().deleteProducts(ids)),
     importMany: (plan) =>
       attempt(() =>
         port.get().importProducts(plan.create, plan.update, plan.categories, plan.opening),
       ),
     setCategory: (ids, category) => attempt(() => port.get().setProductsCategory(ids, category)),
-    setPartner: (ids, partnerId) => attempt(() => port.get().setProductsPartner(ids, partnerId)),
+    setPartner: async (ids, partnerId) =>
+      (await movesSeller(ids, partnerId))
+        ? fail("catalog.partner.locked")
+        : attempt(() => port.get().setProductsPartner(ids, partnerId)),
     setFields: (productId, values) =>
       attempt(() => {
         const write = port.get().setFieldValue;

@@ -87,3 +87,18 @@ export function useWithArchive<K extends ArchiveList>(key: K): ListOf<K> {
 export function useArchiveStatus(): ArchiveStatus {
   return useArchive((s) => s.status);
 }
+
+/**
+ * Список склада вместе с архивом — не из экрана, а из команды: репозиторию
+ * каталога нужно знать всю историю товара, а не последние 7 дней. Архив не
+ * доехал — `null`: «истории нет» тут соврало бы, и товар с прошлыми счетами
+ * удалился бы молча.
+ */
+export async function listWithArchive<K extends ArchiveList>(key: K): Promise<ListOf<K> | null> {
+  await ensureArchive();
+  const st = useArchive.getState();
+  if (st.status === "failed" || st.status === "loading") return null;
+  const live = useEditor.getState()[key] as unknown as ListOf<K>;
+  const wh = key === "staffEvents" ? "" : useEditor.getState().warehouse.id;
+  return mergeArchive(key, live, st.lists[wh]?.[key]) as ListOf<K>;
+}

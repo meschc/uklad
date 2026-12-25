@@ -2,7 +2,7 @@ import { nowMs, uid } from "../utils";
 import { LIMITS } from "@/lib/numberLimits";
 import { withEnabled, withPrice, withUnit } from "../servicePrices";
 import { isServiceOn, serviceSpec } from "../operations";
-import type { ServiceKind, ServiceSettings, WarehouseTask } from "../types";
+import type { CustomService, ServiceKind, ServiceSettings, WarehouseTask } from "../types";
 import type { OperationsSlice, SliceCreator } from "./state";
 
 /** Цена из формы: не меньше нуля, с копейками, до предела; иначе — нет цены. */
@@ -115,19 +115,29 @@ export const createOperationsSlice: SliceCreator<OperationsSlice> = (set) => ({
     return kind;
   },
 
+  // Убрать — не стереть: отчёт за прошлое и выставленные счета держат
+  // название и единицу услуги (`archivedAt`).
   removeCustomService: (kind) =>
-    set((s) => ({
-      serviceSettings: {
-        ...s.serviceSettings,
-        custom: (s.serviceSettings.custom ?? []).filter((c) => c.kind !== kind),
-      },
-    })),
+    set((s) => {
+      const at = nowMs();
+      return {
+        serviceSettings: {
+          ...s.serviceSettings,
+          custom: (s.serviceSettings.custom ?? []).map((c) =>
+            c.kind === kind && c.archivedAt == null ? { ...c, archivedAt: at } : c,
+          ),
+        },
+      };
+    }),
 
   restoreCustomService: (service) =>
     set((s) => {
       const list = s.serviceSettings.custom ?? [];
-      if (list.some((c) => c.kind === service.kind)) return {};
-      return { serviceSettings: { ...s.serviceSettings, custom: [...list, service] } };
+      const back = ({ archivedAt: _, ...c }: CustomService) => c;
+      const custom = list.some((c) => c.kind === service.kind)
+        ? list.map((c) => (c.kind === service.kind ? back(c) : c))
+        : [...list, back(service)];
+      return { serviceSettings: { ...s.serviceSettings, custom } };
     }),
 
   updateService: (kind, { name, note, unit, price }) =>

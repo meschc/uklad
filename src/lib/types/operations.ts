@@ -29,6 +29,12 @@ export interface CustomService {
   kind: CustomServiceKind;
   name: string;
   unit: ServiceUnit;
+  /**
+   * Когда склад убрал услугу. Своя услуга не стирается: прошлые отчёты и
+   * выставленные счета держат её название и единицу. Убранная не видна в
+   * настройке и в новых заданиях, а отчёт за прошлое считает её как раньше.
+   */
+  archivedAt?: number;
 }
 
 type BuiltinServiceKind =
