@@ -65,13 +65,13 @@ async function buildGoodsCompany() {
     lines,
     ...(address ? { address } : {}),
   });
-  const request = (id, qty, truckDate) => ({
+  const request = (id, qty, truckDate, note = "Тула") => ({
     id,
     productId: "g1",
     qty,
     truckDate,
     status: "new",
-    note: "Тула",
+    note,
     createdAt: 1,
     updatedAt: 1,
   });
@@ -106,7 +106,12 @@ async function buildGoodsCompany() {
       box("g-tote", 2, []),
       box("g-side", 3, []),
     ],
-    requests: [request("g-r1", 3, 1), request("g-r2", 2, 2)],
+    requests: [
+      request("g-r1", 3, 1),
+      request("g-r2", 2, 2),
+      request("g-r3", 1, 3, "Казань"),
+      request("g-r4", 1, 4, "Пермь"),
+    ],
     disputes: [
       {
         id: "g-d1",

@@ -2,7 +2,7 @@ import { setApiOrg, type RequestOpts } from "../data/api";
 import { makeBackup } from "../backup";
 import { SECRET_INTEGRATION_FIELDS } from "../integrations";
 import { diffCabinet, splitCabinet, withoutOwnerValues, type Split } from "../data/cabinetRows";
-import { mergeOverWork } from "../data/goodsMerge";
+import { dropMoves, mergeOverWork } from "../data/goodsMerge";
 import { deskOps } from "../data/opQueue";
 import {
   snapshotRepository,
@@ -410,6 +410,7 @@ export function startServerSync(orgId: string): () => void {
   // Сколько раз подряд правка накладывалась на свежий снимок: столы могут
   // успеть ещё раз, но бесконечно догонять их не будем.
   let rebases = 0;
+  let stripped = false;
 
   /** Снимок не для этой роли: не пишем и не повторяем, говорим один раз. */
   /**
@@ -515,24 +516,54 @@ export function startServerSync(orgId: string): () => void {
         rebases += 1;
         if (await rebase(changes.data, data)) return false;
       }
+      if ("conflict" in res.data && res.data.rejected === "stock" && changes && !stripped) {
+        // Товар не сошёлся (`stockBalance.js`): движения снимаем, остальную
+        // правку пишем. Не приняли и её — обычная перезагрузка.
+        stripped = true;
+        if (withoutGoods(changes.data, data)) {
+          writeMeta({ ...meta, dirty: true });
+          schedule(0);
+          return false;
+        }
+      }
       if ("conflict" in res.data) {
         // Кто-то записал раньше нас: забираем свежее, своё откладываем.
         // Сервер не принял движение товара или удаление каталога — человеку
         // говорим именно это.
         if (res.data.rejected) rejected = res.data.rejected;
-        writeMeta({ ...meta, dirty: true });
+        // Отказ не из-за версии: на сервере та же, и перезагрузка с ней сочла
+        // бы копию свежей и слала бы отклонённое по кругу. Версия 0 — забрать
+        // кабинет с сервера, своё отложить.
+        writeMeta({ ...meta, ...(res.data.rejected ? { version: 0 } : {}), dirty: true });
         void inLane(boot);
         return false;
       }
       lastSent = text;
       base = { version: res.data.saved, split: next, data };
       rebases = 0;
+      stripped = false;
       writeMeta({ orgId, email, version: res.data.saved, dirty: false });
       return true;
     }).finally(() => {
       inflight = null;
     });
     return inflight;
+  };
+
+  /** Своя правка без движений товара — в стор; `false` — снять не вышло. */
+  const withoutGoods = (was: Record<string, unknown>, mine: Record<string, unknown>) => {
+    const kept = dropMoves(was, mine);
+    const keep = persistMerge();
+    if (!kept || !keep) return false;
+    const current = persistedState(useEditor.getState());
+    const persisted = {
+      ...kept,
+      integrations: withLocalSecrets(kept.integrations, current.integrations),
+      ...devicePart(current),
+    };
+    useEditor.setState(keep(persisted, useEditor.getState()), true);
+    useEditor.getState().notify("error", "sync.goodsRefused");
+    return true;
   };
 
   /**

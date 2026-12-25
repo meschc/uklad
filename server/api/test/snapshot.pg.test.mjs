@@ -756,7 +756,14 @@ test(
     const a = await owner("snap-ch@sklad.ru", "10.0.1.24");
     const r1 = { id: "r1", qty: 1 };
     const r2 = { id: "r2", qty: 2 };
-    const full = (requests, boxes = []) => ({ ...data("склад"), requests, boxes });
+    // Товар в таре откуда-то пришёл: без приёмки запись не сошлась бы.
+    const came = { id: "e1", productId: "p1", qty: 2, boxId: "b1" };
+    const full = (requests, boxes = []) => ({
+      ...data("склад"),
+      requests,
+      boxes,
+      receivingEvents: boxes.length > 0 ? [came] : [],
+    });
     assert.equal(
       (
         await call("/api/cabinet/snapshot", {
@@ -808,7 +815,7 @@ test(
     );
     assert.deepEqual(
       touched.rows.map((r) => r.ref),
-      ["b1", "r3"],
+      ["b1", "e1", "r3"],
     );
     // Тара — в журнал движений, как при записи целиком.
     const moves = await db.root.query(
@@ -1186,29 +1193,26 @@ test(
       products: [{ id: "pr1", sku: "A-1", name: "Кружка", partnerId: "p1" }],
       boxes,
     });
+    const boxes = [
+      {
+        id: "bx1",
+        barcode: "UK-BOX-1",
+        createdAt: 1,
+        address: cell(0, 0),
+        lines: [{ productId: "pr1", qty: 3 }],
+      },
+      {
+        id: "bx2",
+        barcode: "UK-BOX-2",
+        createdAt: 1,
+        address: cell(1, 0),
+        lines: [{ productId: "pr1", qty: 1 }],
+      },
+      { id: "bx3", barcode: "UK-BOX-3", createdAt: 1, lines: [{ productId: "pr1", qty: 1 }] },
+    ];
     const first = await call("/api/cabinet/snapshot", {
       ...a,
-      body: {
-        version: 0,
-        format: 8,
-        data: stocked([
-          {
-            id: "bx1",
-            barcode: "UK-BOX-1",
-            createdAt: 1,
-            address: cell(0, 0),
-            lines: [{ productId: "pr1", qty: 3 }],
-          },
-          {
-            id: "bx2",
-            barcode: "UK-BOX-2",
-            createdAt: 1,
-            address: cell(1, 0),
-            lines: [{ productId: "pr1", qty: 1 }],
-          },
-          { id: "bx3", barcode: "UK-BOX-3", createdAt: 1, lines: [{ productId: "pr1", qty: 1 }] },
-        ]),
-      },
+      body: { version: 0, format: 8, data: stocked(boxes) },
     });
     assert.equal(first.status, 200);
     const today = new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10);
@@ -1220,7 +1224,11 @@ test(
     // Тару сняли с полок — на сегодня ноль, а не вчерашнее число.
     const gone = await call("/api/cabinet/snapshot", {
       ...a,
-      body: { version: first.json.version, format: 8, data: stocked([]) },
+      body: {
+        version: first.json.version,
+        format: 8,
+        data: stocked(boxes.map((x) => ({ ...x, address: undefined }))),
+      },
     });
     assert.equal(gone.status, 200);
     assert.deepEqual((await call(q, a)).json.rows, [
