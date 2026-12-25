@@ -392,8 +392,8 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
     id: "billing",
     title: c("Счёт за хранение", "A storage invoice"),
     summary: c(
-      "Отчёт селлеру по услугам из журнала операций и ставок с выгрузкой в Excel и PDF; счёт и акт — дальше",
-      "A services report for the seller from the operations log and rates, exported to Excel and PDF; the invoice and act come next",
+      "Отчёт селлеру по услугам из журнала операций и ставок с выгрузкой в Excel и PDF, счёт и акт за месяц с расшифровкой по дням",
+      "A services report for the seller from the operations log and rates, exported to Excel and PDF, plus a monthly invoice and act with a day-by-day breakdown",
     ),
     status: "progress",
     track: "platform",
