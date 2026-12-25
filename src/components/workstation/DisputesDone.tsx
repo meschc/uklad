@@ -19,10 +19,13 @@ export function DisputesDone({
   items,
   nameOf,
   who,
+  finder,
 }: {
   items: Dispute[];
   nameOf: (id?: string) => string;
   who: (id: string) => string;
+  /** Кто нашёл: сотрудник или стол без подтверждённого входа (`foundBy`). */
+  finder: (d: Dispute) => string;
 }) {
   const t = useT();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -76,6 +79,7 @@ export function DisputesDone({
           d={opened}
           name={nameOf(opened.productId)}
           who={who}
+          found={finder(opened)}
           onClose={() => setOpenId(null)}
         />
       )}
@@ -87,11 +91,13 @@ function DoneDetails({
   d,
   name,
   who,
+  found,
   onClose,
 }: {
   d: Dispute;
   name: string;
   who: (id: string) => string;
+  found: string;
   onClose: () => void;
 }) {
   const t = useT();
@@ -123,7 +129,7 @@ function DoneDetails({
                 <CodeTail code={d.toteCode} /> ·{" "}
               </span>
             )}
-            {who(d.raisedBy)} · {fmtAt(d.raisedAt)}
+            {found} · {fmtAt(d.raisedAt)}
           </>,
         )}
         {d.writeOffRequest &&

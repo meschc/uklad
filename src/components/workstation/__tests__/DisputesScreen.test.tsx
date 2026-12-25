@@ -51,6 +51,37 @@ describe("DisputesScreen", () => {
     expect(await screen.findByText("Решено")).toBeTruthy();
   });
 
+  test("работа без подтверждённого входа: стол и имя с его слов, решение одно — сверил", () => {
+    const { devices, warehouse, products } = useEditor.getState();
+    useEditor.setState({
+      devices: [{ id: "dv", name: "ТСД 4", station: "picking", createdAt: 1 }],
+      disputes: [
+        {
+          id: "rej-1",
+          kind: "op_rejected",
+          opKind: "ship_run",
+          opReason: "nobody",
+          qty: 7,
+          productId: products[0].id,
+          raisedBy: "desk",
+          raisedAt: 1,
+          deskRef: "dv",
+          claimedBy: warehouse.staff![0].id,
+        },
+      ],
+    });
+    render(<DisputesScreen />);
+
+    const name = warehouse.staff![0].name;
+    expect(
+      screen.getByText(new RegExp(`ТСД 4, со слов стола ${name}, вход не подтверждён`)),
+    ).toBeTruthy();
+    expect(screen.getByText(/Погрузка рейса/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Сверил, закрыть" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Списать" })).toBeNull();
+    useEditor.setState({ devices });
+  });
+
   test("руководитель без карточки: вернуть можно, списать нельзя и сказано почему", () => {
     raise();
     render(<DisputesScreen cardless />);

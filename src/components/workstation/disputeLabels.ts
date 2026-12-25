@@ -1,5 +1,5 @@
 import { isInventoryDispute } from "@/lib/disputes";
-import type { Dispute, DisputeKind, DisputeResolution } from "@/lib/types";
+import type { Device, Dispute, DisputeKind, DisputeResolution } from "@/lib/types";
 import type { MsgKey } from "@/lib/i18n";
 
 /** Подписи спорного — общие для списка «Ждут решения» и таблицы решённого. */
@@ -33,6 +33,23 @@ export function resKey(d: Dispute): MsgKey {
   if (isInventoryDispute(d) && d.resolution === "returned") return "disputes.res.inventoryClose";
   if (isInventoryDispute(d) && d.resolution === "accepted") return "disputes.res.inventoryAdopt";
   return RES_KEY[d.resolution!];
+}
+
+/**
+ * Кто нашёл. Работа без подтверждённого входа (`deskRejected.js`) подписана
+ * столом: имя, которое он назвал, — его слова, а не вход по бейджу.
+ */
+export function foundBy(
+  d: Dispute,
+  who: (id: string) => string,
+  devices: readonly Pick<Device, "id" | "name">[],
+  t: (key: MsgKey, vars?: Record<string, string | number>) => string,
+): string {
+  if (d.raisedBy !== "desk") return who(d.raisedBy);
+  const desk = devices.find((x) => x.id === d.deskRef)?.name ?? t("disputes.unverifiedDesk");
+  return d.claimedBy
+    ? t("disputes.unverifiedClaim", { desk, who: who(d.claimedBy) })
+    : t("disputes.unverified", { desk });
 }
 
 export const fmtAt = (at: number) =>

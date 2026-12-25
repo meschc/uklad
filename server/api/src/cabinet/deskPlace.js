@@ -105,6 +105,7 @@ function deskPlace(full, deviceRef) {
     back: (after) => restore(full, after, ref),
     staffHere: (staffRef) => staffHere(data, staffRef),
     station: deviceStation(data, deviceRef),
+    device: deviceRef,
   };
 }
 

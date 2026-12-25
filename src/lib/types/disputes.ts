@@ -88,6 +88,12 @@ export interface Dispute {
   /** `op_rejected`: какая операция стола не прошла и почему (`flag` сервера). */
   opKind?: string;
   opReason?: string;
+  /**
+   * `op_rejected` без подтверждённого входа (`raisedBy: "desk"`): устройство и
+   * имя, которое назвал стол. Имя — не вход по бейджу, на человека не пишется.
+   */
+  deskRef?: string;
+  claimedBy?: string;
 }
 
 /**
