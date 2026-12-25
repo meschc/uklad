@@ -23,9 +23,14 @@
  * похудел. Ступень `on: null` — «как по умолчанию у каталога»: умолчаний
  * сервер не знает, и отсутствие флага для него — отдельное значение.
  *
+ * И единица — «за что» платят (история `unitLog`, до первой ступени — единица
+ * своей услуги `custom[].unit` или каталога, `null`): смени её задним числом —
+ * «10 штук» в выставленном счёте станут «10 паллетами».
+ *
  * Последние `FIX_MS` открыты для правки — так в кабинете исправляют
  * опечатку (у браузера 10 минут, здесь запас на часы устройства). Каждая
- * смена цены — строкой журнала действий (`service.price`).
+ * смена цены и единицы — строкой журнала действий (`service.price`,
+ * `service.unit`).
  *
  * Сравнение — с записью в базе, включая удалённую: удалить настройку и
  * прислать её заново с другим прошлым тоже нельзя. Первая настройка склада
@@ -111,6 +116,46 @@ function onKindsOf(s) {
   ]);
 }
 
+/** Единицы услуг — `ServiceUnit` в `src/lib/types/operations.ts`. */
+const UNITS = new Set(["unit", "order", "box", "pallet", "cell", "trip", "vehicle"]);
+
+/** Своя услуга склада в настройке. */
+const customOf = (s, kind) =>
+  Array.isArray(s.custom) ? s.custom.find((c) => isObject(c) && c.kind === kind) : undefined;
+
+/** Записанные ступени единицы; `null` — битая форма. `unit: null` — как в каталоге. */
+function unitLogOf(s, kind) {
+  const log = isObject(s.unitLog) ? s.unitLog[kind] : undefined;
+  if (log === undefined) return [];
+  if (!Array.isArray(log) || log.length > MAX_STEPS) return null;
+  let prev = 0;
+  for (const st of log) {
+    if (!isObject(st) || typeof st.from !== "number" || !Number.isFinite(st.from)) return null;
+    if (st.from <= prev || !(st.unit === null || UNITS.has(st.unit))) return null;
+    prev = st.from;
+  }
+  return log;
+}
+
+/** Ступени единицы от начала времён; `base` — единица до первой смены. */
+function unitSteps(s, kind, base = customOf(s, kind)?.unit ?? null) {
+  const log = unitLogOf(s, kind);
+  return (
+    log && [
+      { from: 0, price: base },
+      ...log.map((st) => ({ from: st.from, price: st.unit ?? base })),
+    ]
+  );
+}
+
+/** Услуги, у которых есть история единицы, и все свои. */
+function unitKindsOf(s) {
+  return new Set([
+    ...(Array.isArray(s.custom) ? s.custom.filter(isObject).map((c) => c.kind) : []),
+    ...Object.keys(isObject(s.unitLog) ? s.unitLog : {}),
+  ]);
+}
+
 /** Две ступенчатые истории совпадают на [0, cutoff)? */
 function samePast(before, after, cutoff) {
   // Ступенчатые функции равны на [0, cutoff), если равны в нуле и в каждой
@@ -123,8 +168,10 @@ function samePast(before, after, cutoff) {
 function shapeOk(n, now) {
   if (n.priceLog !== undefined && !isObject(n.priceLog)) return false;
   if (n.enabledLog !== undefined && !isObject(n.enabledLog)) return false;
+  if (n.unitLog !== undefined && !isObject(n.unitLog)) return false;
   const inFuture = (list) => !list || list.some((st) => st.from > now + FIX_MS);
   for (const kind of kindsOf(n)) if (inFuture(steps(n, kind))) return false;
+  for (const kind of unitKindsOf(n)) if (inFuture(unitSteps(n, kind))) return false;
   for (const kind of onKindsOf(n)) {
     const list = onSteps(n, kind);
     if (inFuture(list)) return false;
@@ -138,11 +185,12 @@ function shapeOk(n, now) {
 
 /**
  * Прошлое цен в `next` то же, что в `prev`? `changed` — услуги, у которых
- * цена сейчас другая (для журнала). `ok: false` — прошлое сдвинули.
+ * цена сейчас другая, `units` — сменилась единица (для журнала). `ok: false` — прошлое сдвинули.
  */
 function comparePrices(prev, next, now) {
   const cutoff = now - FIX_MS;
   const changed = [];
+  const units = [];
   const p = isObject(prev) ? prev : {};
   const n = isObject(next) ? next : {};
   if (!shapeOk(n, now)) return { ok: false, changed };
@@ -159,7 +207,17 @@ function comparePrices(prev, next, now) {
     const after = onSteps(n, kind) ?? [];
     if (!samePast(before, after, cutoff)) return { ok: false, changed };
   }
-  return { ok: true, changed };
+  for (const kind of new Set([...unitKindsOf(p), ...unitKindsOf(n)])) {
+    // Своя услуга появилась или удалена: сверять единицу не с чем.
+    if (String(kind).startsWith("custom:") && !(customOf(p, kind) && customOf(n, kind))) continue;
+    const before = unitSteps(p, kind) ?? [];
+    const after = unitSteps(n, kind) ?? [];
+    if (!samePast(before, after, cutoff)) return { ok: false, changed };
+    const was = priceAt(before, now + FIX_MS);
+    const is = priceAt(after, now + FIX_MS);
+    if (was !== is) units.push({ kind, was, is });
+  }
+  return { ok: true, changed, units };
 }
 
 const settingsOf = (data) => (isObject(data) && isObject(data.value) ? data.value : {});
@@ -192,19 +250,44 @@ async function checkPrices(c, log, items, now = Date.now()) {
   for (const i of sent) {
     // Первая настройка склада сверяется с пустой («Безопасность» 28.11): иначе
     // склад, работавший без цен, первой записью назначил бы их прошлому.
-    const { ok, changed } = comparePrices(was.get(i.w) ?? {}, settingsOf(i.data), now);
+    const { ok, changed, units } = comparePrices(was.get(i.w) ?? {}, settingsOf(i.data), now);
     if (!ok) return false;
-    for (const ch of changed) logged.push({ w: i.w, ...ch });
+    for (const ch of units) logged.push({ action: "service.unit", w: i.w, ...ch });
+    for (const ch of changed) logged.push({ action: "service.price", w: i.w, ...ch });
   }
   for (const ch of logged.slice(0, MAX_LOGGED)) {
     await logAction(c, log, {
-      action: "service.price",
+      action: ch.action,
       warehouse: ch.w,
       target: ch.kind,
       details: { was: ch.was, is: ch.is },
     });
   }
   return true;
+}
+
+/**
+ * Единицы услуг из копии: прежние — из базы, другая — с момента загрузки.
+ * Правило то же, что у цен; цена из копии — за единицу из копии, поэтому
+ * единица берётся из файла, а не остаётся сегодняшней.
+ */
+function restoredUnits(p, f, now) {
+  const custom = (Array.isArray(f.custom) ? f.custom : []).map((c) => {
+    const unit = isObject(c) ? customOf(p, c.kind)?.unit : undefined;
+    return unit ? { ...c, unit } : c;
+  });
+  const unitLog = {};
+  for (const kind of new Set([...unitKindsOf(p), ...unitKindsOf(f)])) {
+    const base = customOf({ custom }, kind)?.unit ?? null;
+    const list = [...(unitLogOf(p, kind) ?? [])];
+    const want = unitSteps(f, kind)?.at(-1).price ?? base;
+    if ((list.at(-1)?.unit ?? base) !== want) {
+      while (list.length > 0 && list.at(-1).from >= now) list.pop();
+      list.push({ from: now, unit: want });
+    }
+    if (list.length > 0) unitLog[kind] = list;
+  }
+  return { ...(Array.isArray(f.custom) ? { custom } : {}), unitLog };
 }
 
 /**
@@ -245,7 +328,7 @@ function restoredPrices(prev, fromFile, now = Date.now()) {
     }
     enabledLog[kind] = list.map((st) => ({ from: st.from, on: st.price }));
   }
-  return { ...f, prices, priceLog, enabled, enabledLog };
+  return { ...f, ...restoredUnits(p, f, now), prices, priceLog, enabled, enabledLog };
 }
 
 /**

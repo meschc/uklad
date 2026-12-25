@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { requestDestination } from "@/lib/destination";
 import { ArrowRight, Check, FileText, Play, RotateCcw, UserCheck, X } from "lucide-react";
 import { useEditor } from "@/lib/store";
-import { myStaffId, serviceSpec } from "@/lib/operations";
+import { myStaffId, unitAt } from "@/lib/operations";
 import type { TaskListRow } from "@/lib/taskList";
 import type { AppView, DisputeKind, ServiceKind, WarehouseTask } from "@/lib/types";
 import { useT, type MsgKey } from "@/lib/i18n";
@@ -178,7 +178,7 @@ function WorkTaskBody({ taskId }: { taskId: string }) {
   const me = myStaffId(staff, user);
   if (!task) return <p className="text-sm text-muted-foreground">{t("tasks.card.gone")}</p>;
   const active = task.status === "open" || task.status === "in_progress";
-  const unit = serviceSpec(task.kind, settings)?.unit ?? "unit";
+  const unit = unitAt(settings, task.kind, task.createdAt);
   const partner = partners?.find((p) => p.id === task.partnerId)?.name;
   const set = (st: WarehouseTask["status"]) => setTaskStatus(task.id, st);
   return (

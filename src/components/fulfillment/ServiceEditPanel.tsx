@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import type { ServiceKind, ServiceUnit } from "@/lib/types";
-import { allServices, customUnitLocked, isServiceOn } from "@/lib/operations";
+import { serviceSpec } from "@/lib/operations";
 import { formatPrice, parsePrice } from "@/lib/priceText";
 import { digitsFor } from "@/lib/numberLimits";
 import { Select } from "@/components/ui/select";
@@ -13,65 +13,70 @@ import { Label } from "@/components/ui/label";
 import { DialogFooter, DialogHeader, DialogShell } from "@/components/ui/dialog-shell";
 import { serviceNote } from "./serviceNote";
 
-/** Единицы своей услуги. Встроенные считаются в своей и её не меняют. */
-export const UNITS: ServiceUnit[] = ["unit", "order", "box", "pallet", "cell", "trip", "vehicle"];
+/** За что можно брать деньги, если услугу делают заданием. */
+const UNITS: ServiceUnit[] = ["unit", "order", "box", "pallet", "cell", "trip", "vehicle"];
 
 const showPrice = (n: number | null | undefined) =>
   n == null ? "" : formatPrice(String(n).replace(".", ","));
 
 /**
- * Правка услуги панелью справа (Кирилл 22.11: «карандаш, и сайдбар для
- * редактирования; можно давать описание услуги»). Название встроенной услуги
- * можно заменить своим: пустое поле возвращает подпись по умолчанию.
- * Описание видно под названием в каталоге и продавцу.
+ * Услуга в панели справа: новая (`kind` нет) и правка — одна форма с одними
+ * полями (Кирилл 8.12: «должно быть сразу меню, как при редактировании»).
+ * Название встроенной услуги можно заменить своим: пустое поле возвращает
+ * подпись по умолчанию. Описание видно под названием в каталоге и продавцу.
  *
- * Цена и «за что» — здесь же (Кирилл 28.11: «установка цены должна быть и
- * оплата за что»); в строке каталога цена тоже правится, это одно значение.
- * Единицу меняют только у своей услуги: встроенная считается в своей.
+ * «За что» меняется у любой услуги, которую делают заданием. То, что Уклад
+ * считает сам по сканам, единицу не меняет: посчитанные короба не стали бы
+ * паллетами от подписи. Новая единица действует с этой минуты, прошлые
+ * отчёты и уже заведённые задания остаются в прежней (`withUnit`); цена была
+ * за прежнюю единицу, поэтому её просим заново.
  */
-export function ServiceEditPanel({ kind, onClose }: { kind: ServiceKind; onClose: () => void }) {
+export function ServiceEditPanel({ kind, onClose }: { kind?: ServiceKind; onClose: () => void }) {
   const t = useT();
   const settings = useEditor((s) => s.serviceSettings);
   const update = useEditor((s) => s.updateService);
-  const setPrice = useEditor((s) => s.setServicePrice);
-  const setEnabled = useEditor((s) => s.setServiceEnabled);
-  const svc = allServices(settings).find((s) => s.kind === kind);
-  const [unit, setUnit] = useState<ServiceUnit>(svc?.unit ?? "unit");
-  const [price, setPriceText] = useState(showPrice(settings.prices?.[kind]));
-  const custom = kind.startsWith("custom:");
-  const tasks = useEditor((s) => s.tasks);
-  // По своей услуге уже есть задания — единица закреплена, как у встроенной.
-  const unitLocked = customUnitLocked(tasks, kind);
-  const unitEditable = custom && !unitLocked;
-  const fallback = custom ? "" : t(`ops.svc.${kind}` as MsgKey);
+  const add = useEditor((s) => s.addCustomService);
+  const spec = kind && serviceSpec(kind, settings);
+  const wasUnit = spec?.unit ?? "unit";
+  const wasPrice = kind ? showPrice(settings.prices?.[kind]) : "";
+  const [unit, setUnit] = useState<ServiceUnit>(wasUnit);
+  const [price, setPriceText] = useState(wasPrice);
+  const auto = !!spec?.auto;
+  const unitChanged = !!kind && unit !== wasUnit;
+  const custom = !kind || kind.startsWith("custom:");
+  const fallback = custom ? t("ops.custom.example") : t(`ops.svc.${kind}` as MsgKey);
   const [name, setName] = useState(
-    custom
-      ? (settings.custom?.find((c) => c.kind === kind)?.name ?? "")
-      : (settings.names?.[kind] ?? ""),
+    !kind
+      ? ""
+      : custom
+        ? (settings.custom?.find((c) => c.kind === kind)?.name ?? "")
+        : (settings.names?.[kind] ?? ""),
   );
-  const [note, setNote] = useState(serviceNote(settings, kind, t) ?? "");
+  const [note, setNote] = useState((kind && serviceNote(settings, kind, t)) ?? "");
   // Своей услуге без названия быть нельзя — встроенная вернётся к словарю.
   const ok = !custom || name.trim().length >= 2;
 
+  const pickUnit = (next: ServiceUnit) => {
+    setUnit(next);
+    // Прежняя цена — за прежнюю единицу: не переносим её молча на новую.
+    if (!kind) return;
+    if (next === wasUnit) setPriceText(wasPrice);
+    else if (!unitChanged) setPriceText("");
+  };
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ok) return;
+    const fields = { name, note, unit, price: parsePrice(price) };
+    if (kind) update(kind, fields);
+    else add(fields);
+    onClose();
+  };
+
   return (
     <DialogShell size="sm" onClose={onClose}>
-      <form
-        className="flex min-h-0 flex-1 flex-col"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!ok) return;
-          update(kind, { name, note, ...(unitEditable ? { unit } : {}) });
-          const next = parsePrice(price);
-          if (next !== (settings.prices?.[kind] ?? null)) {
-            setPrice(kind, next);
-            // Цена у выключенной услуги — тупик: ввод цены её включает, как в строке.
-            if (next != null && !isServiceOn(settings, kind)) setEnabled(kind, true);
-          }
-          onClose();
-        }}
-      >
+      <form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
         <DialogHeader>
-          <h2 className="text-sm font-semibold">{t("ops.edit.title")}</h2>
+          <h2 className="text-sm font-semibold">{t(kind ? "ops.edit.title" : "ops.custom.add")}</h2>
           <Button
             type="button"
             variant="ghost"
@@ -91,6 +96,8 @@ export function ServiceEditPanel({ kind, onClose }: { kind: ServiceKind; onClose
               maxLength={80}
               placeholder={fallback}
               onChange={(e) => setName(e.target.value)}
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- новую услугу открывают ради названия
+              autoFocus={!kind}
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -108,11 +115,11 @@ export function ServiceEditPanel({ kind, onClose }: { kind: ServiceKind; onClose
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="svc-edit-unit">{t("ops.services.col.unit")}</Label>
-              {unitEditable ? (
+              {!auto ? (
                 <Select
                   id="svc-edit-unit"
                   value={unit}
-                  onChange={(e) => setUnit(e.target.value as ServiceUnit)}
+                  onChange={(e) => pickUnit(e.target.value as ServiceUnit)}
                 >
                   {UNITS.map((u) => (
                     <option key={u} value={u}>
@@ -130,9 +137,11 @@ export function ServiceEditPanel({ kind, onClose }: { kind: ServiceKind; onClose
               )}
             </div>
           </div>
-          {!unitEditable && (
+          {(auto || unitChanged) && (
             <p className="-mt-2 text-xs text-muted-foreground">
-              {t(unitLocked ? "ops.edit.unitUsed" : "ops.edit.unitFixed")}
+              {auto
+                ? t("ops.edit.unitFixed")
+                : t("ops.edit.unitChanged", { unit: t(`ops.unit.${wasUnit}` as MsgKey) })}
             </p>
           )}
           <div className="flex flex-col gap-1.5">
@@ -153,7 +162,7 @@ export function ServiceEditPanel({ kind, onClose }: { kind: ServiceKind; onClose
             {t("common.cancel")}
           </Button>
           <Button type="submit" disabled={!ok}>
-            <Check /> {t("common.save")}
+            {kind ? <Check /> : <Plus />} {t(kind ? "common.save" : "ops.custom.add")}
           </Button>
         </DialogFooter>
       </form>

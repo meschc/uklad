@@ -7,14 +7,11 @@ export const ru = {
   "ops.title": "Услуги и цены",
   "ops.subtitle": "Какие услуги оказывает склад, почём и сколько их набралось для счёта",
   "ops.svc.removed": "Услуга удалена",
-  "ops.custom.title": "Свои услуги",
   "ops.custom.name": "Название услуги",
-  "ops.custom.unit": "Единица",
+  "ops.custom.example": "Например: фото на манекене",
   "ops.custom.add": "Добавить услугу",
   "ops.custom.remove": "Убрать из каталога",
   "ops.custom.removed": "Услуга «{name}» убрана",
-  "ops.custom.hint":
-    "Чего нет в списке выше: фото на манекене, вложение открытки, сушка. Своя услуга выполняется заданием.",
   "ops.tab.services": "Услуги",
   "ops.tab.report": "Отчёт",
 
@@ -108,9 +105,10 @@ export const ru = {
   "ops.edit.title": "Изменить услугу",
   "ops.edit.note": "Описание",
   "ops.edit.price": "Цена, ₽",
-  "ops.edit.unitFixed": "Встроенная услуга считается в этой единице: так её считает отчёт.",
-  "ops.edit.unitUsed":
-    "По услуге уже есть задания: единицу не сменить, иначе прошлые акты покажут другую. Нужна другая — заведите новую услугу.",
+  "ops.edit.unitFixed":
+    "Эту услугу Уклад считает сам по сканам, поэтому единица одна. Нужен другой расчёт — добавьте свою услугу.",
+  "ops.edit.unitChanged":
+    "Прежняя цена была за «{unit}», укажите новую. Прошлые отчёты и уже созданные задания останутся по прежней.",
   "ops.edit.notePlaceholder": "Что входит в услугу и как она считается",
   "ops.svcNote.storage_pallet":
     "Сутки с размещения на место до ухода с полки. Паллето-место — ячейка с отметкой «паллетное место» на плане.",
@@ -148,14 +146,11 @@ export const en: Record<keyof typeof ru, string> = {
   "ops.title": "Services and prices",
   "ops.subtitle": "Which services the warehouse provides, at what price and how much has accrued",
   "ops.svc.removed": "Service removed",
-  "ops.custom.title": "Custom services",
   "ops.custom.name": "Service name",
-  "ops.custom.unit": "Unit",
+  "ops.custom.example": "For example: mannequin photos",
   "ops.custom.add": "Add service",
   "ops.custom.remove": "Remove from catalog",
   "ops.custom.removed": "Service “{name}” removed",
-  "ops.custom.hint":
-    "Anything not listed above: mannequin photos, gift cards, drying. A custom service is done as a task.",
   "ops.tab.services": "Services",
   "ops.tab.report": "Report",
 
@@ -249,9 +244,9 @@ export const en: Record<keyof typeof ru, string> = {
   "ops.edit.note": "Description",
   "ops.edit.price": "Price, ₽",
   "ops.edit.unitFixed":
-    "A built-in service is counted in this unit: that is how the report counts it.",
-  "ops.edit.unitUsed":
-    "This service already has tasks, so its unit is fixed: past statements would show a different one. Need another unit? Add a new service.",
+    "Uklad counts this service from scans, so its unit is fixed. Need another way to charge? Add a custom service.",
+  "ops.edit.unitChanged":
+    "The old price was per {unit}; enter a new one. Past reports and existing tasks keep the old price.",
   "ops.edit.notePlaceholder": "What the service includes and how it is counted",
   "ops.svcNote.storage_pallet":
     "Per day from putaway until it leaves the shelf. A pallet place is a cell marked as a pallet place on the plan.",
