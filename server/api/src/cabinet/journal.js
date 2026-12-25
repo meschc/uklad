@@ -187,6 +187,36 @@ async function adminRows(c, ctx, wh, f, limit) {
   return auditRows(c, wh.id, { before: f.before, since: f.since, company, limit });
 }
 
+/** id товаров строки: из подробностей, движений и скана стола. */
+const productRefs = (e) => [
+  ...(e.kind.startsWith("product.") || e.kind === "stock.opening" ? list(e.details?.ids) : []),
+  ...list(e.moves).map((m) => m.productId),
+  ...(typeof e.refs?.productId === "string" ? [e.refs.productId] : []),
+];
+
+/**
+ * Имена удалённых товаров — к строкам, где они названы: в кабинете карточки
+ * уже нет, и журнал показывал `prod_57e0…` вместо «что удалили». Только этого
+ * склада: товар, ушедший на другой, остаётся кодом.
+ */
+async function withDeletedNames(c, wh, entries) {
+  const refs = [...new Set(entries.flatMap(productRefs))];
+  if (refs.length === 0) return entries;
+  const { rows } = await c.query(
+    `SELECT ref, name FROM uklad.products
+     WHERE org_id = uklad.current_org() AND deleted_at IS NOT NULL
+       AND (warehouse_ref = $1 OR warehouse_ref IS NULL) AND ref = ANY ($2::text[])`,
+    [wh.id, refs],
+  );
+  if (rows.length === 0) return entries;
+  const nameOf = new Map(rows.map((r) => [r.ref, r.name]));
+  return entries.map((e) => {
+    const gone = productRefs(e).filter((ref) => nameOf.has(ref));
+    if (gone.length === 0) return e;
+    return { ...e, deletedNames: Object.fromEntries(gone.map((ref) => [ref, nameOf.get(ref)])) };
+  });
+}
+
 // Владелец держит все права, в том числе продавца, — поэтому «Персонал»
 // открывает журнал сам, а продавцу без него журнал склада не положен.
 const mayRead = (ctx) =>
@@ -209,7 +239,7 @@ function createJournal({ auth, send, log }) {
       // Ленты по `PAGE` новых сверху — слить и отрезать `PAGE`: всё, что
       // старше последней отданной, придёт следующей страницей.
       const merged = [...desk, ...cabinet, ...admin].sort((a, b) => b.at - a.at);
-      const entries = merged.slice(0, PAGE);
+      const entries = await withDeletedNames(c, wh, merged.slice(0, PAGE));
       const more = [desk, cabinet, admin].some((x) => x.length === PAGE) || merged.length > PAGE;
       return { status: 200, entries, warehouse: wh.id, more };
     });
