@@ -216,13 +216,14 @@ export function WarehousesFooter({ away = false }: { away?: boolean }) {
           </div>
         </div>
       </div>
-      {/* Логотип нарочно вылезает за край вниз и влево (Кирилл 25 дек); «д»
-          справа видна целиком. */}
-      <div aria-hidden className="mt-10 h-[24.4vw] overflow-hidden text-white/[0.16]">
+      {/* Логотип нарочно вылезает за край (Кирилл 25 дек): снизу срез идёт
+          по черте «д», ножки уже не видны, справа край срезает её правую
+          часть. Доли от ширины блока, поэтому срез один на любом экране. */}
+      <div aria-hidden className="mt-10 aspect-[100/23.9] overflow-hidden text-white/[0.16]">
         <UkladWordmark
           latin={useLang() === "en"}
           tone="ghost"
-          className="-ml-[14vw] h-auto w-[112vw] max-w-none"
+          className="-ml-[14.8%] h-auto w-[118%] max-w-none"
         />
       </div>
     </footer>
