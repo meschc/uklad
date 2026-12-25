@@ -1,6 +1,6 @@
 import { liveReceipts } from "./recvUndo";
 import { normalizeCode, PALLET_PREFIX } from "./barcode";
-import { enabledAt, priceAt } from "./servicePrices";
+import { enabledAt, loggedUnitAt, priceAt, priceMoment } from "./servicePrices";
 import type {
   Box,
   FulfillmentRequest,
@@ -80,7 +80,34 @@ function customSpec(c: CustomService): ServiceSpec {
 
 /** Весь каталог склада: встроенные услуги и свои — в конце. */
 export function allServices(settings?: ServiceSettings): ServiceSpec[] {
-  return [...SERVICES, ...(settings?.custom ?? []).map(customSpec)];
+  return [...SERVICES, ...(settings?.custom ?? []).map(customSpec)].map((s) =>
+    withUnitNow(s, settings),
+  );
+}
+
+/** Строка каталога с сегодняшней единицей. У автоуслуг она своя навсегда. */
+function withUnitNow(s: ServiceSpec, settings?: ServiceSettings): ServiceSpec {
+  const unit = s.auto ? undefined : settings?.unitLog?.[s.kind]?.at(-1)?.unit;
+  return unit ? { ...s, unit } : s;
+}
+
+/** Единица услуги в момент `at` — для счёта и карточки задания. */
+export function unitAt(settings: ServiceSettings, kind: ServiceKind, at: number): ServiceUnit {
+  const own = settings.custom?.find((c) => c.kind === kind);
+  const spec = SPEC.get(kind);
+  const logged = spec?.auto ? null : loggedUnitAt(settings, kind, at);
+  return logged ?? own?.unit ?? spec?.unit ?? "unit";
+}
+
+/** За что и почём считается операция журнала: одно правило экрану и выгрузке. */
+export function entryRate(
+  settings: ServiceSettings,
+  e: Pick<OperationEntry, "kind" | "at" | "createdAt">,
+): { unit: ServiceUnit; price: number | null } {
+  return {
+    unit: unitAt(settings, e.kind, e.createdAt ?? e.at),
+    price: priceAt(settings, e.kind, priceMoment(settings, e.kind, e.at, e.createdAt)),
+  };
 }
 
 export function serviceSpec(
@@ -88,7 +115,8 @@ export function serviceSpec(
   settings?: ServiceSettings,
 ): ServiceSpec | undefined {
   const own = settings?.custom?.find((c) => c.kind === kind);
-  return own ? customSpec(own) : SPEC.get(kind);
+  const spec = own ? customSpec(own) : SPEC.get(kind);
+  return spec && withUnitNow(spec, settings);
 }
 
 /** Название своей услуги; у встроенной — `undefined`, подпись берётся из словаря. */
@@ -97,18 +125,6 @@ export function customServiceName(
   kind: ServiceKind,
 ): string | undefined {
   return isCustomKind(kind) ? settings?.custom?.find((c) => c.kind === kind)?.name : undefined;
-}
-
-/**
- * Единицу своей услуги можно сменить, только пока по ней нет ни одного
- * задания: единица — подпись к количеству, и смена задним числом превратила бы
- * «10 шт.» в прошлом акте в «10 паллет» (разбор «Безопасности» 28.11).
- */
-export function customUnitLocked(
-  tasks: readonly { kind: ServiceKind }[],
-  kind: ServiceKind,
-): boolean {
-  return isCustomKind(kind) && tasks.some((t) => t.kind === kind);
 }
 
 /** Включена ли услуга у склада: явная настройка, иначе — значение по умолчанию. */
@@ -259,6 +275,7 @@ export function operationLog(f: OperationFacts): OperationEntry[] {
       kind: t.kind,
       qty: t.qty,
       at: t.doneAt,
+      createdAt: t.createdAt,
       staffId: workedBy(t),
       partnerId: t.partnerId,
       source: "task",
@@ -268,7 +285,7 @@ export function operationLog(f: OperationFacts): OperationEntry[] {
 }
 
 interface ReportRow {
-  /** Вид услуги и цена: у одной услуги строк столько, сколько было цен. */
+  /** Вид, единица и цена: у одной услуги строк столько, сколько их было. */
   key: string;
   kind: ServiceKind;
   unit: ServiceUnit;
@@ -298,6 +315,7 @@ export interface ReportFilter {
  * Цена — та, что действовала в момент операции (`priceAt`), а не сегодняшняя:
  * поменяли прайс — прошлый месяц не сдвинулся. Сменилась внутри периода —
  * две строки: «100 шт × 10 ₽» и «50 шт × 12 ₽», от старой цены к новой.
+ * Сменилась единица («за что») — тоже две строки: штуки с паллетами не сложить.
  * Операция по услуге, выключенной в её момент (`isServiceOnAt`), в отчёт не
  * попадает, даже если факт был, — склад её тогда не продавал. Включили или
  * выключили позже — прошлый период не меняется.
@@ -307,33 +325,35 @@ export function serviceReport(
   settings: ServiceSettings,
   filter: ReportFilter,
 ): ServiceReport {
-  // Вид услуги → цена → сколько и когда впервые (порядок строк одной услуги).
-  const qty = new Map<ServiceKind, Map<number | null, { n: number; first: number }>>();
+  // Вид услуги → единица и цена → сколько и когда впервые (порядок строк услуги).
+  type Part = { unit: ServiceUnit; price: number | null; n: number; first: number };
+  const qty = new Map<ServiceKind, Map<string, Part>>();
   for (const e of log) {
     if (e.at < filter.from || e.at > filter.to) continue;
     if (filter.partnerId && e.partnerId !== filter.partnerId) continue;
     if (!isServiceOnAt(settings, e.kind, e.at)) continue;
-    const price = priceAt(settings, e.kind, e.at);
-    const byPrice = qty.get(e.kind) ?? new Map<number | null, { n: number; first: number }>();
-    const cur = byPrice.get(price) ?? { n: 0, first: e.at };
-    byPrice.set(price, { n: cur.n + e.qty, first: Math.min(cur.first, e.at) });
-    qty.set(e.kind, byPrice);
+    const rate = entryRate(settings, e);
+    const byRate = qty.get(e.kind) ?? new Map<string, Part>();
+    const key = `${rate.unit}@${rate.price ?? "-"}`;
+    const cur = byRate.get(key) ?? { ...rate, n: 0, first: e.at };
+    byRate.set(key, { ...cur, n: cur.n + e.qty, first: Math.min(cur.first, e.at) });
+    qty.set(e.kind, byRate);
   }
   const rows: ReportRow[] = [];
   let total = 0;
   let unpriced = false;
   for (const s of allServices(settings)) {
-    const byPrice = qty.get(s.kind);
-    if (!byPrice) continue;
-    const parts = [...byPrice].filter(([, v]) => v.n > 0).sort((a, b) => a[1].first - b[1].first);
-    for (const [price, { n }] of parts) {
+    const byRate = qty.get(s.kind);
+    if (!byRate) continue;
+    const parts = [...byRate.values()].filter((v) => v.n > 0).sort((a, b) => a.first - b.first);
+    for (const { unit, price, n } of parts) {
       const sum = price == null ? null : Math.round(price * n * 100) / 100;
       if (sum == null) unpriced = true;
       else total += sum;
       rows.push({
-        key: `${s.kind}@${price ?? "-"}`,
+        key: `${s.kind}@${unit}@${price ?? "-"}`,
         kind: s.kind,
-        unit: s.unit,
+        unit,
         qty: n,
         price,
         sum,

@@ -22,13 +22,44 @@ describe("operations.slice", () => {
 
   it("возвращает убранную свою услугу отменой из тоста, без дубля", () => {
     const store = makeOperationsStore({ serviceSettings: { enabled: {}, prices: {} } });
-    const kind = store.getState().addCustomService("Фотосъёмка", "unit");
+    const kind = store.getState().addCustomService({ name: "Фотосъёмка", unit: "unit" });
     const service = store.getState().serviceSettings.custom![0];
     store.getState().removeCustomService(kind);
     expect(store.getState().serviceSettings.custom).toEqual([]);
     store.getState().restoreCustomService(service);
     store.getState().restoreCustomService(service);
     expect(store.getState().serviceSettings.custom).toEqual([service]);
+  });
+
+  it("новая услуга — сразу с ценой, единицей и описанием", () => {
+    const store = makeOperationsStore({ serviceSettings: { enabled: {}, prices: {} } });
+    const kind = store.getState().addCustomService({
+      name: " Фото на манекене ",
+      unit: "box",
+      price: 120.456,
+      note: "Три ракурса",
+    });
+    const s = store.getState().serviceSettings;
+    expect(s.custom).toEqual([{ kind, name: "Фото на манекене", unit: "box" }]);
+    expect(s.prices[kind]).toBe(120.46);
+    expect(s.notes?.[kind]).toBe("Три ракурса");
+    // Цена — с этой минуты: сервер не примет её задним числом.
+    expect(s.priceLog?.[kind]?.[0].from).toBeGreaterThan(0);
+  });
+
+  it("смена «за что» — ступень истории; у автоуслуги единица своя", () => {
+    const store = makeOperationsStore({ serviceSettings: { enabled: {}, prices: { photo: 50 } } });
+    store.getState().updateService("photo", { unit: "box", price: 300 });
+    let s = store.getState().serviceSettings;
+    expect(s.unitLog?.photo).toHaveLength(1);
+    expect(s.priceLog?.photo?.map((x) => x.price)).toEqual([50, 300]);
+    expect(s.enabled.photo).toBe(true);
+    // Та же единица ещё раз — без новой ступени.
+    store.getState().updateService("photo", { unit: "box", price: 300 });
+    store.getState().updateService("picking", { unit: "pallet" });
+    s = store.getState().serviceSettings;
+    expect(s.unitLog?.photo).toHaveLength(1);
+    expect(s.unitLog?.picking).toBeUndefined();
   });
 
   it("не даёт завести задание на ноль", () => {

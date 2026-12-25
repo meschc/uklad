@@ -106,6 +106,9 @@ export function TasksScreen({ initialChip = "open" }: { initialChip?: TaskChip }
   const [creatingRequest, setCreatingRequest] = useState(false);
   const [creatingWork, setCreatingWork] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
+  // Только что созданное — первой строкой, пока экран открыт: сроков у работ
+  // склада нет, и под списком заявок её не найти (Кирилл 8.12).
+  const [fresh, setFresh] = useState<string[]>([]);
 
   const all = useMemo(
     () =>
@@ -129,8 +132,9 @@ export function TasksScreen({ initialChip = "open" }: { initialChip?: TaskChip }
     () =>
       filterRows(all, chip, now, me)
         // Выбранный в календаре день сужает ту же таблицу, а не открывает вторую.
-        .filter((r) => day == null || r.days.some((d) => sameDay(d, day))),
-    [all, chip, now, me, day],
+        .filter((r) => day == null || r.days.some((d) => sameDay(d, day)))
+        .sort((a, b) => fresh.indexOf(b.key) - fresh.indexOf(a.key)),
+    [all, chip, now, me, day, fresh],
   );
   // Продавец — у строк сборки: назначение собирает заявки разных продавцов (Кирилл:
   // склад работает на нескольких, заявки разбирают по одному).
@@ -160,6 +164,15 @@ export function TasksScreen({ initialChip = "open" }: { initialChip?: TaskChip }
     ],
     [],
   );
+  // Фильтры сбрасываем: созданное, которого не видно в списке, — «пропало».
+  const showCreated = (id: string) => {
+    setFresh((f) => [...f, id]);
+    setChip("open");
+    setDay(null);
+    table.setQuery("");
+    for (const f of table.facets) table.setFilter(f.id, "");
+    table.table.resetSorting(true);
+  };
   const opened = openKey ? (all.find((r) => r.key === openKey) ?? null) : null;
 
   const chips: { id: TaskChip; label: string }[] = [
@@ -201,7 +214,9 @@ export function TasksScreen({ initialChip = "open" }: { initialChip?: TaskChip }
       }
     >
       {creatingRequest && <RequestDialog onClose={() => setCreatingRequest(false)} />}
-      {creatingWork && <NewWorkTask onClose={() => setCreatingWork(false)} />}
+      {creatingWork && (
+        <NewWorkTask onClose={() => setCreatingWork(false)} onCreated={showCreated} />
+      )}
 
       {/* Список или календарь — взгляды на одни и те же задания. self-start —
           иначе тело ScreenShell (flex-колонка) растянет переключатель. */}

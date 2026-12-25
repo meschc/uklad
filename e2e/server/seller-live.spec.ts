@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { rememberCopy, reopenedOn } from "./copy";
 
 /**
  * Кабинет продавца видит работу склада без перезагрузки (прогон FBS 04.12,
@@ -25,14 +26,12 @@ test("продавец: новое на сервере видно без пер�
   page.on("request", (r) => paths.push(new URL(r.url()).pathname));
   const me = world.people.seller;
 
+  await rememberCopy(page);
   await page.goto("/app/");
   await page.locator('input[type="email"]').fill(me.email);
   await page.locator('input[type="password"]').fill(world.password);
   await page.locator('button[type="submit"]').click();
-  await page.waitForFunction(
-    (email) => (localStorage.getItem("uklad-sync-v1") ?? "").includes(`"${email}"`),
-    me.email,
-  );
+  await reopenedOn(page, me);
   // Кабинет кладёт снимок и перезагружается сам — ждём, пока успокоится.
   await page.waitForLoadState("networkidle");
   await page.goto("/app/?role=seller&view=seller");

@@ -109,6 +109,7 @@ export const AUDIT_KINDS: ReadonlySet<string> = new Set([
   "product.move_out",
   "stock.opening",
   "service.price",
+  "service.unit",
 ]);
 
 export interface JournalMove {
@@ -176,6 +177,8 @@ export interface ActivityEntry {
     /** Машина рейса (`ship_run`). */
     vehicle?: string;
   };
+  /** Имена товаров, которых в кабинете уже нет: id → имя, подставляет сервер. */
+  deletedNames?: Record<string, string>;
   moves?: JournalMove[];
   movesTotal?: number;
 }

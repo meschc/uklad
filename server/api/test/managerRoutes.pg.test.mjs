@@ -348,6 +348,16 @@ test(
     await save([card("g1", "Кружка"), card("g2", "Ложка")]);
     await save([card("g1", "Кружка большая"), card("g2", "Ложка")]);
     await save([card("g1", "Кружка большая")]);
+    // Имя удалённого товара журнал отдаёт сам: в кабинете карточки уже нет.
+    const page = (await call("GET", "/api/cabinet/journal?warehouse=w2", boss)).json.entries;
+    const gone = page.find((e) => e.kind === "product.delete");
+    assert.deepEqual(gone.deletedNames, { g2: "Ложка" });
+    assert.ok(!page.some((e) => e.kind === "product.update" && "deletedNames" in e));
+    // Удалили первый из трёх: у остальных сдвинулось место в списке, но их
+    // никто не менял — строки «Изменил» нет (Кирилл 8.12: «и ещё 232 товара»).
+    await save([card("g3", "Блюдце"), card("g1", "Кружка большая"), card("g4", "Вилка")]);
+    await save([card("g1", "Кружка большая"), card("g4", "Вилка")]);
+    await save([card("g1", "Кружка большая")]);
     // Та же запись ещё раз — ничего не изменилось, строк не прибавилось.
     await save([card("g1", "Кружка большая")]);
     // Перенос на склад 1 — в журнале обоих складов.
@@ -361,6 +371,9 @@ test(
       { action: "product.create", w: "w2", ids: ["g1", "g2"] },
       { action: "product.update", w: "w2", ids: ["g1"] },
       { action: "product.delete", w: "w2", ids: ["g2"] },
+      { action: "product.create", w: "w2", ids: ["g3", "g4"] },
+      { action: "product.delete", w: "w2", ids: ["g3"] },
+      { action: "product.delete", w: "w2", ids: ["g4"] },
       { action: "product.move_in", w: WH, ids: ["g1"] },
       { action: "product.move_out", w: "w2", ids: ["g1"] },
     ]);

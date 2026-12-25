@@ -17,7 +17,13 @@ import { useServiceName } from "./useServiceName";
  * панели справа, как и карточка любого задания (раньше форма висела над
  * списком работ). Работа попадает в ту же таблицу заданий.
  */
-export function NewWorkTask({ onClose }: { onClose: () => void }) {
+export function NewWorkTask({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: (id: string) => void;
+}) {
   const t = useT();
   const svcName = useServiceName();
   const settings = useEditor((s) => s.serviceSettings);
@@ -39,7 +45,7 @@ export function NewWorkTask({ onClose }: { onClose: () => void }) {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (bad || !current) return;
-    createTask({ kind: current, qty: n, partnerId, staffId, note });
+    onCreated(createTask({ kind: current, qty: n, partnerId, staffId, note }));
     onClose();
   };
 

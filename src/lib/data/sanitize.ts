@@ -66,8 +66,8 @@ function checkServiceSettings(obj: Record<string, unknown>, prefix: string) {
   }
   // История цен — словарь списков; битая не роняет отчёт, а пропадает
   // (настоящую хранит сервер и прошлое переписать не даст).
-  // То же у истории включения.
-  for (const key of ["priceLog", "enabledLog"] as const) {
+  // То же у истории включения и единиц.
+  for (const key of ["priceLog", "enabledLog", "unitLog"] as const) {
     const log = (obj.serviceSettings as Record<string, unknown>)[key];
     if (log !== undefined && (!isObj(log) || !Object.values(log as object).every(Array.isArray))) {
       console.warn(`[sanitize] ${prefix}serviceSettings.${key}: неверная форма, сброшено`);

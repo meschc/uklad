@@ -29,7 +29,8 @@ const buttonVariants = cva(
         outline: "border border-input bg-background shadow-sm",
         secondary: "bg-secondary text-secondary-foreground hover:ring-1 hover:ring-inset",
         // Без фона — всё равно с тонкой обводкой (Кирилл 28.11: «иначе висят в
-        // воздухе»). Обводка внутрь: размер тот же, что у остальных.
+        // воздухе»). Обводка внутрь: размер тот же, что у остальных. У одной
+        // иконки обводки в покое нет — см. `compoundVariants`.
         ghost: "ring-1 ring-inset ring-border",
         link: "text-primary underline-offset-4 hover:underline",
         // На синей заливке (первый экран, выбранный тариф витрины): белая
@@ -60,6 +61,14 @@ const buttonVariants = cva(
       },
     },
     compoundVariants: [
+      {
+        // Карандаш, корзина, крестик — без кружка в покое (Кирилл 8.12:
+        // «лишний визуальный шум»). Под курсором круг появляется, как у всех.
+        // Стоит первым: жёлтая плашка (`tone="warning"`) свою обводку держит.
+        variant: "ghost",
+        size: ["icon", "icon-sm"],
+        class: "ring-transparent",
+      },
       {
         variant: ["outline", "secondary", "ghost"],
         tone: "primary",

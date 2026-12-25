@@ -25,6 +25,16 @@ describe("действия руководителей в журнале", () => 
     }
   });
 
+  it("один товар — в единственном числе, подпись есть в обоих словарях", () => {
+    for (const kind of ["product.create", "product.update", "product.delete"]) {
+      const key = actionKey({ ...entry(kind), details: { n: 1 } });
+      expect(key).toBe(`journal.audit.${kind}.one`);
+      expect(ru).toHaveProperty([key]);
+      expect(en).toHaveProperty([key]);
+      expect(actionKey({ ...entry(kind), details: { n: 2 } })).toBe(`journal.audit.${kind}`);
+    }
+  });
+
   it("незнакомый вид (сервер новее кабинета) — общая подпись, а не ключ как есть", () => {
     expect(actionKey(entry("vault.open"))).toBe("journal.audit.other");
   });

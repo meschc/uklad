@@ -124,6 +124,13 @@ export interface ServiceSettings {
    */
   enabledLog?: Partial<Record<ServiceKind, EnabledStep[]>>;
   /**
+   * История единицы услуги («за что» платят): с момента `from` услуга
+   * считается в `unit`. До первой ступени — единица каталога или своей услуги
+   * (`custom[].unit`, она не переписывается). Задание считается в единице
+   * своего заведения: «10 машин» не станут «10 паллетами» в прошлом счёте.
+   */
+  unitLog?: Partial<Record<ServiceKind, UnitStep[]>>;
+  /**
    * Приёмка в два этапа: сначала места (паллеты и короба при водителе), потом
    * пересчёт штук. Выключено — один проход, как раньше.
    */
@@ -138,6 +145,13 @@ export interface ServiceSettings {
   names?: Partial<Record<ServiceKind, string>>;
   /** Описание услуги: что входит, как считается. Видно в каталоге и продавцу. */
   notes?: Partial<Record<ServiceKind, string>>;
+}
+
+/** Ступень истории единицы: с момента `from` (мс) услуга считается в `unit`. */
+export interface UnitStep {
+  from: number;
+  /** `null` — своя единица услуги, как до смен (такую ступень пишет загрузка копии). */
+  unit: ServiceUnit | null;
 }
 
 /** Ступень истории цены: с момента `from` (мс) услуга стоит `price`; `null` — цену убрали. */
@@ -167,6 +181,8 @@ export interface OperationEntry {
   kind: ServiceKind;
   qty: number;
   at: number;
+  /** Когда завели задание: в единице и по цене той единицы оно и считается. */
+  createdAt?: number;
   staffId?: string;
   partnerId?: string;
   source: "auto" | "task";

@@ -4,9 +4,8 @@ import { useEditor } from "@/lib/store";
 import { useServiceName } from "./useServiceName";
 import { useT, type MsgKey } from "@/lib/i18n";
 import { downloadBook } from "@/lib/sheets";
-import { priceAt } from "@/lib/servicePrices";
 import { Button } from "@/components/ui/button";
-import type { ServiceReport } from "@/lib/operations";
+import { entryRate, type ServiceReport } from "@/lib/operations";
 import type { OperationEntry } from "@/lib/types";
 
 /**
@@ -72,6 +71,7 @@ export function ReportExport({
         [
           t("ops.export.date"),
           t("ops.report.service"),
+          t("ops.export.unit"),
           t("ops.report.qty"),
           t("ops.report.price"),
           t("ops.report.sum"),
@@ -83,10 +83,11 @@ export function ReportExport({
         ...[...entries]
           .sort((a, b) => a.at - b.at)
           .map((e) => {
-            const price = priceAt(settings, e.kind, e.at);
+            const { unit: per, price } = entryRate(settings, e);
             return [
               new Date(e.at).toLocaleString(locale),
               svc(e.kind),
+              unit(per),
               e.qty,
               price ?? "—",
               price == null ? "—" : Math.round(price * e.qty * 100) / 100,

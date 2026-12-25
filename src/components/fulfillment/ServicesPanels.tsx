@@ -1,9 +1,7 @@
 import { useMemo, useState } from "react";
-import { Pencil, Plus, Receipt, Trash2, X } from "lucide-react";
-import { DialogFooter, DialogHeader, DialogShell } from "@/components/ui/dialog-shell";
-import { Label } from "@/components/ui/label";
+import { Pencil, Plus, Receipt, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { CustomServiceKind, ServiceKind, ServiceUnit } from "@/lib/types";
+import type { CustomServiceKind, ServiceKind } from "@/lib/types";
 import { useEditor } from "@/lib/store";
 import {
   allServices,
@@ -15,7 +13,6 @@ import {
 } from "@/lib/operations";
 import { useT, type MsgKey } from "@/lib/i18n";
 import { nowMs } from "@/lib/utils";
-import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { SortTh, useDataTable } from "@/components/ui/data-table";
 import { EmptyState } from "./ScreenShell";
@@ -23,7 +20,7 @@ import { useWithArchive } from "@/lib/store/archive";
 import { ArchiveNote } from "./ArchiveNote";
 import { ReportExport } from "./ReportExport";
 import { useServiceName } from "./useServiceName";
-import { ServiceEditPanel, UNITS } from "./ServiceEditPanel";
+import { ServiceEditPanel } from "./ServiceEditPanel";
 import { serviceNote } from "./serviceNote";
 import { PriceInput } from "./PriceInput";
 import { CellCheck } from "@/components/ui/table-cells";
@@ -56,7 +53,6 @@ export function ServicesPanel() {
   const [editing, setEditing] = useState<ServiceKind | null>(null);
   // Без начальной сортировки: порядок каталога — порядок работы склада.
   const svcTable = useDataTable(allServices(settings), [
-    { id: "name", value: (s) => svcName(s.kind) },
     { id: "price", value: (s) => settings.prices?.[s.kind] },
   ]);
   const removeService = (kind: CustomServiceKind) => {
@@ -104,9 +100,7 @@ export function ServicesPanel() {
           Строка открывает правку услуги; флажок, цена и кнопки — свои. */}
       <Table>
         <TableHeader>
-          <SortTh table={svcTable.table} id="name">
-            {t("ops.services.col.name")}
-          </SortTh>
+          <Th>{t("ops.services.col.name")}</Th>
           <SortTh table={svcTable.table} id="price" align="right">
             {t("ops.services.col.price")}
           </SortTh>
@@ -189,84 +183,9 @@ export function ServicesPanel() {
           })}
         </tbody>
       </Table>
-      {adding && <CustomServicePanel onClose={() => setAdding(false)} />}
+      {adding && <ServiceEditPanel onClose={() => setAdding(false)} />}
       {editing && <ServiceEditPanel kind={editing} onClose={() => setEditing(null)} />}
     </div>
-  );
-}
-
-/**
- * Своя услуга — название и единица (Кирилл 12 ноя: «это просто поле новое,
- * которое потом можно добавить в задание»). Цена ставится в строке каталога,
- * как у остальных: одно место для всех цен.
- */
-function CustomServicePanel({ onClose }: { onClose: () => void }) {
-  const t = useT();
-  const add = useEditor((s) => s.addCustomService);
-  const [name, setName] = useState("");
-  const [unit, setUnit] = useState<ServiceUnit>("unit");
-  const ok = name.trim().length >= 2;
-  return (
-    <DialogShell size="sm" onClose={onClose}>
-      <form
-        className="flex min-h-0 flex-1 flex-col"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!ok) return;
-          add(name, unit);
-          onClose();
-        }}
-      >
-        <DialogHeader>
-          <h2 className="text-sm font-semibold">{t("ops.custom.title")}</h2>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("support.close")}
-            onClick={onClose}
-          >
-            <X className="size-4" />
-          </Button>
-        </DialogHeader>
-        <div className="flex flex-1 flex-col gap-4 p-5">
-          <p className="text-sm text-muted-foreground">{t("ops.custom.hint")}</p>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="svc-name">{t("ops.custom.name")}</Label>
-            <Input
-              id="svc-name"
-              value={name}
-              maxLength={80}
-              onChange={(e) => setName(e.target.value)}
-              // eslint-disable-next-line jsx-a11y/no-autofocus -- панель открыта ради этого поля
-              autoFocus
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="svc-unit">{t("ops.custom.unit")}</Label>
-            <Select
-              id="svc-unit"
-              value={unit}
-              onChange={(e) => setUnit(e.target.value as ServiceUnit)}
-            >
-              {UNITS.map((u) => (
-                <option key={u} value={u}>
-                  {t(`ops.unit.${u}` as MsgKey)}
-                </option>
-              ))}
-            </Select>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button type="submit" disabled={!ok}>
-            <Plus /> {t("ops.custom.add")}
-          </Button>
-        </DialogFooter>
-      </form>
-    </DialogShell>
   );
 }
 
@@ -348,7 +267,6 @@ export function ReportPanel({ onOpenServices }: { onOpenServices?: () => void } 
     };
   }, [log, settings, range, partnerId]);
   const repTable = useDataTable(report.rows, [
-    { id: "service", value: (r) => svcName(r.kind) },
     { id: "qty", value: (r) => r.qty },
     { id: "price", value: (r) => r.price },
     { id: "sum", value: (r) => r.sum },
@@ -409,9 +327,7 @@ export function ReportPanel({ onOpenServices }: { onOpenServices?: () => void } 
       ) : (
         <Table fill>
           <TableHeader>
-            <SortTh table={repTable.table} id="service">
-              {t("ops.report.service")}
-            </SortTh>
+            <Th>{t("ops.report.service")}</Th>
             <SortTh table={repTable.table} id="qty" align="right">
               {t("ops.report.qty")}
             </SortTh>
