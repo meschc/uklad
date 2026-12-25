@@ -40,7 +40,7 @@ writeFileSync(
 // Превью ссылки: знак и слово стоят между метками, остальное не трогаем.
 const lockup = `<!-- знак -->
   <g transform="translate(72 56)">${centered(64, 1)}</g>
-  <path transform="translate(147 103) scale(0.52)" d="${mark.word}" fill="#1B1E23"/>
+  <path transform="translate(133.3 106.5) scale(0.52)" d="${mark.word}" fill="#1B1E23"/>
   <!-- /знак -->`;
 const og = readFileSync(file("public/og.svg"), "utf8").replace(
   /<!-- знак -->[\s\S]*<!-- \/знак -->/,

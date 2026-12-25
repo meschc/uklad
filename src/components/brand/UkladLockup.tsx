@@ -72,7 +72,13 @@ export function UkladLockup({
   slanted?: boolean;
 }) {
   return (
-    <span className={cn("flex min-w-0 items-center gap-2.5", className)}>
+    <span
+      className={cn(
+        "flex min-w-0 items-center",
+        slanted && tone === "blue" ? "gap-0.5" : "gap-2.5",
+        className,
+      )}
+    >
       <UkladAppTile tone={onMenu ? "white" : tone} image={image} />
       {!wordless && (
         <span
