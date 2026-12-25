@@ -334,6 +334,9 @@ export function blankCabinet(current: Persisted, email: string): Persisted {
   };
 }
 
+/** Страница уже перезагружается на новую копию. */
+let leaving = false;
+
 /** Заменить копию в браузере и перезапустить кабинет на ней. */
 function replaceWith(state: Record<string, unknown>, format: number, meta: SyncMeta) {
   try {
@@ -343,6 +346,7 @@ function replaceWith(state: Record<string, unknown>, format: number, meta: SyncM
     console.warn("[uklad] копия сервера не записалась на устройство", err);
   }
   writeMeta(meta);
+  leaving = true;
   window.location.reload();
 }
 
@@ -882,34 +886,41 @@ export function startServerSync(orgId: string): () => void {
     schedule();
   });
 
-  try {
-    const note = sessionStorage.getItem(NOTE_KEY);
-    if (
-      note === "conflict" ||
-      note === "stock" ||
-      note === "products" ||
-      note === "records" ||
-      note === "warehouse" ||
-      note === "prices"
-    ) {
-      sessionStorage.removeItem(NOTE_KEY);
-      const toast = {
-        conflict: "sync.conflict",
-        stock: "sync.stockRejected",
-        products: "sync.productsRejected",
-        records: "sync.recordsRejected",
-        warehouse: "sync.warehouseRejected",
-        prices: "sync.pricesRejected",
-      } as const;
-      useEditor.getState().notify(note === "conflict" ? "warning" : "error", toast[note]);
+  /** Почему прошлая загрузка отложила правки — один раз и только осевшей странице. */
+  const tellNote = () => {
+    try {
+      const note = sessionStorage.getItem(NOTE_KEY);
+      if (
+        note === "conflict" ||
+        note === "stock" ||
+        note === "products" ||
+        note === "records" ||
+        note === "warehouse" ||
+        note === "prices"
+      ) {
+        sessionStorage.removeItem(NOTE_KEY);
+        const toast = {
+          conflict: "sync.conflict",
+          stock: "sync.stockRejected",
+          products: "sync.productsRejected",
+          records: "sync.recordsRejected",
+          warehouse: "sync.warehouseRejected",
+          prices: "sync.pricesRejected",
+        } as const;
+        useEditor.getState().notify(note === "conflict" ? "warning" : "error", toast[note]);
+      }
+    } catch {
+      // нет sessionStorage — нет и пометки
     }
-  } catch {
-    // нет sessionStorage — нет и пометки
-  }
+  };
   // Тариф назначает Уклад (`cabinet/plan.js`): функции кабинета — по тарифу с
   // сервера, а не по выбранному когда-то в браузере. Владелец получает его
   // сразу и пишет в копию, остальные — с копией. Нет права — ничего не меняем.
   void boot().then(async () => {
+    // Склад сдвинул версию, пока страница открывалась, — она перезагрузится ещё
+    // раз и унесла бы сообщение с собой: человек не узнал бы об отказе.
+    if (leaving) return;
+    tellNote();
     if (stopped) return;
     // Тариф и функции — от сервера (админка Уклада), для любого сотрудника
     // кабинета. Столу и продавцу этот маршрут закрыт (403 на каждой загрузке,
