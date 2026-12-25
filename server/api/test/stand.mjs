@@ -53,6 +53,7 @@ export async function startStand({ origin, port = 0, host = "127.0.0.1", extra }
     mod("receivingAnswers").createReceivingAnswers({ auth, send, log }),
     mod("sellerRequests").createSellerRequests({ auth, send, log }),
     mod("sellerJournal").createSellerJournal({ auth, send, log }),
+    mod("sellerInvoices").createSellerInvoices({ auth, send, log }),
     mod("deskBadges").createDeskBadges({ auth, send, log, limits }),
     mod("company").createCompanyLookup({ auth, send, log, token: undefined }),
     mod("orgName").createOrgName({ auth, send }),

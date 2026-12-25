@@ -33,6 +33,7 @@ import { NotifySection, ProfileHero, Section, ThemeTile } from "./ProfileParts";
 import { BackupSection } from "./BackupSection";
 import { AccountDataSection } from "./AccountDataSection";
 import { BankRow } from "./BankRow";
+import { InvoiceTermsRow } from "./InvoiceTermsRow";
 import { EmailRow } from "./EmailRow";
 import { FieldError } from "@/components/ui/field";
 
@@ -431,6 +432,7 @@ export function Profile() {
                     )}
                   </Row>
                   <BankRow />
+                  <InvoiceTermsRow />
                 </>
               </div>
             </Section>

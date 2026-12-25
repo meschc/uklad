@@ -116,6 +116,8 @@ const sellerMay = (req) => {
     // Заявка на отгрузку, её отмена и «Везу товар» (`sellerRequests.js`): товар и склад сервер берёт свои.
     // История своего товара (`sellerJournal.js`): товар сервер проверяет сам.
     (path === "/api/seller/journal" && req.method === "GET") ||
+    // Свои счета (`sellerInvoices.js`): продавца сервер берёт из сессии.
+    (path === "/api/seller/invoices" && req.method === "GET") ||
     (["/api/requests", "/api/requests/cancel", "/api/supplies", ...SELLER_CHAT_PATHS].includes(
       path,
     ) &&

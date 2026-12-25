@@ -619,6 +619,9 @@ function main() {
     const sellerRequests = createSellerRequests({ auth, send, log: console });
     const { createSellerJournal } = require("./cabinet/sellerJournal");
     const sellerJournal = createSellerJournal({ auth, send, log: console });
+    // Счёт и акт продавцу (миграция 080): выставляет руководитель, продавец видит свои.
+    const { createSellerInvoices } = require("./cabinet/sellerInvoices");
+    const sellerInvoices = createSellerInvoices({ auth, send, log: console });
     const { createTeam } = require("./cabinet/team");
     const team = createTeam({ auth, cfg, send, log: console, limits });
     const { createDeskBadges } = require("./cabinet/deskBadges");
@@ -673,6 +676,7 @@ function main() {
         (await receivingAnswers.handle(req, res, url)) ||
         (await sellerRequests.handle(req, res, url)) ||
         (await sellerJournal.handle(req, res, url)) ||
+        (await sellerInvoices.handle(req, res, url)) ||
         (await deskBadges.handle(req, res, url)) ||
         (await company.handle(req, res, url)) ||
         (await orgName.handle(req, res, url)) ||

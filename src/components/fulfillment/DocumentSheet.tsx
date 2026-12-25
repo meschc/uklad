@@ -191,7 +191,7 @@ function Field({ label, value }: { label: string; value?: string }) {
   );
 }
 
-function Th({ children, className }: { children: React.ReactNode; className?: string }) {
+export function Th({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <th className={cn("border border-neutral-400 px-1.5 py-1 text-left font-semibold", className)}>
       {children}
@@ -199,7 +199,7 @@ function Th({ children, className }: { children: React.ReactNode; className?: st
   );
 }
 
-function Td({
+export function Td({
   children,
   className,
   colSpan,

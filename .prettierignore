@@ -8,6 +8,8 @@ node_modules/
 test-results/
 playwright-report/
 tsconfig.tsbuildinfo
+# Расчёт услуг для сервера: `npm run billing`.
+server/api/src/generated/
 
 # Черновики и справочные материалы — не код.
 refs/

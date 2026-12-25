@@ -19,6 +19,7 @@ import * as ship from "./scenarios/ship.mjs";
 import * as unpacked from "./scenarios/unpacked.mjs";
 import * as unverified from "./scenarios/unverified.mjs";
 import * as balance from "./scenarios/balance.mjs";
+import * as invoice from "./scenarios/invoice.mjs";
 import * as race from "./scenarios/race.mjs";
 
 const SCENARIOS = {
@@ -32,6 +33,7 @@ const SCENARIOS = {
   unpacked,
   unverified,
   balance,
+  invoice,
   race,
 };
 const base = process.env.STG_URL ?? "https://staging.u-klad.ru";

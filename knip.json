@@ -5,6 +5,7 @@
     "app/index.html",
     "src/site/entry-server.tsx",
     "scripts/*.mjs",
+    "src/lib/billing.ts",
     "scripts/staging/run.mjs",
     "e2e/**/*.ts",
     "hub/index.html"
