@@ -70,6 +70,21 @@ export async function saveCabinet(s, world) {
     const ids = new Set(v.map((x) => x?.id));
     data[k] = [...data[k].filter((x) => !ids.has(x?.id)), ...v];
   }
+  // Товар новой тары откуда-то пришёл: без ввода остатка сервер запись не
+  // примет (`server/api/src/cabinet/stockBalance.js`).
+  const had = new Set((cur?.data?.boxes ?? []).map((b) => b.id));
+  const opening = (world.boxes ?? [])
+    .filter((b) => !had.has(b.id))
+    .flatMap((b) =>
+      b.lines.map((l, i) => ({
+        id: `open-${b.id}-${i}`,
+        ...l,
+        boxId: b.id,
+        timestamp: Date.now(),
+        opening: true,
+      })),
+    );
+  data.receivingEvents = [...(data.receivingEvents ?? []), ...opening];
   const r = await s.call("/api/cabinet/snapshot", { version: cur?.version ?? 0, format: 8, data });
   if (r.status !== 200) throw new Error(`запись кабинета: ${r.status} ${JSON.stringify(r.json)}`);
   return r.json.version;

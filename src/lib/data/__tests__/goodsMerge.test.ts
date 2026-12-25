@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeOverWork } from "../goodsMerge";
+import { dropMoves, mergeOverWork } from "../goodsMerge";
 
 /**
  * Руководитель и стол двигают товар в одну минуту. Закон один: движение
@@ -144,5 +144,18 @@ describe("mergeOverWork", () => {
     expect((out.data.warehouseData.w1 as Cab).boxes).toEqual(scanned().boxes);
     expect(Object.keys(out.data.warehouseData)).toEqual(["w1"]);
     expect(mergeOverWork(base(), { ...base(), warehouse: wh("нет") }, scanned())).toBeNull();
+  });
+
+  it("сервер не принял движение: товар прежний, остальная правка остаётся", () => {
+    const mine = {
+      ...base(),
+      boxes: [box("side", 3)],
+      requests: [req({ id: "r2" }), ...base().requests],
+      products: [{ id: "p", name: "Новое имя" }],
+    } as unknown as Cab;
+    const kept = dropMoves(base(), mine)!;
+    expect(sum(kept)).toBe(10);
+    expect(kept.requests.map((r) => r.id)).toEqual(["r2", "r1"]);
+    expect(kept).toMatchObject({ products: [{ name: "Новое имя" }] });
   });
 });

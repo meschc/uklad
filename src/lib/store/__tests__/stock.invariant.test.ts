@@ -13,6 +13,15 @@ import type { CellAddress } from "../../types";
 import { broken, onHand } from "./ledger";
 import { liveReceipts } from "../../recvUndo";
 
+// Сервер сверяет ту же книгу по разнице записей кабинета: честный шаг склада
+// он обязан принять, иначе работа руководителя не сохранится.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const server = require("../../../../server/api/src/cabinet/stockBalance.js") as {
+  stockRows: (d: unknown) => unknown[];
+  stockMismatch: (was: unknown[], now: unknown[], unplaced: Set<string>) => unknown[];
+  unplacedIn: (was: unknown, now: unknown) => Set<string>;
+};
+
 /**
  * Сохранность товара на всём пути склада (просьба Кирилла 7.11.2026: «чтобы
  * товар просто так не потерялся, не раздублировался и не уехал не туда»).
@@ -55,7 +64,18 @@ function warehouse() {
   );
   const s = () => store.getState();
   /** Книга сходится — иначе тест называет товар и все три суммы. */
-  const check = (step: string) => expect(broken(s()), step).toEqual([]);
+  let was = s();
+  const check = (step: string) => {
+    expect(broken(s()), step).toEqual([]);
+    const now = s();
+    const refused = server.stockMismatch(
+      server.stockRows(was),
+      server.stockRows(now),
+      server.unplacedIn(was.placements, now.placements),
+    );
+    expect(refused, `сервер: ${step}`).toEqual([]);
+    was = now;
+  };
   return { s, check, store };
 }
 

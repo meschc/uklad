@@ -2,7 +2,17 @@
 // Работа видна старшему, повтор ключа её не задваивает, товар и журнал целы.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SKIP, db, call, cabinetData, company, makeDesk, ops, serverEvents } from "./deskStand.mjs";
+import {
+  SKIP,
+  db,
+  call,
+  cabinetData,
+  company,
+  makeDesk,
+  ops,
+  serverEvents,
+  stocked,
+} from "./deskStand.mjs";
 
 test(
   "истёкший бейдж: сборка без связи — в «Спорное», повтор не задвоен",
@@ -22,7 +32,7 @@ test(
     };
     const saved = await call("/api/cabinet/snapshot", {
       ...a,
-      body: { version: 1, format: 8, data },
+      body: { version: 1, format: 8, data: stocked(data) },
     });
     assert.equal(saved.status, 200);
     const desk = await makeDesk(a, "dev-pick");
