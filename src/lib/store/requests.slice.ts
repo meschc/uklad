@@ -5,7 +5,7 @@ import { defectDisputeId, freeInBox } from "../disputes";
 import { planPickUndo, stepBack } from "../pickUndo";
 import { nowMs, uid } from "../utils";
 import { addressKey } from "../address";
-import { planLoad, shipOutbound } from "../outbound";
+import { planLoad, shipOutbound, unpackedIds } from "../outbound";
 import { normalizeCode } from "../barcode";
 import { isSortClosed, placeCodes, planSortUndo, pointParcels } from "../sorting";
 import {
@@ -511,6 +511,7 @@ export const createRequestsSlice: SliceCreator<RequestsSlice> = (set, get) => ({
       get().outboundBoxes ?? [],
       done.map((r) => r.id),
       info?.units ?? [],
+      unpackedIds(done),
     );
     if (plan.split) return null;
     const leaving = new Set(plan.going);

@@ -14,6 +14,7 @@ import {
   openOutbound,
   outboundUnits,
   planLoad,
+  unpackedIds,
 } from "@/lib/outbound";
 import { beepNotes } from "@/lib/beep";
 import { levelFor, signal } from "@/lib/scanSignal";
@@ -177,7 +178,12 @@ function ShipGroup({
   const missing = missingOutbound(expected, units);
   // Уезжает заявка, только если все её короба в машине; короб, где есть и
   // остающаяся заявка, рейс не пропустит — его несут старшему.
-  const plan = planLoad(outbound ?? [], ids, units);
+  // Собранное и не упакованное ещё в таре: в эту машину не уедет.
+  const unpacked = unpackedIds(items);
+  const waitingTotes = new Set(
+    allRequests.filter((r) => unpackedIds([r]).size > 0).map((r) => r.toteId),
+  );
+  const plan = planLoad(outbound ?? [], ids, units, unpacked);
   const staying = items.length - plan.going.length;
 
   const onScan = async (raw: string) => {
@@ -203,6 +209,8 @@ function ShipGroup({
       (x) => x.barcode.toUpperCase() === code && (x.address || x.sealed),
     );
     if (stored) return flash("error", t("ws.ship.stored", { code }));
+    if (boxes.some((b) => b.barcode.toUpperCase() === code && waitingTotes.has(b.id)))
+      return flash("error", t("ws.ship.toteUnpacked", { code }));
     // Грузовое место закрытой отгрузки (ярлык `UK-OUT-…` со станции
     // сортировки): посылки в нём уже сверены по направлению, пересканировать
     // каждую не нужно. Отгрузка уходит в машину, когда погружены все её места.
@@ -274,7 +282,9 @@ function ShipGroup({
     ? [
         ...new Set([
           ...missing.map((b) => b.code),
-          ...boxes.filter((b) => !b.address && !b.sealed).map((b) => b.barcode),
+          ...boxes
+            .filter((b) => !b.address && !b.sealed && !waitingTotes.has(b.id))
+            .map((b) => b.barcode),
           ...pallets.filter((p) => !p.address && !p.sealed).map((p) => p.barcode),
         ]),
       ]
@@ -361,6 +371,11 @@ function ShipGroup({
           );
         })}
       </ul>
+      {unpacked.size > 0 && (
+        <FieldError>
+          {t("ws.ship.unpacked", { n: orderCount(items.filter((r) => unpacked.has(r.id))) })}
+        </FieldError>
+      )}
       {short > 0 && <FieldError>{t("ws.ship.short", { n: short })}</FieldError>}
 
       {missing.length > 0 && (
@@ -381,7 +396,7 @@ function ShipGroup({
         </div>
       )}
       {plan.split && <FormError>{t("ws.ship.split")}</FormError>}
-      {expected.length > 0 && missing.length === 0 && (
+      {expected.length > 0 && missing.length === 0 && unpacked.size === 0 && (
         <p className="text-sm text-muted-foreground">{t("ws.ship.allLoaded")}</p>
       )}
 
@@ -430,7 +445,7 @@ function ShipGroup({
           disabled={
             offline || !vehicle || units.length === 0 || plan.split || plan.going.length === 0
           }
-          variant={short > 0 || missing.length > 0 ? "warning" : "default"}
+          variant={short > 0 || missing.length > 0 || unpacked.size > 0 ? "warning" : "default"}
           onClick={finish}
         >
           <Truck />

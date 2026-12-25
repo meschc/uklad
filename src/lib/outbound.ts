@@ -204,9 +204,25 @@ export function classifyLoadScan(
 }
 
 /**
+ * Заявка собрана, но её товар ещё в таре сборки: стол упаковки её не закрыл.
+ * В рейс такая не идёт — по учёту уехало бы то, что стоит на складе
+ * («Сломать Уклад», 24.12). То же правило на сервере — `waitsPacking` в
+ * `cabinet/deskShip.js`.
+ */
+export function unpackedIds(requests: readonly FulfillmentRequest[]): Set<string> {
+  return new Set(
+    requests
+      .filter((r) => r.status === "done" && r.toteId && !r.packedAt && (r.pickedQty ?? r.qty) > 0)
+      .map((r) => r.id),
+  );
+}
+
+/**
  * Что уезжает с этой погрузкой. Заявка уезжает, только если все её открытые
  * короба отгрузки в машине: иначе продавец увидит «Уехало», а короб останется
- * у стола. Заявка без короба (собрана не на столе) уезжает как есть. `split` —
+ * у стола. Собранное в тару и не упакованное (`unpackedIds`) не уезжает
+ * никогда: товар лежит в таре. Заявка без тары и короба (кроссдок, собрана не
+ * на столе) уезжает как есть. `split` —
  * в машине короб, где есть и заявка, которая остаётся: такой рейс не
  * отправляют, короб уедет с половиной чужого заказа.
  */
@@ -214,11 +230,14 @@ export function planLoad(
   list: readonly OutboundBox[],
   requestIds: readonly string[],
   loaded: readonly string[],
+  unpacked: ReadonlySet<string> = new Set(),
 ): { going: string[]; split: boolean } {
   const got = new Set(loaded.map(normalizeCode));
   const open = list.filter((b) => !b.shipmentId);
-  const going = requestIds.filter((id) =>
-    open.every((b) => !b.requestIds.includes(id) || got.has(normalizeCode(b.code))),
+  const going = requestIds.filter(
+    (id) =>
+      !unpacked.has(id) &&
+      open.every((b) => !b.requestIds.includes(id) || got.has(normalizeCode(b.code))),
   );
   const keep = new Set(going);
   const split = open.some(

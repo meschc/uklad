@@ -779,7 +779,15 @@ test(
       ...cabinetData(),
       boxes: [{ id: "b1", barcode: "UK-BOX-1", lines: [{ productId: "pr1", qty: 2 }] }],
       requests: [
-        { id: "r1", productId: "pr1", qty: 1, status: "done", note: "Тула", toteId: "b0" },
+        {
+          id: "r1",
+          productId: "pr1",
+          qty: 1,
+          status: "done",
+          note: "Тула",
+          toteId: "b0",
+          packedAt: 1,
+        },
       ],
       outboundBoxes: [
         {
