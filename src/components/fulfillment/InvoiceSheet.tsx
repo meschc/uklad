@@ -12,8 +12,16 @@ import { Td, Th } from "./DocumentSheet";
  * Чёрным по белому и в миллиметрах — как остальные листы (`DocumentSheet`).
  * Дата счёта — день выставления, дата акта — последний день месяца: услуги
  * оказаны за месяц, а не в день, когда склад собрался выставить счёт.
+ * Расшифровка — из чего набралось количество каждой строки, по суткам: по ней
+ * продавец сверяет счёт со своими поставками и заказами.
  */
-export type InvoiceSheetKind = "invoice" | "act";
+export type InvoiceSheetKind = "invoice" | "act" | "details";
+
+const TITLE: Record<InvoiceSheetKind, MsgKey> = {
+  invoice: "invoice.sheet.invoiceTitle",
+  act: "invoice.sheet.actTitle",
+  details: "invoice.sheet.detailsTitle",
+};
 
 const locale = (lang: string) => (lang === "en" ? "en-GB" : "ru-RU");
 
@@ -47,9 +55,9 @@ export function InvoiceSheet({
     timeZone: "Europe/Moscow",
   });
   const number = draft ? "—" : String(doc.number);
-  const title = t(kind === "invoice" ? "invoice.sheet.invoiceTitle" : "invoice.sheet.actTitle", {
+  const title = t(TITLE[kind], {
     number,
-    date: date(kind === "invoice" ? issuedAt : range.to),
+    date: date(kind === "act" ? range.to : issuedAt),
   });
   const unit = (u: string) => (u ? t(`ops.unit.${u}` as MsgKey) : "");
 
@@ -78,51 +86,102 @@ export function InvoiceSheet({
         </div>
       </dl>
 
-      <table className="w-full border-collapse text-[10px]">
-        <thead>
-          <tr className="bg-neutral-100">
-            <Th className="w-8">№</Th>
-            <Th>{t("invoice.sheet.col.name")}</Th>
-            <Th className="w-16 text-right">{t("invoice.sheet.col.qty")}</Th>
-            <Th className="w-16">{t("invoice.sheet.col.unit")}</Th>
-            <Th className="w-20 text-right">{t("invoice.sheet.col.price")}</Th>
-            <Th className="w-24 text-right">{t("invoice.sheet.col.sum")}</Th>
-          </tr>
-        </thead>
-        <tbody>
-          {doc.lines.map((l, i) => (
-            <tr key={i} className="align-top">
-              <Td className="tabular-nums">{i + 1}</Td>
-              <Td>{l.name}</Td>
-              <Td className="text-right tabular-nums">{l.qty.toLocaleString(loc)}</Td>
-              <Td>{unit(l.unit)}</Td>
-              <Td className="text-right tabular-nums">{money(l.priceKopecks)}</Td>
-              <Td className="text-right tabular-nums">{money(l.amountKopecks)}</Td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {kind === "details" ? (
+        <DetailsTable doc={doc} unit={unit} loc={loc} />
+      ) : (
+        <>
+          <table className="w-full border-collapse text-[10px]">
+            <thead>
+              <tr className="bg-neutral-100">
+                <Th className="w-8">№</Th>
+                <Th>{t("invoice.sheet.col.name")}</Th>
+                <Th className="w-16 text-right">{t("invoice.sheet.col.qty")}</Th>
+                <Th className="w-16">{t("invoice.sheet.col.unit")}</Th>
+                <Th className="w-20 text-right">{t("invoice.sheet.col.price")}</Th>
+                <Th className="w-24 text-right">{t("invoice.sheet.col.sum")}</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {doc.lines.map((l, i) => (
+                <tr key={i} className="align-top">
+                  <Td className="tabular-nums">{i + 1}</Td>
+                  <Td>{l.name}</Td>
+                  <Td className="text-right tabular-nums">{l.qty.toLocaleString(loc)}</Td>
+                  <Td>{unit(l.unit)}</Td>
+                  <Td className="text-right tabular-nums">{money(l.priceKopecks)}</Td>
+                  <Td className="text-right tabular-nums">{money(l.amountKopecks)}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
 
-      <div className="ml-auto flex w-72 flex-col gap-0.5 text-[11px]">
-        <Total label={t("invoice.sheet.total")} value={money(doc.totalKopecks)} />
-        <Total
-          label={
-            doc.vatRate
-              ? t("invoice.sheet.vatIncluded", { rate: doc.vatRate })
-              : t("invoice.sheet.noVat")
-          }
-          value={doc.vatRate ? money(doc.vatKopecks) : "—"}
-        />
-        <Total label={t("invoice.sheet.toPay")} value={money(doc.totalKopecks)} strong />
-      </div>
+          <div className="ml-auto flex w-72 flex-col gap-0.5 text-[11px]">
+            <Total label={t("invoice.sheet.total")} value={money(doc.totalKopecks)} />
+            <Total
+              label={
+                doc.vatRate
+                  ? t("invoice.sheet.vatIncluded", { rate: doc.vatRate })
+                  : t("invoice.sheet.noVat")
+              }
+              value={doc.vatRate ? money(doc.vatKopecks) : "—"}
+            />
+            <Total label={t("invoice.sheet.toPay")} value={money(doc.totalKopecks)} strong />
+          </div>
 
-      <p className="text-[11px]">
-        {t("invoice.sheet.summary", { n: doc.lines.length, sum: money(doc.totalKopecks) })}
-      </p>
-      {kind === "act" && <p className="text-[11px]">{t("invoice.sheet.actClaim")}</p>}
+          <p className="text-[11px]">
+            {t("invoice.sheet.summary", { n: doc.lines.length, sum: money(doc.totalKopecks) })}
+          </p>
+          {kind === "act" && <p className="text-[11px]">{t("invoice.sheet.actClaim")}</p>}
 
-      <Signatures doc={doc} kind={kind} />
+          <Signatures doc={doc} kind={kind} />
+        </>
+      )}
     </div>
+  );
+}
+
+/** Услуга и её дни: «01.11 — 5 · 02.11 — 10», сумма дней — количество в счёте. */
+function DetailsTable({
+  doc,
+  unit,
+  loc,
+}: {
+  doc: InvoiceDoc;
+  unit: (u: string) => string;
+  loc: string;
+}) {
+  const t = useT();
+  const day = (d: string) => d.split("-").slice(1).reverse().join(".");
+  return (
+    <table className="w-full border-collapse text-[10px]">
+      <thead>
+        <tr className="bg-neutral-100">
+          <Th className="w-44">{t("invoice.sheet.col.name")}</Th>
+          <Th>{t("invoice.sheet.col.days")}</Th>
+          <Th className="w-20 text-right">{t("invoice.sheet.col.qty")}</Th>
+          <Th className="w-16">{t("invoice.sheet.col.unit")}</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {doc.lines.map((l, i) => (
+          <tr key={i} className="align-top">
+            <Td>{l.name}</Td>
+            <Td className="tabular-nums leading-relaxed">
+              {l.days.map((d, n) => (
+                <span key={d.day}>
+                  {n > 0 && " · "}
+                  <span className="whitespace-nowrap">
+                    {day(d.day)} — {d.qty.toLocaleString(loc)}
+                  </span>
+                </span>
+              ))}
+            </Td>
+            <Td className="text-right tabular-nums">{l.qty.toLocaleString(loc)}</Td>
+            <Td>{unit(l.unit)}</Td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

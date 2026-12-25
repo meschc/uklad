@@ -2,8 +2,9 @@
 //
 // «Как сломать» до кода: две вкладки выставляют один месяц, счёт за текущий
 // месяц, услуга без цены, нет реквизитов, продавец выставляет сам или видит
-// чужой счёт, отмена оплаченного, повторное использование номера, сумма из
-// браузера. Здесь — на настоящем Postgres. Без PG_ADMIN_URL тест пропускается.
+// чужой счёт, отмена оплаченного, повторное использование номера, строки или
+// сумма из браузера, работа ушла в архив и выпала из счёта, данные поменялись,
+// пока окно было открыто. Здесь — на настоящем Postgres. Без PG_ADMIN_URL тест пропускается.
 /* global process, fetch, setTimeout */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -157,15 +158,64 @@ async function writeCabinet(who, data) {
   assert.equal(r.status, 200, JSON.stringify(r.json));
 }
 
-const LINES = [
-  { name: "Сборка", unit: "piece", qty: 3, price: 10 },
-  { name: "Короб", unit: "box", qty: 1, price: 50, sum: 999999 },
-];
-const ask = (partner, period = "2026-01", lines = LINES) => ({
+const JAN = Date.UTC(2026, 0, 10, 9);
+const task = (id, kind, qty, partnerId, doneAt = JAN) => ({
+  id,
+  kind,
+  qty,
+  partnerId,
+  status: "done",
+  createdAt: doneAt,
+  doneAt,
+});
+
+/** Услуги января: задания (часть — в архиве) и сутки хранения, цены — с нуля. */
+async function seedWork(who) {
+  await writeCabinet(who, {
+    ...cabinet(),
+    serviceSettings: { enabled: {}, prices: {} },
+    tasks: [
+      task("t-1", "marking", 3, "ptr-r"),
+      task("t-2", "marking", 4, "ptr-r", JAN + 86_400_000),
+      task("t-3", "marking", 1, "ptr-l"),
+      task("t-n", "marking", 1, "ptr-n"),
+      // Чужой месяц в январский счёт не попадает.
+      task("t-feb", "marking", 100, "ptr-r", Date.UTC(2026, 0, 31, 21)),
+      task("t-p", "returns", 1, "ptr-l", Date.UTC(2025, 11, 5)),
+    ],
+  });
+  // Прошлую цену через кабинет не поставить (`servicePrices.js`) — кладём в базу.
+  await db.root.query(
+    `UPDATE uklad.cabinet_records SET data = $2
+     WHERE org_id = $1 AND domain = 'warehouseSettings' AND ref = 'serviceSettings'`,
+    [
+      who.org,
+      {
+        id: "serviceSettings",
+        value: { enabled: {}, prices: { marking: 10.5, storage_box: 2 } },
+      },
+    ],
+  );
+  await db.root.query(
+    `UPDATE uklad.cabinet_records SET archived_at = now()
+     WHERE org_id = $1 AND domain = 'tasks' AND ref = 't-1'`,
+    [who.org],
+  );
+  await db.root.query(
+    `INSERT INTO uklad.storage_days (org_id, warehouse_ref, day, partner_ref, pallets, boxes)
+     VALUES ($1, 'wh-a', '2026-01-30', 'ptr-r', 0, 5), ($1, 'wh-a', '2026-02-01', 'ptr-r', 0, 0)`,
+    [who.org],
+  );
+}
+
+// Ромашка: 7 × 10,50 маркировка + 2 суток × 5 коробов × 2 ₽; Лютик: 1 × 10,50.
+const ROMASHKA = 7350 + 2000;
+const LYUTIK = 1050;
+const ask = (partner, period = "2026-01", total = ROMASHKA) => ({
   warehouse: "wh-a",
   partner,
   period,
-  lines,
+  total,
 });
 
 test(
@@ -173,7 +223,7 @@ test(
   { skip: SKIP },
   async () => {
     const boss = await owner("boss-invoices@example.com", "10.8.0.1");
-    await writeCabinet(boss, cabinet());
+    await seedWork(boss);
     const romashka = await invite(boss, "romashka-i@example.com", "ptr-r");
     const lyutik = await invite(boss, "lyutik-i@example.com", "ptr-l");
     const issue = (who, body) => post("/api/cabinet/seller-invoices", { ...who, body });
@@ -188,18 +238,56 @@ test(
     // Текущий месяц открыт; без цены и на ноль — отказ; продавец без ИНН — отказ.
     const month = new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 7);
     assert.equal((await issue(boss, ask("ptr-r", month))).json.error, "period_open");
-    const unpriced = [{ name: "x", unit: "", qty: 1, price: null }];
-    assert.equal((await issue(boss, ask("ptr-r", "2026-01", unpriced))).json.error, "unpriced");
-    assert.equal((await issue(boss, ask("ptr-r", "2026-01", []))).json.error, "empty");
+    // Возвраты без цены — отказ, а не ноль; в марте работы не было.
+    assert.equal((await issue(boss, ask("ptr-l", "2025-12"))).json.error, "unpriced");
+    assert.equal((await issue(boss, ask("ptr-r", "2025-03", 0))).json.error, "empty");
     assert.equal((await issue(boss, ask("ptr-n"))).json.error, "customer_requisites");
     assert.equal((await issue(boss, ask("ptr-x"))).json.error, "not_found");
 
-    // Выставлен: номер 1, суммы — сервера, реквизиты и НДС — из кабинета.
+    // Услуги месяца — те же строки, что уйдут в счёт; продавцу маршрут закрыт.
+    const path = "/api/cabinet/seller-bills?warehouse=wh-a&period=2026-01";
+    assert.equal((await call("GET", path, romashka)).status, 403);
+    const bills = (await call("GET", path, boss)).json.bills;
+    assert.deepEqual(
+      bills.map((x) => x.partnerId),
+      ["ptr-r", "ptr-l", "ptr-n"],
+    );
+    // Сумма не та, что видел человек, — отказ; свои строки сервер не берёт.
+    assert.equal((await issue(boss, ask("ptr-r", "2026-01", 1))).json.error, "changed");
+    const forged = { ...ask("ptr-r", "2026-01", 100), lines: [{ name: "x", qty: 1, price: 1 }] };
+    assert.equal((await issue(boss, forged)).json.error, "changed");
+
+    // Выставлен: номер 1, строки (архив и хранение тоже), суммы — сервера, реквизиты и НДС — из кабинета.
     const first = await issue(boss, ask("ptr-r"));
     assert.equal(first.status, 200, JSON.stringify(first.json));
     const inv = first.json.invoice;
     assert.equal(inv.number, 1);
-    assert.equal(inv.totalKopecks, 3000 + 5000);
+    assert.equal(inv.totalKopecks, ROMASHKA);
+    assert.deepEqual(
+      inv.doc.lines.map((l) => [l.name, l.unit, l.qty, l.amountKopecks, l.days]),
+      [
+        [
+          "Хранение короба",
+          "box_day",
+          10,
+          2000,
+          [
+            { day: "2026-01-30", qty: 5 },
+            { day: "2026-01-31", qty: 5 },
+          ],
+        ],
+        [
+          "Маркировка штрихкодом",
+          "unit",
+          7,
+          7350,
+          [
+            { day: "2026-01-10", qty: 3 },
+            { day: "2026-01-11", qty: 4 },
+          ],
+        ],
+      ],
+    );
     assert.equal(inv.doc.vatRate, 22);
     assert.equal(inv.doc.executor.bank.account, "40702810000000000000");
     assert.equal(inv.doc.customer.name, "ООО Ромашка");
@@ -207,11 +295,16 @@ test(
 
     // Второй за тот же месяц — отказ, другой продавец — следующий номер.
     assert.equal((await issue(boss, ask("ptr-r"))).json.error, "exists");
-    const second = await issue(boss, ask("ptr-l"));
+    const second = await issue(boss, ask("ptr-l", "2026-01", LYUTIK));
     assert.equal(second.json.invoice.number, 2);
 
     // Реквизиты сменили после выставления — счёт прежний.
-    await writeCabinet(boss, cabinet({ ...ACCOUNT, bankAccount: "40702810999999999999" }));
+    await db.root.query(
+      `UPDATE uklad.cabinet_records
+       SET data = jsonb_set(data, '{value,bankAccount}', '"40702810999999999999"')
+       WHERE org_id = $1 AND domain = 'companySettings' AND ref = 'account'`,
+      [boss.org],
+    );
     const listed = await call("GET", "/api/cabinet/seller-invoices?warehouse=wh-a", boss);
     const kept = listed.json.invoices.find((x) => x.id === inv.id);
     assert.equal(kept.doc.executor.bank.account, "40702810000000000000");
@@ -235,6 +328,7 @@ test(
     assert.equal((await mark("paid", { id: inv.id })).json.error, "cancelled");
     const again = await issue(boss, ask("ptr-r"));
     assert.equal(again.json.invoice.number, 3);
+    assert.equal(again.json.invoice.doc.executor.bank.account, "40702810999999999999");
 
     // Оплаченный не отменить; оплату второй раз не отметить.
     assert.equal((await mark("paid", { id: again.json.invoice.id })).status, 200);

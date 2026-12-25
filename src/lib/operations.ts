@@ -327,9 +327,9 @@ export function operationLog(f: OperationFacts): OperationEntry[] {
   return out.sort((a, b) => b.at - a.at);
 }
 
-/** Ключ одной приёмки без сверки — сутки по Москве (UTC+3, без летнего времени):
- *  у склада пока нет своего часового пояса, а от пояса браузера счёт зависеть
- *  не должен. */
+/** Сутки по Москве (UTC+3, без летнего времени) — ключ приёмки без сверки и
+ *  строка расшифровки: у склада пока нет своего часового пояса, а от пояса
+ *  браузера счёт зависеть не должен. */
 const MSK_OFFSET_MS = 3 * 60 * 60 * 1000;
 function localDay(ms: number): string {
   return new Date(ms + MSK_OFFSET_MS).toISOString().slice(0, 10);
@@ -344,6 +344,14 @@ interface ReportRow {
   price: number | null;
   /** null — цена не задана: «0 ₽» здесь соврал бы, что услуга бесплатная. */
   sum: number | null;
+  /** Из чего набралось количество: сутки по Москве → сколько, по порядку. */
+  days: DayQty[];
+}
+
+/** Сколько услуги оказано за сутки (`YYYY-MM-DD` по Москве). */
+export interface DayQty {
+  day: string;
+  qty: number;
 }
 
 export interface ServiceReport {
@@ -377,16 +385,25 @@ export function serviceReport(
   filter: ReportFilter,
 ): ServiceReport {
   // Вид услуги → единица и цена → сколько и когда впервые (порядок строк услуги).
-  type Part = { unit: ServiceUnit; price: number | null; n: number; first: number };
+  type Part = {
+    unit: ServiceUnit;
+    price: number | null;
+    n: number;
+    first: number;
+    days: Map<string, number>;
+  };
   const qty = new Map<ServiceKind, Map<string, Part>>();
   for (const e of log) {
-    if (e.at < filter.from || e.at > filter.to) continue;
+    // Наоборот, а не `e.at < from`: операция без даты иначе вошла бы в каждый месяц.
+    if (!(e.at >= filter.from && e.at <= filter.to)) continue;
     if (filter.partnerId && e.partnerId !== filter.partnerId) continue;
     if (!isServiceOnAt(settings, e.kind, e.at)) continue;
     const rate = entryRate(settings, e);
     const byRate = qty.get(e.kind) ?? new Map<string, Part>();
     const key = `${rate.unit}@${rate.price ?? "-"}`;
-    const cur = byRate.get(key) ?? { ...rate, n: 0, first: e.at };
+    const cur = byRate.get(key) ?? { ...rate, n: 0, first: e.at, days: new Map() };
+    const day = localDay(e.at);
+    cur.days.set(day, (cur.days.get(day) ?? 0) + e.qty);
     byRate.set(key, { ...cur, n: cur.n + e.qty, first: Math.min(cur.first, e.at) });
     qty.set(e.kind, byRate);
   }
@@ -397,7 +414,7 @@ export function serviceReport(
     const byRate = qty.get(s.kind);
     if (!byRate) continue;
     const parts = [...byRate.values()].filter((v) => v.n > 0).sort((a, b) => a.first - b.first);
-    for (const { unit, price, n } of parts) {
+    for (const { unit, price, n, days } of parts) {
       const sum = price == null ? null : Math.round(price * n * 100) / 100;
       if (sum == null) unpriced = true;
       else total += sum;
@@ -408,6 +425,9 @@ export function serviceReport(
         qty: n,
         price,
         sum,
+        days: [...days]
+          .map(([day, q]) => ({ day, qty: q }))
+          .sort((a, b) => (a.day < b.day ? -1 : 1)),
       });
     }
   }

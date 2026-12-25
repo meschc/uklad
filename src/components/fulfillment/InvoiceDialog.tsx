@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { BadgeCheck, Ban, FileCheck2, Printer, X } from "lucide-react";
 import { useEditor } from "@/lib/store";
-import { sellerInvoicesRepository } from "@/lib/data";
+import { isStaleBill, sellerInvoicesRepository } from "@/lib/data";
 import { useCommand } from "@/lib/useCommand";
 import {
   buildInvoiceDoc,
@@ -41,15 +41,18 @@ export function InvoiceDialog({
   lines,
   invoices,
   monthLabel,
+  onStale,
   onClose,
 }: {
   partner: Partner;
   period: string;
-  /** Строки отчёта услуг за месяц — для черновика и выставления. */
+  /** Услуги месяца, посчитанные сервером, — для черновика. */
   lines: InvoiceLineInput[];
   /** Счета продавца за этот месяц, новые сверху; живой — не отменённый. */
   invoices: SellerInvoice[];
   monthLabel: string;
+  /** Сумма изменилась, пока окно было открыто: взять строки заново. */
+  onStale: () => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -117,6 +120,7 @@ export function InvoiceDialog({
           options={[
             { value: "invoice" as InvoiceSheetKind, label: t("invoice.kind.invoice") },
             { value: "act" as InvoiceSheetKind, label: t("invoice.kind.act") },
+            { value: "details" as InvoiceSheetKind, label: t("invoice.kind.details") },
           ]}
         />
         {refusal && <p className="warn-chip text-xs">{t(refusal)}</p>}
@@ -170,9 +174,16 @@ export function InvoiceDialog({
           {!live && closed && (
             <Button
               disabled={busy || !!refusal}
-              onClick={() =>
-                void issue.run({ warehouseId: warehouse.id, partnerId: partner.id, period, lines })
-              }
+              onClick={async () => {
+                if (!doc) return;
+                const res = await issue.run({
+                  warehouseId: warehouse.id,
+                  partnerId: partner.id,
+                  period,
+                  totalKopecks: doc.totalKopecks,
+                });
+                if (!res.ok && isStaleBill(res.error)) onStale();
+              }}
             >
               <FileCheck2 className="size-3.5" />
               {t("invoice.action.issue")}

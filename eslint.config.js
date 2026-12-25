@@ -93,6 +93,8 @@ export default tseslint.config(
       "playwright-report/**",
       "refs/**",
       "docs/**",
+      // Расчёт услуг для сервера — собирается из src/lib/billing.ts.
+      "server/api/src/generated/**",
     ],
   },
 

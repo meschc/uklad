@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EditorState } from "../../store/state";
 import type { SellerInvoice } from "../../sellerInvoices";
 import type { StorePort } from "../repository";
-import { createSellerInvoicesRepository } from "../sellerInvoicesRepository";
+import { createSellerInvoicesRepository, isStaleBill } from "../sellerInvoicesRepository";
 
 /** Демо: счета в сторе по тем же отказам, что у сервера. */
 function setup() {
@@ -22,6 +22,18 @@ function setup() {
       name: "Склад",
       partners: [{ id: "p1", name: "Ромашка", inn: "5000000001" }],
     },
+    serviceSettings: { enabled: {}, prices: { marking: 50 } },
+    tasks: [
+      {
+        id: "t1",
+        kind: "marking",
+        qty: 2,
+        partnerId: "p1",
+        status: "done",
+        createdAt: Date.UTC(2026, 10, 5),
+        doneAt: Date.UTC(2026, 10, 5),
+      },
+    ],
     sellerInvoices: [] as SellerInvoice[],
   } as unknown as EditorState;
   const port: StorePort = {
@@ -37,7 +49,7 @@ const input = (period = "2026-11") => ({
   warehouseId: "w",
   partnerId: "p1",
   period,
-  lines: [{ name: "Сборка", unit: "piece", qty: 2, price: 50 }],
+  totalKopecks: 10000,
 });
 
 afterEach(() => vi.useRealTimers());
@@ -60,6 +72,28 @@ describe("счета в демо", () => {
     const again = await repo.issue(input());
     expect(again.ok && again.data.number).toBe(2);
     expect(list()).toHaveLength(2);
+  });
+
+  it("строки берутся из данных склада; чужая сумма — отказ «данные изменились»", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 10) });
+    const { repo } = setup();
+    const bills = await repo.bills("w", "2026-11");
+    expect(bills.ok && bills.data).toEqual([
+      {
+        partnerId: "p1",
+        lines: [
+          {
+            name: "Маркировка штрихкодом",
+            unit: "unit",
+            qty: 2,
+            price: 50,
+            days: [{ day: "2026-11-05", qty: 2 }],
+          },
+        ],
+      },
+    ]);
+    const res = await repo.issue({ ...input(), totalKopecks: 1 });
+    expect(!res.ok && isStaleBill(res.error)).toBe(true);
   });
 
   it("текущий месяц — отказ; оплаченный не отменить", async () => {

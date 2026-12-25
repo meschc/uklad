@@ -1,24 +1,26 @@
 import type { MsgKey } from "../i18n";
-import {
-  buildInvoiceDoc,
-  isClosed,
-  liveInvoice,
-  type InvoiceLineInput,
-  type SellerInvoice,
-} from "../sellerInvoices";
+import { buildInvoiceDoc, isClosed, liveInvoice, type SellerInvoice } from "../sellerInvoices";
+import { sellerBills, type BillingSource, type SellerBill } from "../billing";
+import { storageDay, storageTally } from "../storage";
 import { nowMs, uid } from "../utils";
 import { apiRequest } from "./api";
 import { onServer } from "./badgeRepository";
 import { storePort, type StorePort } from "./repository";
 import { attempt, fail, ok, type Result } from "./result";
 
+/** Отказ «данные изменились»: экран пересчитывает строки и показывает новую сумму. */
+export const isStaleBill = (error: MsgKey | null | undefined) => error === CHANGED;
+
 /**
  * Счёт и акт продавцу (миграция 080, `sellerInvoices.js`). На сервере счёт —
- * неизменная запись: номер, суммы, реквизиты и НДС решает сервер. В демо
- * счета живут в сторе до перезагрузки по тем же правилам (`sellerInvoices.ts`).
+ * неизменная запись: строки, номер, суммы, реквизиты и НДС решает сервер. В
+ * демо счета живут в сторе до перезагрузки, а считает их тот же модуль
+ * (`billing.ts`) из данных стора.
  */
+const CHANGED: MsgKey = "invoice.err.changed";
 const ERRORS: Record<string, MsgKey> = {
   period_open: "invoice.err.periodOpen",
+  changed: CHANGED,
   unpriced: "invoice.err.unpriced",
   empty: "invoice.err.empty",
   requisites: "invoice.err.requisites",
@@ -50,7 +52,14 @@ export interface IssueInput {
   warehouseId: string;
   partnerId: string;
   period: string;
-  lines: InvoiceLineInput[];
+  /** Итог черновика, который видел человек: сервер сверит его со своим. */
+  totalKopecks: number;
+}
+
+function isBill(v: unknown): v is SellerBill {
+  if (typeof v !== "object" || v === null) return false;
+  const b = v as Record<string, unknown>;
+  return typeof b.partnerId === "string" && Array.isArray(b.lines);
 }
 
 export function createSellerInvoicesRepository(port: StorePort = storePort) {
@@ -84,6 +93,26 @@ export function createSellerInvoicesRepository(port: StorePort = storePort) {
     return fail(ERRORS[String(reply.error)] ?? "data.failed");
   };
 
+  /** Демо: услуги месяца из стора. Истории хранения без сервера нет — только сегодня. */
+  const localBills = (period: string): SellerBill[] => {
+    const st = port.get();
+    const now = nowMs();
+    const day = storageDay(now);
+    const tally = storageTally({
+      floors: st.warehouse.floors ?? [],
+      boxes: st.boxes ?? [],
+      products: st.products ?? [],
+      placements: st.placements ?? {},
+    });
+    return sellerBills({
+      view: st as unknown as BillingSource,
+      archive: [],
+      storage: tally.map((r) => ({ ...r, day })),
+      period,
+      now,
+    });
+  };
+
   /** Демо: отметка на счёте из стора с теми же отказами, что у сервера. */
   const markLocal = (id: string, patch: Partial<SellerInvoice>): Result<SellerInvoice> => {
     const inv = list().find((x) => x.id === id);
@@ -103,6 +132,17 @@ export function createSellerInvoicesRepository(port: StorePort = storePort) {
     /** Продавец: свои счета. */
     loadMine: () => fetchList("/seller/invoices"),
 
+    /** Услуги месяца по продавцам склада — строками будущего счёта. */
+    bills: async (warehouseId: string, period: string): Promise<Result<SellerBill[]>> => {
+      if (!onServer(port)) return ok(localBills(period));
+      const path = `/cabinet/seller-bills?warehouse=${encodeURIComponent(warehouseId)}&period=${period}`;
+      const res = await attempt(() => apiRequest("GET", path), "sync.err.network");
+      if (!res.ok) return res;
+      const { status, body } = res.data;
+      if (status !== 200 || !Array.isArray(body.bills)) return fail("sync.err.network");
+      return ok((body.bills as unknown[]).filter(isBill));
+    },
+
     /** Выставить счёт за закрытый месяц. */
     issue: async (input: IssueInput): Promise<Result<SellerInvoice>> => {
       if (onServer(port)) {
@@ -110,7 +150,7 @@ export function createSellerInvoicesRepository(port: StorePort = storePort) {
           warehouse: input.warehouseId,
           partner: input.partnerId,
           period: input.period,
-          lines: input.lines,
+          total: input.totalKopecks,
         });
       }
       const now = nowMs();
@@ -128,9 +168,10 @@ export function createSellerInvoicesRepository(port: StorePort = storePort) {
         warehouseName: st.warehouse.name,
         account: st.account,
         partner,
-        lines: input.lines,
+        lines: localBills(input.period).find((b) => b.partnerId === partner.id)?.lines ?? [],
       });
       if (typeof doc === "string") return fail(ERRORS[doc]);
+      if (doc.totalKopecks !== input.totalKopecks) return fail(CHANGED);
       const inv: SellerInvoice = {
         id: uid("inv"),
         number,

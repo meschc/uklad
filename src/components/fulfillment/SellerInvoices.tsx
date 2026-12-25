@@ -119,6 +119,7 @@ function SellerInvoicePanel({ invoice, onClose }: { invoice: SellerInvoice; onCl
           options={[
             { value: "invoice" as InvoiceSheetKind, label: t("invoice.kind.invoice") },
             { value: "act" as InvoiceSheetKind, label: t("invoice.kind.act") },
+            { value: "details" as InvoiceSheetKind, label: t("invoice.kind.details") },
           ]}
         />
         {invoice.cancelReason && (

@@ -1,10 +1,11 @@
+import type { DayQty } from "./operations";
 import type { Account, Partner } from "./types";
 
 /**
  * Счёт и акт продавцу (cab-billing, миграция 080). Чистые правила: месяц,
- * суммы, стороны. Сервер решает то же самое сам
- * (`server/api/src/cabinet/sellerInvoices.js` — менять в обоих местах), а
- * здесь правила нужны демо без сервера и черновику текущего месяца.
+ * суммы, стороны. Код один на всех: сервер берёт этот же файл сборкой
+ * (`billing.ts` → `server/api/src/generated/billing.js`), а здесь он нужен
+ * демо без сервера и черновику на экране.
  *
  * Счёт — только за закрытый месяц по Москве: текущий ещё набирает операции,
  * его видно черновиком. Выставленный счёт неизменен: строки, суммы, реквизиты,
@@ -31,6 +32,8 @@ interface InvoiceLine {
   qty: number;
   priceKopecks: number;
   amountKopecks: number;
+  /** Расшифровка: по каким суткам набралось количество. */
+  days: DayQty[];
 }
 
 export interface InvoiceDoc {
@@ -72,10 +75,17 @@ export interface InvoiceLineInput {
   unit: string;
   qty: number;
   price: number | null;
+  days: DayQty[];
 }
 
 export type InvoiceRefusal =
-  "period_open" | "unpriced" | "empty" | "requisites" | "customer_requisites" | "exists";
+  | "period_open"
+  | "changed"
+  | "unpriced"
+  | "empty"
+  | "requisites"
+  | "customer_requisites"
+  | "exists";
 
 const MSK_MS = 3 * 3_600_000;
 
@@ -133,6 +143,7 @@ export function priceLines(
       qty: l.qty,
       priceKopecks,
       amountKopecks: Math.round(l.qty * priceKopecks),
+      days: l.days,
     };
   });
   const total = priced.reduce((s, l) => s + l.amountKopecks, 0);
@@ -142,7 +153,8 @@ export function priceLines(
   return { lines: priced, totalKopecks: total, vatKopecks: vat };
 }
 
-const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+/** Реквизит из кабинета: обрезан — счёт хранится навсегда, лишнему в нём не место. */
+const str = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 300) : "");
 
 /** Реквизиты склада: `null` — для счёта не хватает (ИНН, БИК, банк, счёт). */
 export function executorOf(a: Account): InvoiceDoc["executor"] | null {
@@ -198,7 +210,7 @@ export function buildInvoiceDoc(input: {
   account: Account;
   partner: Partner;
   lines: InvoiceLineInput[];
-}): InvoiceDoc | Exclude<InvoiceRefusal, "period_open" | "exists"> {
+}): InvoiceDoc | Exclude<InvoiceRefusal, "period_open" | "changed" | "exists"> {
   const executor = executorOf(input.account);
   if (!executor) return "requisites";
   const customer = customerOf(input.partner);
@@ -210,7 +222,7 @@ export function buildInvoiceDoc(input: {
     v: 1,
     number: input.number,
     period: input.period,
-    warehouse: { name: input.warehouseName },
+    warehouse: { name: str(input.warehouseName) },
     executor,
     customer,
     ...terms,

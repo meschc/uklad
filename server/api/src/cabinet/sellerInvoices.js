@@ -2,7 +2,9 @@
  * Счёт и акт продавцу (миграция 080, cab-billing, Кирилл 25.12).
  *
  *   GET  /api/cabinet/seller-invoices?warehouse=<id>  — счета склада (руководителю)
- *   POST /api/cabinet/seller-invoices                 — выставить: { warehouse, partner, period, lines }
+ *   GET  /api/cabinet/seller-bills?warehouse=<id>&period=<YYYY-MM>
+ *                                                     — услуги месяца по продавцам, строками счёта
+ *   POST /api/cabinet/seller-invoices                 — выставить: { warehouse, partner, period, total }
  *   POST /api/cabinet/seller-invoices/paid            — отметить оплату: { id }
  *   POST /api/cabinet/seller-invoices/cancel          — отменить: { id, reason }
  *   GET  /api/seller/invoices                         — продавцу: только свои
@@ -16,14 +18,18 @@
  *   · реквизиты склада (исполнитель), продавца (заказчик), ставка НДС и
  *     подписант — из записанного кабинета в момент выставления, и дальше
  *     заморожены в счёте;
- *   · суммы — строка = количество × цена в копейках, итого и НДС — сумма
- *     строк. Присланные браузером суммы не читаются вовсе.
- * Строки (что, сколько, почём) считает отчёт услуг в браузере по ценам в
- * момент операций (`src/lib/operations.ts`): правила счёта живут там. Их
- * присылает тот, кто и так назначает цены, — подделать счёт ему незачем, а
- * продавец сюда не пускается.
+ *   · строки — что, сколько, почём и по каким дням: из записанных фактов
+ *     склада с архивом и сутками хранения, по ценам в момент операций;
+ *   · суммы — строка = количество × цена в копейках, итого и НДС — сумма строк.
  *
- * Отказы: месяц открыт (`period_open`), услуга без цены (`unpriced`), нечего
+ * Правила расчёта — не здесь, а в общем модуле `src/lib/billing.ts` (сборка —
+ * `generated/billing.js`, `npm run billing`): им же считают отчёт и демо.
+ *
+ * Из браузера приходит только `total` — итог в копейках, который видел человек.
+ * Не сошёлся с посчитанным — отказ `changed`: пока окно было открыто, данные
+ * поменялись, и подписывать другую сумму вслепую нельзя.
+ *
+ * Отказы: месяц открыт (`period_open`), сумма изменилась (`changed`), услуга без цены (`unpriced`), нечего
  * выставлять (`empty`), нет реквизитов склада (`requisites`) или продавца
  * (`customer_requisites`), счёт за месяц уже есть (`exists`), оплаченный не
  * отменить (`paid`), отменённый не оплатить (`cancelled`).
@@ -35,57 +41,25 @@ const { focusWarehouse, placeRef } = require("./viewerPlace");
 const { withWarehouses } = require("./warehouses");
 const { managerWarehouse } = require("./managerScope");
 const { logAction } = require("./audit");
+const { loadStorage } = require("./storage");
+const { BILLING_LISTS, buildInvoiceDoc, isClosed, sellerBills } = require("../generated/billing");
 
 const ID_RE = /^[A-Za-z0-9_-]{1,100}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
-/** Строк в счёте: услуг в каталоге меньше, а у одной услуги строк — по ценам месяца. */
-const MAX_LINES = 200;
-const MAX_NAME = 200;
-const MAX_UNIT = 40;
 const MAX_REASON = 500;
-/** Количество и цена строки — с запасом выше любого склада. */
-const MAX_QTY = 10_000_000;
-const MAX_PRICE = 10_000_000;
-/** Ставки НДС 2026: 22 % общая, 5 и 7 % — для упрощёнки. Иначе — без НДС. */
-const VAT_RATES = new Set([5, 7, 22]);
-const MSK_MS = 3 * 3_600_000;
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-/** Месяц «сейчас» по Москве — «2026-12». */
-const mskMonth = (ms) => new Date(ms + MSK_MS).toISOString().slice(0, 7);
-
-/** Цена строки: число, `null` (цены нет) или `undefined` (битая форма). */
-function readPrice(v) {
-  if (v === null) return null;
-  if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > MAX_PRICE) return undefined;
-  return v;
-}
-
-/** Тело «выставить» → `{ warehouse, partner, period, lines }` или `null` (400). */
+/** Тело «выставить» → `{ warehouse, partner, period, total }` или `null` (400). */
 function readIssue(b) {
   if (!isObject(b)) return null;
-  const { warehouse, partner, period, lines } = b;
+  const { warehouse, partner, period, total } = b;
   if (typeof warehouse !== "string" || !ID_RE.test(warehouse)) return null;
   if (typeof partner !== "string" || !ID_RE.test(partner)) return null;
   if (typeof period !== "string" || !PERIOD_RE.test(period)) return null;
-  if (!Array.isArray(lines) || lines.length > MAX_LINES) return null;
-  const out = [];
-  for (const l of lines) {
-    if (!isObject(l)) return null;
-    const name = text(l.name, MAX_NAME);
-    if (!name) return null;
-    if (typeof l.qty !== "number" || !Number.isFinite(l.qty) || l.qty <= 0 || l.qty > MAX_QTY) {
-      return null;
-    }
-    // Цены нет — строка всё равно приходит: отказ `unpriced`, а не тихий ноль.
-    const price = readPrice(l.price);
-    if (price === undefined) return null;
-    out.push({ name, unit: text(l.unit, MAX_UNIT), qty: l.qty, price });
-  }
-  return { warehouse, partner, period, lines: out };
+  if (!Number.isSafeInteger(total) || total < 0) return null;
+  return { warehouse, partner, period, total };
 }
 
 /** Тело «оплачен» / «отменить» → `{ id, reason? }` или `null` (400). */
@@ -97,69 +71,29 @@ function readMark(b, withReason) {
   return { id: b.id, reason };
 }
 
-/** Строки со ставкой → суммы в копейках. Отказ — строкой-ключом. */
-function priceLines(lines, vatRate) {
-  if (lines.some((l) => l.price === null)) return "unpriced";
-  const priced = lines.map((l) => {
-    const priceKopecks = Math.round(l.price * 100);
-    return {
-      name: l.name,
-      unit: l.unit,
-      qty: l.qty,
-      priceKopecks,
-      amountKopecks: Math.round(l.qty * priceKopecks),
-    };
-  });
-  const total = priced.reduce((s, l) => s + l.amountKopecks, 0);
-  if (total <= 0) return "empty";
-  // НДС «в том числе»: цены услуг склад назначает с налогом.
-  const vat = vatRate ? Math.round((total * vatRate) / (100 + vatRate)) : 0;
-  return { lines: priced, totalKopecks: total, vatKopecks: vat };
+/** Архив фактов склада: законченная работа старше недели (`records.js`). */
+async function loadFactsArchive(c, warehouse) {
+  const { rows } = await c.query(
+    `SELECT warehouse_ref AS w, domain AS d, ref, position AS pos, data
+     FROM uklad.cabinet_records
+     WHERE org_id = uklad.current_org() AND warehouse_ref = $1 AND domain = ANY($2::text[])
+       AND deleted_at IS NULL AND archived_at IS NOT NULL`,
+    [warehouse, BILLING_LISTS],
+  );
+  return rows;
 }
 
-/** Реквизиты склада из кабинета: `null` — для счёта не хватает. */
-function executorOf(account) {
-  const a = isObject(account) ? account : {};
-  const s = (k) => text(a[k], 300);
-  const name = s("org") || s("name");
-  if (!name || !s("inn") || !s("bik") || !s("bankAccount") || !s("bankName")) return null;
-  return {
-    name,
-    inn: s("inn"),
-    kpp: s("kpp") || undefined,
-    ogrn: s("ogrn") || undefined,
-    legalAddress: s("legalAddress") || undefined,
-    bank: {
-      bik: s("bik"),
-      name: s("bankName"),
-      correspondentAccount: s("correspondentAccount") || undefined,
-      account: s("bankAccount"),
-    },
-  };
+/** Последний день месяца — `2026-11-30`. */
+function lastDay(period) {
+  const [y, m] = period.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
 }
 
-/** Заказчик — продавец склада: юрлицо и ИНН обязательны. */
-function customerOf(partner) {
-  if (!isObject(partner)) return null;
-  const s = (k) => text(partner[k], 300);
-  const name = s("legalName") || s("name");
-  if (!name || !s("inn")) return null;
-  return {
-    name,
-    inn: s("inn"),
-    kpp: s("kpp") || undefined,
-    ogrn: s("ogrn") || undefined,
-    legalAddress: s("legalAddress") || undefined,
-  };
-}
-
-/** Ставка и подписант из кабинета: «без НДС» и «без подписанта» — по умолчанию. */
-function termsOf(account) {
-  const a = isObject(account) ? account : {};
-  const vatRate = VAT_RATES.has(a.vatRate) ? a.vatRate : null;
-  const name = text(a.signerName, 120);
-  const signer = name ? { name, title: text(a.signerTitle, 120) || undefined } : null;
-  return { vatRate, signer };
+/** Услуги месяца по продавцам склада — из записанных фактов, общим модулем. */
+async function billsOf(c, view, { warehouse, period }, now) {
+  const archive = await loadFactsArchive(c, warehouse);
+  const storage = await loadStorage(c, { warehouse, from: `${period}-01`, to: lastDay(period) });
+  return sellerBills({ view, archive, storage, period, now });
 }
 
 const ms = (v) => (v ? new Date(v).getTime() : undefined);
@@ -215,12 +149,30 @@ function createSellerInvoices({ auth, send, log, now = () => Date.now() }) {
     return send(res, 200, { ok: true, invoices: out.rows.map(toInvoice) });
   }
 
+  /** Услуги месяца — для черновиков и сверки выставленного: те же строки, что уйдут в счёт. */
+  async function bills(req, res, url) {
+    const warehouse = url.searchParams.get("warehouse") ?? "";
+    const period = url.searchParams.get("period") ?? "";
+    if (!ID_RE.test(warehouse) || !PERIOD_RE.test(period)) {
+      return send(res, 400, { ok: false, error: "bad_request" });
+    }
+    const out = await withSession(req, async (c, ctx) => {
+      if (!mayUse(ctx) || !(await allowed(c, ctx, warehouse))) return { status: 403 };
+      const view = focusWarehouse(await cabinetOf(c), warehouse);
+      if (!view) return { status: 404 };
+      return { status: 200, bills: await billsOf(c, view, { warehouse, period }, now()) };
+    });
+    if (out === null) return send(res, 401, { ok: false });
+    if (out.status !== 200) return send(res, out.status, { ok: false });
+    return send(res, 200, { ok: true, bills: out.bills });
+  }
+
   async function issue(req, res) {
     const raw = await readJson(req, res);
     if (!raw) return;
     const b = readIssue(raw);
     if (!b) return send(res, 400, { ok: false, error: "bad_request" });
-    if (b.period >= mskMonth(now())) return send(res, 409, { ok: false, error: "period_open" });
+    if (!isClosed(b.period, now())) return send(res, 409, { ok: false, error: "period_open" });
     const out = await withSession(req, async (c, ctx) => {
       if (!mayUse(ctx) || !(await allowed(c, ctx, b.warehouse))) return { status: 403 };
       const view = focusWarehouse(await cabinetOf(c), b.warehouse);
@@ -228,13 +180,17 @@ function createSellerInvoices({ auth, send, log, now = () => Date.now() }) {
       const partners = Array.isArray(view.warehouse.partners) ? view.warehouse.partners : [];
       const partner = partners.find((p) => isObject(p) && p.id === b.partner);
       if (!partner) return { status: 404, error: "not_found" };
-      const executor = executorOf(view.account);
-      if (!executor) return { status: 409, error: "requisites" };
-      const customer = customerOf(partner);
-      if (!customer) return { status: 409, error: "customer_requisites" };
-      const { vatRate, signer } = termsOf(view.account);
-      const priced = priceLines(b.lines, vatRate);
-      if (typeof priced === "string") return { status: 409, error: priced };
+      const mine = (await billsOf(c, view, b, now())).find((x) => x.partnerId === b.partner);
+      const draft = buildInvoiceDoc({
+        number: 0,
+        period: b.period,
+        warehouseName: typeof view.warehouse.name === "string" ? view.warehouse.name : "",
+        account: isObject(view.account) ? view.account : {},
+        partner,
+        lines: mine?.lines ?? [],
+      });
+      if (typeof draft === "string") return { status: 409, error: draft };
+      if (draft.totalKopecks !== b.total) return { status: 409, error: "changed" };
 
       // Номер — под замком компании: две вкладки не возьмут один и тот же.
       await c.query(
@@ -252,29 +208,19 @@ function createSellerInvoices({ auth, send, log, now = () => Date.now() }) {
          WHERE org_id = uklad.current_org()`,
       );
       const number = Number(n[0].next);
-      const doc = {
-        v: 1,
-        number,
-        period: b.period,
-        warehouse: { name: text(view.warehouse.name, 200) },
-        executor,
-        customer,
-        vatRate,
-        signer,
-        ...priced,
-      };
+      const doc = { ...draft, number };
       const { rows } = await c.query(
         `INSERT INTO uklad.seller_invoices
            (org_id, number, warehouse_ref, partner_ref, period, doc, total_kopecks, issued_by)
          VALUES (uklad.current_org(), $1, $2, $3, $4, $5, $6, $7)
          RETURNING *`,
-        [number, b.warehouse, b.partner, b.period, doc, priced.totalKopecks, ctx.memberId],
+        [number, b.warehouse, b.partner, b.period, doc, doc.totalKopecks, ctx.memberId],
       );
       await logAction(c, log, {
         action: "invoice.issue",
         warehouse: b.warehouse,
         target: b.partner,
-        details: { number, period: b.period, totalKopecks: priced.totalKopecks },
+        details: { number, period: b.period, totalKopecks: doc.totalKopecks },
       });
       return { status: 200, row: rows[0] };
     });
@@ -356,6 +302,7 @@ function createSellerInvoices({ auth, send, log, now = () => Date.now() }) {
 
   const routes = {
     "GET /api/cabinet/seller-invoices": list,
+    "GET /api/cabinet/seller-bills": bills,
     "POST /api/cabinet/seller-invoices": issue,
     "POST /api/cabinet/seller-invoices/paid": mark("paid"),
     "POST /api/cabinet/seller-invoices/cancel": mark("cancel"),
@@ -387,13 +334,4 @@ function createSellerInvoices({ auth, send, log, now = () => Date.now() }) {
   return { handle };
 }
 
-module.exports = {
-  createSellerInvoices,
-  readIssue,
-  readMark,
-  priceLines,
-  executorOf,
-  customerOf,
-  termsOf,
-  mskMonth,
-};
+module.exports = { readIssue, readMark, createSellerInvoices };

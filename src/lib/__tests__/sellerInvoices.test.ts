@@ -25,7 +25,13 @@ const account: Account = {
   bankAccount: "40702810000000000000",
 };
 const partner: Partner = { id: "p1", name: "Ромашка", legalName: "ООО Ромашка", inn: "5000000001" };
-const line = { name: "Сборка", unit: "piece", qty: 3, price: 10.1 };
+const line = {
+  name: "Сборка",
+  unit: "piece",
+  qty: 3,
+  price: 10.1,
+  days: [{ day: "2026-11-05", qty: 3 }],
+};
 
 describe("месяц счёта", () => {
   it("границы — по Москве, без щелей между месяцами", () => {
@@ -72,6 +78,16 @@ describe("суммы и стороны", () => {
     );
     const doc = buildInvoiceDoc({ ...base, account, partner });
     expect(typeof doc === "object" && doc.customer.name).toBe("ООО Ромашка");
+    expect(typeof doc === "object" && doc.lines[0].days).toEqual(line.days);
+  });
+
+  it("нет реквизита склада — нет счёта; длинный реквизит обрезан", () => {
+    const base = { number: 1, period: "2026-11", warehouseName: "Склад", lines: [line], partner };
+    for (const k of ["inn", "bik", "bankName", "bankAccount"] as const) {
+      expect(buildInvoiceDoc({ ...base, account: { ...account, [k]: "" } })).toBe("requisites");
+    }
+    const doc = buildInvoiceDoc({ ...base, account: { ...account, org: "я".repeat(5000) } });
+    expect(typeof doc === "object" && doc.executor.name.length).toBe(300);
   });
 
   it("живой счёт — не отменённый", () => {

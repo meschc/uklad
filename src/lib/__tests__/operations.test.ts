@@ -459,7 +459,15 @@ describe("свои услуги склада", () => {
       { from: 0, to: 100 },
     );
     expect(report.rows).toEqual([
-      { key: "custom:a@order@40", kind: "custom:a", unit: "order", qty: 3, price: 40, sum: 120 },
+      {
+        key: "custom:a@order@40",
+        kind: "custom:a",
+        unit: "order",
+        qty: 3,
+        price: 40,
+        sum: 120,
+        days: [{ day: "1970-01-01", qty: 3 }],
+      },
     ]);
   });
 
