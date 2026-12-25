@@ -15,6 +15,7 @@ import {
   mark,
   undo,
   serverEvents,
+  stocked,
 } from "./deskStand.mjs";
 
 test(
@@ -190,7 +191,7 @@ test(
     };
     const saved = await call("/api/cabinet/snapshot", {
       ...a,
-      body: { version: 1, format: 8, data },
+      body: { version: 1, format: 8, data: stocked(data) },
     });
     assert.equal(saved.status, 200);
     const desk = await makeDesk(a);
@@ -322,7 +323,7 @@ test("старший перекладывает тару целиком, упа�
   };
   const saved = await call("/api/cabinet/snapshot", {
     ...a,
-    body: { version: 1, format: 8, data },
+    body: { version: 1, format: 8, data: stocked(data) },
   });
   assert.equal(saved.status, 200);
   const desk = await makeDesk(a);
@@ -367,7 +368,7 @@ test(
     };
     const saved = await call("/api/cabinet/snapshot", {
       ...a,
-      body: { version: 1, format: 8, data },
+      body: { version: 1, format: 8, data: stocked(data) },
     });
     assert.equal(saved.status, 200);
     const desk = await makeDesk(a);
@@ -464,7 +465,7 @@ test(
     };
     const saved = await call("/api/cabinet/snapshot", {
       ...a,
-      body: { version: 1, format: 8, data },
+      body: { version: 1, format: 8, data: stocked(data) },
     });
     assert.equal(saved.status, 200);
     const desk = await makeDesk(a, "dev-pick");
@@ -638,7 +639,7 @@ test(
     };
     const saved = await call("/api/cabinet/snapshot", {
       ...a,
-      body: { version: 1, format: 8, data },
+      body: { version: 1, format: 8, data: stocked(data) },
     });
     assert.equal(saved.status, 200);
     const desk = await makeDesk(a, "dev-recv");
@@ -814,7 +815,7 @@ test(
     };
     const saved = await call("/api/cabinet/snapshot", {
       ...a,
-      body: { version: 1, format: 8, data },
+      body: { version: 1, format: 8, data: stocked(data) },
     });
     assert.equal(saved.status, 200);
     const desk = await makeDesk(a, "dev-ship");
@@ -891,7 +892,7 @@ test(
     };
     const saved = await call("/api/cabinet/snapshot", {
       ...a,
-      body: { version: 1, format: 8, data },
+      body: { version: 1, format: 8, data: stocked(data) },
     });
     assert.equal(saved.status, 200);
     const desk = await makeDesk(a, "dev-recv");
@@ -956,7 +957,7 @@ test(
     };
     const saved = await call("/api/cabinet/snapshot", {
       ...a,
-      body: { version: 1, format: 8, data },
+      body: { version: 1, format: 8, data: stocked(data) },
     });
     assert.equal(saved.status, 200);
     const desk = await makeDesk(a, "dev-recv");
@@ -1014,7 +1015,7 @@ test(
     };
     const saved = await call("/api/cabinet/snapshot", {
       ...a,
-      body: { version: 1, format: 8, data },
+      body: { version: 1, format: 8, data: stocked(data) },
     });
     assert.equal(saved.status, 200);
     const desk = await makeDesk(a, "dev-inv");

@@ -79,7 +79,7 @@ const cabinetA = () => ({
     },
   ],
   placements: {},
-  boxes: [{ id: "box-1", lines: [{ productId: "p1", qty: 5 }] }],
+  boxes: [{ id: "box-1", barcode: "UK-BOX-000001", lines: [{ productId: "p1", qty: 5 }] }],
 });
 
 const cabinetB = () => ({

@@ -205,3 +205,23 @@ export async function serverEvents(email, org) {
   const snap = (await call("/api/cabinet/snapshot", { cookie, org })).json.snapshot;
   return { snap, ids: snap.data.staffEvents.map((e) => [e.id, e.staffId]) };
 }
+
+/**
+ * Кабинет, в котором весь товар откуда-то пришёл: на каждую строку тары и
+ * короба — ввод начального остатка. Без него сервер такую запись поверх
+ * живого кабинета не примет (`stockBalance.js`).
+ */
+export function stocked(data) {
+  const rows = [...(data.boxes ?? []), ...(data.outboundBoxes ?? [])];
+  const events = rows.flatMap((b) =>
+    (b.lines ?? []).map((l, i) => ({
+      id: `open-${b.id}-${i}`,
+      productId: l.productId,
+      qty: l.qty,
+      boxId: b.id,
+      timestamp: 1,
+      opening: true,
+    })),
+  );
+  return { ...data, receivingEvents: [...(data.receivingEvents ?? []), ...events] };
+}

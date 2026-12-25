@@ -149,7 +149,7 @@ React 18 + TypeScript + Vite 6 · Zustand 4 (`persist`) · Tailwind + shadcn/ui 
 
 - **Товар не появляется и не исчезает**: `store/__tests__/stock.invariant.test.ts`
   и книга `ledger.ts`. Новый шаг, который двигает товар, — в этот тест; новое
-  место, где товар лежит, — в `ledger.ts`.
+  место, где товар лежит, — в `ledger.ts` и в сверку сервера (`stockBalance.js`).
 - `buildOccupancy` (`placement.ts`) — единственный источник занятости. Товар
   лежит в ячейке ИЛИ в коробке с адресом, учитывать оба пути.
 - **У каждого склада своя работа** (`store/warehouseData.ts`): новый
