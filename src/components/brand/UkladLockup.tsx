@@ -1,16 +1,14 @@
 import { cn } from "@/lib/utils";
-import { LOGO_BLUE, UkladIcon } from "./UkladLogo";
+import { UkladIcon } from "./UkladLogo";
 
 /**
- * Логотип с подписью (Кирилл 31 окт): знак-коробка из фавикона в скруглённом
- * квадрате, как иконка приложения, и «Уклад» справа — та же схема, что была
- * с собакой. Один компонент на витрину и кабинет, чтобы они не разъехались.
- * Живой логотип из клеток (`UkladLogoLive`) остался в блоке «в одном
- * кабинете» на лендинге.
+ * Логотип с подписью: синий знак и «Уклад» справа. Один компонент на витрину
+ * и кабинет, чтобы они не разъехались.
  *
- * `tone="white"` — поверх синего: белый квадрат с синим знаком и белая
- * подпись, иначе синий квадрат на синем пропадает. `wordless` — один
- * квадрат, для свёрнутой боковой панели.
+ * Знак всегда синий, фон под ним всегда светлый (Кирилл 25 дек: «фон белый,
+ * акцент внутри синий»). На светлом он стоит без подложки, поверх синего и на
+ * чёрном меню (`tone="white"`) — в белой плитке, как иконка приложения.
+ * `wordless` — один знак, для свёрнутой боковой панели.
  */
 export function UkladAppTile({
   tone = "blue",
@@ -22,7 +20,7 @@ export function UkladAppTile({
   /** Свой логотип вместо знака Уклада (логотип компании из профиля). */
   image?: string;
 }) {
-  const onBlue = tone === "white";
+  const tile = tone === "white";
   if (image) {
     return (
       <img
@@ -36,15 +34,13 @@ export function UkladAppTile({
   return (
     <span
       aria-hidden
-      style={{ background: onBlue ? "#FFFFFF" : LOGO_BLUE }}
       className={cn(
         "grid size-9 shrink-0 place-items-center rounded-[10px]",
-        // Знак рисуется синим; на синем квадрате красим его белым.
-        !onBlue && "[&_path]:fill-white",
+        tile && "bg-[#FFFFFF]",
         className,
       )}
     >
-      <UkladIcon className="h-[42%]" />
+      <UkladIcon className={tile ? "h-[70%]" : "h-[92%]"} />
     </span>
   );
 }
@@ -73,7 +69,7 @@ export function UkladLockup({
 }) {
   return (
     <span className={cn("flex min-w-0 items-center gap-2.5", className)}>
-      <UkladAppTile tone={tone} image={image} />
+      <UkladAppTile tone={onMenu ? "white" : tone} image={image} />
       {!wordless && (
         <span
           className={cn(
