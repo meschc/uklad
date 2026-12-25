@@ -1,0 +1,120 @@
+import { test, expect, type Page } from "@playwright/test";
+import { rememberCopy, reopenedOn } from "./copy";
+
+/**
+ * Руководитель и стол двигают один и тот же товар в одну минуту — в двух
+ * живых браузерах. Запись руководителя уходит на сервер через несколько
+ * секунд, стол за это время успевает сканировать. Было: товар задваивался, а
+ * отмена заявки молча пропадала.
+ */
+interface World {
+  password: string;
+  goods: { email: string; org: string; badge: string };
+}
+interface Cabinet {
+  boxes: { id: string; lines: { productId: string; qty: number }[] }[];
+  requests: { id: string; status: string; pickedQty?: number }[];
+}
+
+let world: World;
+test.beforeAll(async ({ request }) => {
+  world = await (await request.get("/api/__stand/world")).json();
+});
+
+async function signIn(page: Page) {
+  await rememberCopy(page);
+  await page.goto("/app/");
+  await page.locator('input[type="email"]').fill(world.goods.email);
+  await page.locator('input[type="password"]').fill(world.password);
+  await page.locator('button[type="submit"]').click();
+  await reopenedOn(page, world.goods);
+  await page.waitForLoadState("networkidle");
+}
+
+async function scan(page: Page, code: string) {
+  const field = page.getByRole("textbox").first();
+  await field.fill(code);
+  await field.press("Enter");
+}
+
+const cabinet = async (page: Page): Promise<Cabinet> =>
+  (
+    await (
+      await page.request.get("/api/cabinet/snapshot", {
+        headers: { "X-Uklad-Org": world.goods.org },
+      })
+    ).json()
+  ).snapshot.data;
+const stock = (c: Cabinet) =>
+  Object.fromEntries(c.boxes.map((b) => [b.id, b.lines.reduce((n, l) => n + l.qty, 0)]));
+
+/** Отменить новую заявку направления, как это делает руководитель. */
+async function cancelOrder(page: Page) {
+  await page.getByRole("button", { name: /^Все активные/ }).click();
+  await page.getByText("Тула").first().click();
+  await page.getByRole("button", { name: "Отменить заявку" }).click();
+}
+
+const startNext = (page: Page) =>
+  page
+    .getByRole("button", { name: /Начать|Собирать/ })
+    .last()
+    .click();
+
+test("правка руководителя во время сборки товар не задваивает, отмена не теряется", async ({
+  browser,
+}) => {
+  const boss = await (await browser.newContext()).newPage();
+  const desk = await (await browser.newContext()).newPage();
+
+  // Стол сборки: привязка, бейдж, смена, тара и место.
+  await signIn(desk);
+  await desk.goto("/app/?role=warehouse&view=workstation");
+  await desk.locator("form input").first().fill("ТСД сборки");
+  await desk.getByRole("combobox").first().click();
+  await desk.getByRole("option", { name: "Сборка", exact: true }).click();
+  await desk.getByRole("button", { name: "Привязать", exact: true }).click();
+  await reopenedOn(desk, "desk");
+  await desk.waitForLoadState("networkidle");
+  await scan(desk, world.goods.badge);
+  await desk.getByRole("button", { name: "Начать смену" }).last().click();
+  await startNext(desk);
+  await scan(desk, "UK-BOX-000002");
+  await scan(desk, "UK-BOX-000001");
+
+  // Руководитель открыл кабинет до первого скана.
+  await signIn(boss);
+  await boss.goto("/app/?role=warehouse&view=tasks");
+  await boss.getByRole("button", { name: /^Подтверждения/ }).click();
+  await boss.getByRole("button", { name: /^Переложить/ }).click();
+  await boss.locator("form").getByRole("combobox").click();
+  await boss.getByRole("option", { name: "UK-BOX-000003" }).click();
+  await boss.locator("form button[type=submit]").click();
+
+  // Запись уйдёт через несколько секунд, стол успевает раньше.
+  await scan(desk, "4600000000059");
+  await expect
+    .poll(async () => (await cabinet(boss)).requests.find((r) => r.id === "g-r1")?.pickedQty ?? 0)
+    .toBe(1);
+  await expect(boss.getByText(/Движение\sтовара\sне\sзаписано/)).toBeVisible({ timeout: 15_000 });
+  // Скан остался, перекладка не легла ни наполовину: десять штук и открытое спорное.
+  await expect(boss.getByRole("button", { name: /^Переложить/ })).toBeVisible();
+  expect(stock(await cabinet(boss))).toEqual({ "g-shelf": 9, "g-tote": 1, "g-side": 0 });
+
+  // Первая заявка собрана, стол берёт вторую — руководитель в эту минуту её
+  // отменяет: отмена остаётся, снятая штука лежит в таре.
+  await scan(desk, "4600000000059");
+  await scan(desk, "4600000000059");
+  await startNext(desk);
+  await scan(desk, "UK-BOX-000001");
+  await expect.poll(async () => stock(await cabinet(boss))["g-tote"]).toBe(3);
+  await cancelOrder(boss);
+  await scan(desk, "4600000000059");
+  await expect.poll(async () => stock(await cabinet(boss))["g-tote"]).toBe(4);
+  await expect
+    .poll(async () => (await cabinet(boss)).requests.find((r) => r.id === "g-r2")?.status, {
+      timeout: 15_000,
+    })
+    .toBe("cancelled");
+  expect(stock(await cabinet(boss))).toEqual({ "g-shelf": 6, "g-tote": 4, "g-side": 0 });
+});

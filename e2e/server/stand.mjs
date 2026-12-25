@@ -50,6 +50,84 @@ async function buildDeskCompany() {
   return { email: boss.email, badge: badge.json.code };
 }
 
+/**
+ * Компания с товаром для гонки кабинета и стола (`goods-race.spec.ts`): короб
+ * с десятью штуками на полке, одна из них — в «Спорном», и заявки на сборку.
+ */
+async function buildGoodsCompany() {
+  const boss = await stand.owner("own-goods@example.com", "10.9.4.1");
+  const shelves = [{ id: "sh1", cells: 2 }];
+  const modules = [{ id: "m1", type: "section", x: 0, y: 0, w: 2, h: 1, shelves }];
+  const box = (id, n, lines, address) => ({
+    id,
+    barcode: `UK-BOX-00000${n}`,
+    createdAt: 1,
+    lines,
+    ...(address ? { address } : {}),
+  });
+  const request = (id, qty, truckDate) => ({
+    id,
+    productId: "g1",
+    qty,
+    truckDate,
+    status: "new",
+    note: "Тула",
+    createdAt: 1,
+    updatedAt: 1,
+  });
+  await stand.writeCabinet(boss, {
+    warehouse: {
+      id: "g-wh",
+      name: "Склад Товар",
+      floors: [{ id: "g-fl", name: "Этаж 1", modules }],
+      staff: [{ id: "g-st", name: "Пётр", role: "Кладовщик" }],
+      partners: [{ id: "g-p", name: "Ромашка" }],
+    },
+    activeFloorId: "g-fl",
+    account: { name: "ООО Товар", inn: "7900000001" },
+    products: [
+      {
+        id: "g1",
+        name: "Кружка",
+        sku: "CUP-1",
+        barcode: "4600000000059",
+        warehouseId: "g-wh",
+        partnerId: "g-p",
+      },
+    ],
+    placements: {},
+    boxes: [
+      box("g-shelf", 1, [{ productId: "g1", qty: 10 }], {
+        floorId: "g-fl",
+        moduleId: "m1",
+        shelfIndex: 0,
+        cellIndex: 0,
+      }),
+      box("g-tote", 2, []),
+      box("g-side", 3, []),
+    ],
+    requests: [request("g-r1", 3, 1), request("g-r2", 2, 2)],
+    disputes: [
+      {
+        id: "g-d1",
+        kind: "not_packable",
+        boxId: "g-shelf",
+        toteCode: "UK-BOX-000001",
+        productId: "g1",
+        qty: 1,
+        raisedBy: "g-st",
+        raisedAt: 1,
+      },
+    ],
+  });
+  const badge = await stand.post("/api/cabinet/badges/issue", {
+    ...boss,
+    body: { staffRef: "g-st" },
+  });
+  if (badge.status !== 200) throw new Error(`бейдж: ${badge.status} ${badge.text}`);
+  return { email: boss.email, org: boss.org, badge: badge.json.code };
+}
+
 let world = null;
 const stand = await startStand({
   origin: ORIGIN,
@@ -63,6 +141,7 @@ const stand = await startStand({
 });
 const w = await buildWorld(stand);
 const desk = await buildDeskCompany();
+const goods = await buildGoodsCompany();
 const pick = ({ email, org }) => ({ email, org });
 world = {
   password: PW,
@@ -70,6 +149,7 @@ world = {
   marks: MARKS,
   invite: w.pendingInvite,
   desk,
+  goods,
   people: Object.fromEntries(
     [...Object.entries(w.people), ["ownB", w.ownB]].map(([k, v]) => [k, pick(v)]),
   ),

@@ -213,6 +213,8 @@ export const ru = {
   "sync.err.tooBig": "Данные кабинета слишком большие для одной записи. Напишите в поддержку.",
   "sync.rebaseLost":
     "Часть правок не сохранилась: склад только что изменил те же записи. Проверьте их ещё раз.",
+  "sync.goodsLost":
+    "Движение товара не записано: в это же время с ним работал склад. Проверьте остаток и повторите, если нужно.",
   "sync.conflict":
     "На сервере была более новая версия кабинета, открыли её. Ваши незаписанные правки отложены в копию на этом устройстве.",
   "sync.stockRejected":
@@ -596,6 +598,8 @@ export const en: Record<keyof typeof ru, string> = {
   "sync.err.tooBig": "The cabinet data is too large for a single save. Please contact support.",
   "sync.rebaseLost":
     "Some of your edits were not saved: the warehouse changed the same records a moment ago. Check them again.",
+  "sync.goodsLost":
+    "The goods movement was not recorded: the warehouse was working with the same goods. Check the stock and repeat if needed.",
   "sync.conflict":
     "The server had a newer version of the cabinet, so we opened it. Your unsaved changes were set aside in a copy on this device.",
   "sync.stockRejected":
