@@ -1,4 +1,11 @@
-import type { EnabledStep, PriceStep, ServiceKind, ServiceSettings } from "./types";
+import type {
+  EnabledStep,
+  PriceStep,
+  ServiceKind,
+  ServiceSettings,
+  ServiceUnit,
+  UnitStep,
+} from "./types";
 
 /**
  * Цена услуги в момент услуги (пункт 2.9 до запуска).
@@ -99,6 +106,67 @@ export function withPrice(
   if (steps.length > 0) priceLog[kind] = steps;
   else delete priceLog[kind];
   return { ...settings, prices, priceLog };
+}
+
+/** Единица услуги в момент `at` по истории; `null` — своя из каталога. */
+export function loggedUnitAt(
+  settings: ServiceSettings,
+  kind: ServiceKind,
+  at: number,
+): ServiceUnit | null {
+  return valueAt(
+    (settings.unitLog?.[kind] ?? []).map((st) => ({ from: st.from, v: st.unit })),
+    at,
+  );
+}
+
+/**
+ * Когда брать цену операции. Обычно — в её момент. Но задание, заведённое до
+ * смены единицы, а закрытое после, посчитано в прежней единице — и цена его
+ * последняя из прежних: 10 штук по цене паллеты были бы чужим счётом.
+ */
+export function priceMoment(
+  settings: ServiceSettings,
+  kind: ServiceKind,
+  at: number,
+  createdAt = at,
+): number {
+  const changed = settings.unitLog?.[kind]?.find((st) => st.from > createdAt);
+  return changed ? Math.min(at, changed.from - 1) : at;
+}
+
+/**
+ * Настройка, где с момента `now` услуга считается в другой единице и по
+ * другой цене. Цена — всегда новой ступенью, без окна опечатки: иначе правка
+ * свежей цены сменила бы её и у заданий в прежней единице.
+ */
+export function withUnit(
+  settings: ServiceSettings,
+  kind: ServiceKind,
+  unit: ServiceUnit,
+  price: number | null,
+  now: number,
+): ServiceSettings {
+  const units = settings.unitLog?.[kind] ?? [];
+  // Две смены в одну миллисекунду или часы, ушедшие назад: ступени по возрастанию.
+  const from = Math.max(
+    now,
+    (units.at(-1)?.from ?? 0) + 1,
+    (settings.priceLog?.[kind]?.at(-1)?.from ?? 0) + 1,
+  );
+  const prices = { ...settings.prices };
+  if (price == null) delete prices[kind];
+  else prices[kind] = price;
+  const unitSteps: UnitStep[] = [...units, { from, unit }];
+  return {
+    ...settings,
+    prices,
+    priceLog: {
+      ...settings.priceLog,
+      [kind]: [...priceSteps(settings, kind), { from, price }],
+    },
+    unitLog: { ...settings.unitLog, [kind]: unitSteps },
+  };
 }
 
 /**

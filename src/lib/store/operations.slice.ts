@@ -1,9 +1,39 @@
 import { nowMs, uid } from "../utils";
 import { LIMITS } from "@/lib/numberLimits";
-import { withEnabled, withPrice } from "../servicePrices";
-import { customUnitLocked } from "../operations";
-import type { WarehouseTask } from "../types";
+import { withEnabled, withPrice, withUnit } from "../servicePrices";
+import { isServiceOn, serviceSpec } from "../operations";
+import type { ServiceKind, ServiceSettings, WarehouseTask } from "../types";
 import type { OperationsSlice, SliceCreator } from "./state";
+
+/** Цена из формы: не меньше нуля, с копейками, до предела; иначе — нет цены. */
+const cleanPrice = (price: number | null): number | null =>
+  price == null || !Number.isFinite(price) || price < 0
+    ? null
+    : Math.min(LIMITS.price.max, Math.round(price * 100) / 100);
+
+const cleanText = (v: string | undefined) => v?.trim().slice(0, 500) || undefined;
+
+/** Название и описание услуги: у своей имя в `custom`, у встроенной — в `names`. */
+function withText(
+  cur: ServiceSettings,
+  kind: ServiceKind,
+  name: string | undefined,
+  note: string | undefined,
+): ServiceSettings {
+  const notes = { ...cur.notes };
+  const n = cleanText(note);
+  if (n) notes[kind] = n;
+  else delete notes[kind];
+  const nm = cleanText(name)?.slice(0, 80);
+  if (kind.startsWith("custom:")) {
+    const custom = (cur.custom ?? []).map((c) => (c.kind === kind && nm ? { ...c, name: nm } : c));
+    return { ...cur, notes, custom };
+  }
+  const names = { ...cur.names };
+  if (nm) names[kind] = nm;
+  else delete names[kind];
+  return { ...cur, names, notes };
+}
 
 /**
  * Задания на операции и настройка услуг склада.
@@ -71,14 +101,17 @@ export const createOperationsSlice: SliceCreator<OperationsSlice> = (set) => ({
       serviceSettings: { ...s.serviceSettings, twoStageReceiving: on || undefined },
     })),
 
-  addCustomService: (name, unit) => {
+  addCustomService: ({ name, unit, price = null, note }) => {
     const kind = `custom:${uid("svc")}` as const;
-    set((s) => ({
-      serviceSettings: {
-        ...s.serviceSettings,
-        custom: [...(s.serviceSettings.custom ?? []), { kind, name: name.trim(), unit }],
-      },
-    }));
+    set((s) => {
+      const cur = s.serviceSettings;
+      const custom = [...(cur.custom ?? []), { kind, name: name.trim(), unit }];
+      const next = withText({ ...cur, custom }, kind, name, note);
+      const cost = cleanPrice(price);
+      return {
+        serviceSettings: cost == null ? next : withPrice(next, kind, cost, nowMs()),
+      };
+    });
     return kind;
   },
 
@@ -97,49 +130,26 @@ export const createOperationsSlice: SliceCreator<OperationsSlice> = (set) => ({
       return { serviceSettings: { ...s.serviceSettings, custom: [...list, service] } };
     }),
 
-  updateService: (kind, { name, note, unit }) =>
+  updateService: (kind, { name, note, unit, price }) =>
     set((s) => {
-      const cur = s.serviceSettings;
-      const clean = (v: string | undefined) => v?.trim().slice(0, 500) || undefined;
-      const notes = { ...cur.notes };
-      const n = clean(note);
-      if (n) notes[kind] = n;
-      else delete notes[kind];
-      if (kind.startsWith("custom:")) {
-        const nm = clean(name)?.slice(0, 80);
-        return {
-          serviceSettings: {
-            ...cur,
-            notes,
-            // Единицу меняют только у своей услуги: встроенные считаются
-            // в своей единице (хранение — сутки места), и отчёт разъехался бы.
-            custom: (cur.custom ?? []).map((c) =>
-              c.kind === kind
-                ? {
-                    ...c,
-                    ...(nm ? { name: nm } : {}),
-                    ...(unit && !customUnitLocked(s.tasks, kind) ? { unit } : {}),
-                  }
-                : c,
-            ),
-          },
-        };
-      }
-      const names = { ...cur.names };
-      const nm = clean(name)?.slice(0, 80);
-      if (nm) names[kind] = nm;
-      else delete names[kind];
-      return { serviceSettings: { ...cur, names, notes } };
+      const now = nowMs();
+      let next = withText(s.serviceSettings, kind, name, note);
+      const spec = serviceSpec(kind, next);
+      const was = next.prices?.[kind] ?? null;
+      const cost = price === undefined ? was : cleanPrice(price);
+      if (unit && spec && !spec.auto && unit !== spec.unit) {
+        next = withUnit(next, kind, unit, cost, now);
+      } else if (cost !== was) next = withPrice(next, kind, cost, now);
+      // Цена у выключенной услуги — тупик: ввод цены её включает, как в строке.
+      if (cost != null && cost !== was && !isServiceOn(next, kind))
+        next = withEnabled(next, kind, true, now);
+      return { serviceSettings: next };
     }),
 
   // Новая цена — с этой минуты: прошлые операции считаются по своей
   // (`servicePrices.ts`, пункт 2.9).
   setServicePrice: (kind, price) =>
-    set((s) => {
-      const next =
-        price == null || !Number.isFinite(price) || price < 0
-          ? null
-          : Math.min(LIMITS.price.max, Math.round(price * 100) / 100);
-      return { serviceSettings: withPrice(s.serviceSettings, kind, next, nowMs()) };
-    }),
+    set((s) => ({
+      serviceSettings: withPrice(s.serviceSettings, kind, cleanPrice(price), nowMs()),
+    })),
 });

@@ -1054,13 +1054,22 @@ export interface OperationsSlice {
   setTwoStageReceiving: (on: boolean) => void;
   /** Цена за единицу; `null` стирает цену. */
   setServicePrice: (kind: ServiceKind, price: number | null) => void;
-  /** Название и описание услуги. Пустое название — подпись по умолчанию. */
+  /**
+   * Сохранить услугу: название (пустое — подпись по умолчанию), описание,
+   * цена и за что платят. Прошлые отчёты не меняются: цена и единица —
+   * с этой минуты. У услуг, что считает система, единица своя и не меняется.
+   */
   updateService: (
     kind: ServiceKind,
-    patch: { name?: string; note?: string; unit?: ServiceUnit },
+    patch: { name?: string; note?: string; unit?: ServiceUnit; price?: number | null },
   ) => void;
   /** Своя услуга склада. Возвращает её вид (`custom:…`). */
-  addCustomService: (name: string, unit: ServiceUnit) => CustomServiceKind;
+  addCustomService: (input: {
+    name: string;
+    unit: ServiceUnit;
+    price?: number | null;
+    note?: string;
+  }) => CustomServiceKind;
   /**
    * Убрать свою услугу из каталога. Задания по ней остаются в истории — счёт
    * за прошлый месяц не должен меняться от того, что услугу больше не продают.

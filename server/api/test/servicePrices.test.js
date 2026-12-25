@@ -354,3 +354,68 @@ test("копия: история включения — из базы, друг�
   assert.deepEqual(same.enabledLog.photo, [{ from: 0, on: false }]);
   assert.equal(comparePrices(offWas, same, NOW).ok, true);
 });
+
+// Единица услуги («за что» платят) — то же правило (Кирилл 8.12).
+const own = { kind: "custom:a", name: "Своя", unit: "unit" };
+const unitWas = { enabled: {}, prices: {}, custom: [own] };
+const withLog = (kind, log, s = unitWas) => ({ ...s, unitLog: { [kind]: log } });
+
+test("единица: с этой минуты — можно и в журнал; задним числом — нельзя", async () => {
+  for (const kind of ["custom:a", "photo"]) {
+    const next = withLog(kind, [{ from: NOW, unit: "box" }]);
+    const r = comparePrices(unitWas, next, NOW);
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.units, [{ kind, was: kind === "photo" ? null : "unit", is: "box" }]);
+    const back = withLog(kind, [{ from: MONTH_AGO, unit: "box" }]);
+    assert.equal(comparePrices(unitWas, back, NOW).ok, false);
+    // Стереть записанную историю тоже нельзя.
+    assert.equal(comparePrices(back, unitWas, NOW).ok, false);
+  }
+  const { c, audit } = db(unitWas);
+  assert.equal(
+    await checkPrices(c, log, [row(withLog("photo", [{ from: NOW, unit: "box" }]))], NOW),
+    true,
+  );
+  assert.equal(audit.length, 1);
+  assert.ok(audit[0].includes("service.unit"));
+});
+
+test("единицу своей услуги без истории не переписать; новая и удалённая — не мешают", () => {
+  const swapped = { ...unitWas, custom: [{ ...own, unit: "pallet" }] };
+  assert.equal(comparePrices(unitWas, swapped, NOW).ok, false);
+  assert.equal(comparePrices({ enabled: {}, prices: {} }, unitWas, NOW).ok, true);
+  assert.equal(comparePrices(unitWas, { ...unitWas, custom: [] }, NOW).ok, true);
+});
+
+test("история единиц: будущее, чужая единица, битая форма — отказ", () => {
+  const bad = [
+    [{ from: NOW + DAY, unit: "box" }],
+    [{ from: NOW, unit: "километр" }],
+    [{ from: "вчера", unit: "box" }],
+    [
+      { from: NOW, unit: "box" },
+      { from: NOW, unit: "unit" },
+    ],
+    "box",
+  ];
+  for (const l of bad) assert.equal(comparePrices(unitWas, withLog("photo", l), NOW).ok, false);
+  assert.equal(comparePrices(unitWas, { ...unitWas, unitLog: [] }, NOW).ok, false);
+});
+
+test("копия: прошлое единиц — из базы, единица из файла — с момента загрузки", () => {
+  const stored = withLog("photo", [{ from: MONTH_AGO, unit: "box" }]);
+  // В файле: фото ещё в единице каталога, своя услуга «с начала» в паллетах.
+  const file = { ...unitWas, custom: [{ ...own, unit: "pallet" }] };
+  const out = restoredPrices(stored, file, NOW);
+  assert.deepEqual(out.custom, [own]);
+  assert.deepEqual(out.unitLog, {
+    photo: [
+      { from: MONTH_AGO, unit: "box" },
+      { from: NOW, unit: null },
+    ],
+    "custom:a": [{ from: NOW, unit: "pallet" }],
+  });
+  assert.equal(comparePrices(stored, out, NOW).ok, true);
+  const same = restoredPrices(stored, stored, NOW);
+  assert.deepEqual(same.unitLog, stored.unitLog);
+});

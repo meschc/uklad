@@ -2,6 +2,7 @@ import { useEditor } from "@/lib/store";
 import { useServiceName } from "./useServiceName";
 import { formatAddress } from "@/lib/address";
 import { orderLabelCode } from "@/lib/packing";
+import { serviceSpec } from "@/lib/operations";
 import {
   AUDIT_KINDS,
   DESK_KINDS,
@@ -130,6 +131,13 @@ export function useEntryText() {
       // Смена цены услуги (пункт 2.9): с какой на какую, «—» — цены не было.
       const price = (v: unknown) => (typeof v === "number" ? `${v} ₽` : "—");
       return `${svcName(e.target as ServiceKind)}: ${price(d.was)} → ${price(d.is)}`;
+    }
+    if (e.kind === "service.unit" && e.target) {
+      // Сервер каталога не знает: `null` — единица услуги по умолчанию.
+      const kind = e.target as ServiceKind;
+      const per = (v: unknown) =>
+        t(`ops.unit.${typeof v === "string" ? v : (serviceSpec(kind)?.unit ?? "unit")}` as MsgKey);
+      return `${svcName(kind)}: ${per(d.was)} → ${per(d.is)}`;
     }
     if (e.kind.startsWith("product.")) {
       const ids = idList(d.ids);
