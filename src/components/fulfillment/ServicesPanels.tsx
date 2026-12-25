@@ -56,7 +56,6 @@ export function ServicesPanel() {
   const [editing, setEditing] = useState<ServiceKind | null>(null);
   // Без начальной сортировки: порядок каталога — порядок работы склада.
   const svcTable = useDataTable(allServices(settings), [
-    { id: "name", value: (s) => svcName(s.kind) },
     { id: "price", value: (s) => settings.prices?.[s.kind] },
   ]);
   const removeService = (kind: CustomServiceKind) => {
@@ -104,9 +103,7 @@ export function ServicesPanel() {
           Строка открывает правку услуги; флажок, цена и кнопки — свои. */}
       <Table>
         <TableHeader>
-          <SortTh table={svcTable.table} id="name">
-            {t("ops.services.col.name")}
-          </SortTh>
+          <Th>{t("ops.services.col.name")}</Th>
           <SortTh table={svcTable.table} id="price" align="right">
             {t("ops.services.col.price")}
           </SortTh>
@@ -348,7 +345,6 @@ export function ReportPanel({ onOpenServices }: { onOpenServices?: () => void } 
     };
   }, [log, settings, range, partnerId]);
   const repTable = useDataTable(report.rows, [
-    { id: "service", value: (r) => svcName(r.kind) },
     { id: "qty", value: (r) => r.qty },
     { id: "price", value: (r) => r.price },
     { id: "sum", value: (r) => r.sum },
@@ -409,9 +405,7 @@ export function ReportPanel({ onOpenServices }: { onOpenServices?: () => void } 
       ) : (
         <Table fill>
           <TableHeader>
-            <SortTh table={repTable.table} id="service">
-              {t("ops.report.service")}
-            </SortTh>
+            <Th>{t("ops.report.service")}</Th>
             <SortTh table={repTable.table} id="qty" align="right">
               {t("ops.report.qty")}
             </SortTh>

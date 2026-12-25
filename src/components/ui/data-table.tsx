@@ -38,6 +38,14 @@ export interface TableFacet {
   options: { value: string; label: string }[];
 }
 
+type CellRow = { getValue: (id: string) => unknown };
+
+const byRu = new Intl.Collator("ru", { numeric: true, sensitivity: "base" });
+
+/** Числа — как числа, слова — по русскому алфавиту («ё» рядом с «е»). */
+const compareValues = (a: unknown, b: unknown): number =>
+  typeof a === "number" && typeof b === "number" ? a - b : byRu.compare(String(a), String(b));
+
 export function useDataTable<T>(
   data: T[],
   columns: DataColumn<T>[],
@@ -67,8 +75,9 @@ export function useDataTable<T>(
       id: c.id,
       accessorFn: (row: T) => c.value(row) ?? undefined,
       sortUndefined: "last" as const,
-      filterFn: (row: { getValue: (id: string) => unknown }, id: string, v: string) =>
-        String(row.getValue(id) ?? "") === v,
+      sortingFn: (a: CellRow, b: CellRow, id: string) =>
+        compareValues(a.getValue(id), b.getValue(id)),
+      filterFn: (row: CellRow, id: string, v: string) => String(row.getValue(id) ?? "") === v,
     })),
     state: {
       sorting,
@@ -76,6 +85,9 @@ export function useDataTable<T>(
       columnFilters: Object.entries(filters).map(([id, value]) => ({ id, value })),
     },
     onSortingChange: setSorting,
+    // Первое нажатие — всегда по возрастанию: иначе TanStack числа начинал с
+    // убывания, а слова — с возрастания, и стрелка вела себя по-разному.
+    sortDescFirst: false,
     onGlobalFilterChange: setQuery,
     globalFilterFn: (row, _id, q: string) => {
       const needle = q.trim().toLowerCase();
@@ -184,12 +196,13 @@ export function SortTh<T>({
   desktop?: boolean;
 }) {
   const col = table.getColumn(id);
-  const toggle = col?.getToggleSortingHandler();
   return (
     <Th
       align={align}
       desktop={desktop}
-      sort={{ dir: col?.getIsSorted() ?? false, onToggle: () => toggle?.(undefined) }}
+      // Не `getToggleSortingHandler()`: он ждёт событие мыши и без него падал,
+      // и стрелки были во всех таблицах, а не сортировала ни одна (Кирилл 8.12).
+      sort={{ dir: col?.getIsSorted() ?? false, onToggle: () => col?.toggleSorting() }}
     >
       {children}
     </Th>

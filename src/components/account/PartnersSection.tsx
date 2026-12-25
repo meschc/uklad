@@ -4,6 +4,7 @@ import { Plus, Store } from "lucide-react";
 import { useEditor } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+import { SortTh, useDataTable } from "@/components/ui/data-table";
 import { Table, TableHeader, Td, Th, Tr } from "@/components/ui/table";
 import { PartnerCard } from "./PartnerCard";
 import { FloatingAction } from "@/components/ui/floating-action";
@@ -21,6 +22,13 @@ export function PartnersSection({ readOnly = false }: { readOnly?: boolean }) {
   const t = useT();
 
   const list = partners ?? [];
+  const goods = new Map<string, number>();
+  for (const { partnerId } of products)
+    if (partnerId) goods.set(partnerId, (goods.get(partnerId) ?? 0) + 1);
+  const table = useDataTable(list, [
+    { id: "name", value: (p) => p.name },
+    { id: "goods", value: (p) => goods.get(p.id) ?? 0 },
+  ]);
   const open = list.find((p) => p.id === openId) ?? null;
 
   return (
@@ -53,14 +61,18 @@ export function PartnersSection({ readOnly = false }: { readOnly?: boolean }) {
         // для чтения, правка в карточке партнёра (Кирилл 12 ноя).
         <Table>
           <TableHeader>
-            <Th>{t("partners.col.name")}</Th>
+            <SortTh table={table.table} id="name">
+              {t("partners.col.name")}
+            </SortTh>
             <Th>{t("partners.col.contact")}</Th>
             <Th>{t("partners.col.person")}</Th>
             <Th>{t("partners.phone")}</Th>
-            <Th num>{t("partners.col.goods")}</Th>
+            <SortTh table={table.table} id="goods" align="right">
+              {t("partners.col.goods")}
+            </SortTh>
           </TableHeader>
           <tbody>
-            {list.map((p) => (
+            {table.rows.map((p) => (
               <Tr key={p.id} onOpen={() => setOpenId(p.id)}>
                 <Td stack="title" strong>
                   <button
@@ -79,7 +91,7 @@ export function PartnersSection({ readOnly = false }: { readOnly?: boolean }) {
                   {p.phone || "—"}
                 </Td>
                 <Td num data-label={t("partners.col.goods")}>
-                  {products.filter((x) => x.partnerId === p.id).length}
+                  {goods.get(p.id) ?? 0}
                 </Td>
               </Tr>
             ))}

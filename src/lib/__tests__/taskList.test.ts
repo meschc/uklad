@@ -95,6 +95,22 @@ describe("единый список заданий", () => {
     expect(chipCount(empty, "done", NOW)).toBe(0);
   });
 
+  it("порядок: ближайший срок, потом новые сверху", () => {
+    const rows = taskListRows(
+      input(
+        [req({ note: "Поздно", truckDate: NOW + 2 * DAY }), req({ note: "Скоро", truckDate: NOW })],
+        [work({ id: "старая", createdAt: NOW - 9 * DAY }), work({ id: "новая", createdAt: NOW })],
+      ),
+      NOW,
+    );
+    expect(rows.map((r) => (r.process === "work" ? r.key : r.label))).toEqual([
+      "Скоро",
+      "Поздно",
+      "новая",
+      "старая",
+    ]);
+  });
+
   it("дни машин сборки попадают в строку для календаря", () => {
     const rows = taskListRows(input([req({ truckDate: NOW + DAY })], []), NOW);
     expect(rows[0]?.days).toHaveLength(1);
