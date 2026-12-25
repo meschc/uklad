@@ -200,6 +200,28 @@ const REASON_KEYS: Record<string, MsgKey> = {
   "task:closed": "ws.opTaskClosed",
 };
 
+/**
+ * Вход сервер не подтвердил (бейдж истёк без связи, за столом уже другой): эта
+ * работа с товаром ушла в «Спорное» (`deskRejected.js`, тот же список).
+ */
+export const UNVERIFIED_KINDS: readonly DeskOpKind[] = [
+  "pick_unit",
+  "pack_done",
+  "recv_unit",
+  "recv_place",
+  "sort_place",
+  "inv_count",
+  "inv_cell",
+  "pick_undo",
+  "pick_missing",
+  "recv_undo",
+  "pack_merge",
+  "pack_move",
+  "cancel_putback",
+  "ship_run",
+];
+const UNVERIFIED_REASONS = ["nobody", "not_present", "backdated", "time"];
+
 const areaOf = (kind: DeskOpKind): string | null =>
   kind.startsWith("pick_")
     ? "pick"
@@ -220,6 +242,8 @@ const areaOf = (kind: DeskOpKind): string | null =>
  * `reasons[i]` — причина операции `kinds[i]`.
  */
 export function flagReasonKey(kinds: DeskOpKind[], reasons: string[]): MsgKey | undefined {
+  if (kinds.some((k, i) => UNVERIFIED_KINDS.includes(k) && UNVERIFIED_REASONS.includes(reasons[i])))
+    return "ws.opUnverified";
   for (let i = 0; i < kinds.length; i++) {
     const area = areaOf(kinds[i]);
     const key = area ? REASON_KEYS[`${area}:${reasons[i]}`] : undefined;

@@ -1,12 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { messages } from "../../i18n";
-import { flagReasonKey } from "../opQueue";
+import { createRequire } from "node:module";
+import { flagReasonKey, UNVERIFIED_KINDS } from "../opQueue";
 
 /**
  * Отказ сервера на столе должен говорить, почему не вышло и что делать
  * (правило Кирилла 21.11), а не только «позовите старшего».
  */
 describe("flagReasonKey", () => {
+  it("вход не подтверждён: говорим, что работа в «Спорном», и только про ту, что там", () => {
+    for (const reason of ["nobody", "not_present", "backdated", "time"]) {
+      expect(flagReasonKey(["pick_unit"], [reason])).toBe("ws.opUnverified");
+      expect(flagReasonKey(["shift_mark"], [reason])).toBeUndefined();
+    }
+    // Список тот же, что у сервера: иначе экран обещал бы то, чего нет.
+    const server = createRequire(import.meta.url)(
+      "../../../../server/api/src/cabinet/deskRejected.js",
+    ) as { UNVERIFIED_KINDS: Set<string> };
+    expect([...UNVERIFIED_KINDS].sort()).toEqual([...server.UNVERIFIED_KINDS].sort());
+  });
+
   it("двое на одной штуке: сборка, упаковка, приёмка, рейс, работа — своя причина", () => {
     expect(flagReasonKey(["pick_unit"], ["stock"])).toBe("ws.opPickStock");
     expect(flagReasonKey(["pack_done"], ["stock"])).toBe("ws.opPackStock");

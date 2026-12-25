@@ -49,6 +49,30 @@ const FACT_REASONS = new Set([
   "mark_key",
 ]);
 
+/**
+ * Вход не подтверждён: бейдж истёк, пока стол был без связи, за столом уже
+ * другой, прошли сутки или спешат часы стола. Кто работал, сервер не знает,
+ * поэтому в учёт и на чьё-то имя работа не ложится, но и не пропадает.
+ */
+const UNVERIFIED_REASONS = new Set(["nobody", "not_present", "backdated", "time"]);
+/** Что из такой работы несут старшему: всё, где товар двигали руками. */
+const UNVERIFIED_KINDS = new Set([
+  ...PHYSICAL,
+  "pick_undo",
+  "pick_missing",
+  "recv_undo",
+  "pack_merge",
+  "pack_move",
+  "cancel_putback",
+  "ship_run",
+]);
+/** Кто завёл такое спорное: стол, а не сотрудник. */
+const DESK = "desk";
+/** Строк на стол: дальше работа копится одной строкой «прочее». */
+const MAX_DESK_ROWS = 50;
+const MAX_QTY = 100_000;
+const MAX_BACK_MS = 30 * 24 * 60 * 60 * 1000;
+
 /** Сверх стольких открытых на склад и стольких за пачку — не заводим. */
 const MAX_OPEN = 200;
 const MAX_PER_BATCH = 5;
@@ -57,11 +81,10 @@ const str = (v) => (typeof v === "string" ? v.slice(0, 100) : undefined);
 const list = (v) => (Array.isArray(v) ? v : []);
 
 /**
- * Спорное по отказу или `null`, если эта операция не о факте. Ссылки —
- * только на то, что есть на этом складе: чужой или выдуманный id не кладём.
+ * Что сделали руками: сколько, какой товар и тара. Ссылки — только на то, что
+ * есть на этом складе: чужой или выдуманный id не кладём.
  */
-function rejectedDispute(op, reason, staffRef, state = {}, now = Date.now()) {
-  if (!PHYSICAL.has(op.kind) || !FACT_REASONS.has(reason) || !staffRef) return null;
+function factOf(op, state) {
   const b = op.body ?? {};
   // Пересчёт несёт найденное строками: сколько штук и какой товар — из них.
   const lines = list(b.lines).filter((l) => l && Number(l.qty) > 0);
@@ -72,16 +95,7 @@ function rejectedDispute(op, reason, staffRef, state = {}, now = Date.now()) {
       : Number.isFinite(Number(b.qty)) && Number(b.qty) > 0
         ? Math.floor(Number(b.qty))
         : 1;
-  const at = Number(b.at);
-  const out = {
-    id: `rej-${String(op.key).slice(0, 90)}`,
-    kind: "op_rejected",
-    opKind: op.kind,
-    opReason: reason,
-    qty,
-    raisedBy: staffRef,
-    raisedAt: Number.isFinite(at) ? at : now,
-  };
+  const out = { qty };
   const products = new Set(list(state.products).map((p) => p && p.id));
   const boxes = new Set(list(state.boxes).map((x) => x && x.id));
   const codes = new Set(
@@ -99,6 +113,25 @@ function rejectedDispute(op, reason, staffRef, state = {}, now = Date.now()) {
   return out;
 }
 
+const disputeId = (op) => `rej-${String(op.key).slice(0, 90)}`;
+
+/** Спорное по отказу или `null`, если эта операция не о факте. */
+function rejectedDispute(op, reason, staffRef, state = {}, now = Date.now()) {
+  if (!PHYSICAL.has(op.kind) || !FACT_REASONS.has(reason) || !staffRef) return null;
+  const at = Number(op.body?.at);
+  const { qty, ...refs } = factOf(op, state);
+  return {
+    id: disputeId(op),
+    kind: "op_rejected",
+    opKind: op.kind,
+    opReason: reason,
+    qty,
+    raisedBy: staffRef,
+    raisedAt: Number.isFinite(at) ? at : now,
+    ...refs,
+  };
+}
+
 /**
  * Дописать спорное в снимок, если его ещё нет и не упёрлись в потолок.
  * `batch` — сколько уже завели этой пачкой (считает вызывающий).
@@ -109,10 +142,89 @@ function withRejected(state, op, reason, staffRef, now, batch = 0) {
   if (!d) return state;
   const all = list(state.disputes);
   if (all.some((x) => x && x.id === d.id)) return state;
-  const open = all.filter((x) => x && x.kind === "op_rejected" && !x.resolution).length;
+  // Строки непризнанных столов сюда не считаются: у них свой потолок, и
+  // чужой стол не займёт место обычных отказов.
+  const open = all.filter(
+    (x) => x && x.kind === "op_rejected" && !x.resolution && x.raisedBy !== DESK,
+  ).length;
   // Сверх потолка отказ остаётся строкой журнала операций стола (`desk_ops`).
   if (open >= MAX_OPEN) return state;
   return { ...state, disputes: [...all, d] };
 }
 
-module.exports = { rejectedDispute, withRejected, PHYSICAL, FACT_REASONS, MAX_OPEN, MAX_PER_BATCH };
+/**
+ * Работа без подтверждённого входа — в «Спорное» с временем и устройством.
+ * Имя, которое назвал стол, пишется отдельно (`claimedBy`): это слова стола,
+ * а не вход по бейджу.
+ *
+ * За часы без связи сканов бывает сотни, поэтому одинаковая работа одного
+ * стола копится в одной открытой строке (`qty` растёт). Сверх потолка строк
+ * она копится одной строкой «прочее»: число не теряется никогда. Решённая
+ * строка не растёт — после решения старшего заводится новая.
+ */
+function withUnverified(state, op, reason, device, now) {
+  if (!UNVERIFIED_KINDS.has(op.kind) || !UNVERIFIED_REASONS.has(reason)) return state;
+  const b = op.body ?? {};
+  const fact = factOf(op, state);
+  if (op.kind === "ship_run") {
+    const units = list(b.units).filter((u) => typeof u === "string");
+    fact.qty = Math.max(1, units.length);
+    if (units.length === 1 && known(state, units[0])) fact.toteCode = units[0];
+  }
+  const qty = Math.min(fact.qty, MAX_QTY);
+  const at = Number(b.at);
+  const row = {
+    kind: "op_rejected",
+    opKind: op.kind,
+    opReason: reason,
+    raisedBy: DESK,
+    // Часы стола могут врать: будущее и давнее заменяем временем приёма.
+    raisedAt: at <= now && at > now - MAX_BACK_MS ? at : now,
+    ...(typeof device === "string" && device ? { deskRef: device } : {}),
+    ...(list(state.warehouse?.staff).some((m) => m && m.id === b.staffId)
+      ? { claimedBy: b.staffId }
+      : {}),
+    ...(fact.productId ? { productId: fact.productId } : {}),
+    ...(fact.boxId ? { boxId: fact.boxId } : {}),
+    ...(fact.toteCode ? { toteCode: fact.toteCode } : {}),
+  };
+  const all = list(state.disputes);
+  const mine = all.filter(
+    (x) => x && x.raisedBy === DESK && !x.resolution && x.deskRef === row.deskRef,
+  );
+  const same = ["opKind", "opReason", "claimedBy", "productId", "boxId", "toteCode"];
+  let into = mine.find((x) => same.every((k) => x[k] === row[k]));
+  let fresh = row;
+  if (!into && mine.length >= MAX_DESK_ROWS) {
+    into = mine.find((x) => x.opKind === "other");
+    fresh = { kind: row.kind, opKind: "other", opReason: reason, raisedBy: DESK };
+    fresh.raisedAt = row.raisedAt;
+    if (row.deskRef) fresh.deskRef = row.deskRef;
+  }
+  if (into) {
+    const grown = {
+      ...into,
+      qty: Math.min(into.qty + qty, MAX_QTY),
+      raisedAt: Math.min(into.raisedAt, row.raisedAt),
+    };
+    return { ...state, disputes: all.map((x) => (x === into ? grown : x)) };
+  }
+  return { ...state, disputes: [...all, { id: disputeId(op), ...fresh, qty }] };
+}
+
+/** Код места, которое есть на складе. */
+const known = (state, code) =>
+  list(state.boxes).some((x) => x && x.barcode === code) ||
+  list(state.outboundBoxes).some((x) => x && x.code === code);
+
+module.exports = {
+  rejectedDispute,
+  withRejected,
+  withUnverified,
+  PHYSICAL,
+  FACT_REASONS,
+  UNVERIFIED_KINDS,
+  MAX_OPEN,
+  MAX_PER_BATCH,
+  MAX_DESK_ROWS,
+};

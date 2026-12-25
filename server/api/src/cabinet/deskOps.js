@@ -22,7 +22,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 
 const { applyPackEvent, applyPackDone } = require("./deskPack");
-const { withRejected } = require("./deskRejected");
+const { withRejected, withUnverified } = require("./deskRejected");
 const { applyToteMerge, applyToteMove } = require("./deskMerge");
 const {
   applyPickUnit,
@@ -246,6 +246,17 @@ function applyDeskOps(data, ops, who, now, received = new Map(), verify = null) 
       rejectedHere += 1;
     }
   };
+  // Вход не подтверждён: товар в руках уже переложен, а записать работу не на
+  // кого. Не проводим и не теряем — в «Спорное» от имени стола.
+  const flagUnverified = (op, reason) => {
+    flag(op, reason);
+    if (typeof op.body.eventId !== "string" || !ID_RE.test(op.body.eventId)) return;
+    const next = withUnverified(state, op, reason, who.device, now);
+    if (next !== state) {
+      state = next;
+      changed = true;
+    }
+  };
   const lastMark = (ref) =>
     events.reduce(
       (m, e) =>
@@ -264,11 +275,11 @@ function applyDeskOps(data, ops, who, now, received = new Map(), verify = null) 
     const shift = claimed ? shifts.find((x) => x.ref === claimed) : shifts[0];
     staffRef = shift?.ref ?? null;
     if (body.at > now + MAX_AHEAD_MS || body.at < now - MAX_AGE_MS) {
-      flag(op, "time");
+      flagUnverified(op, "time");
       continue;
     }
     if (!staffRef) {
-      flag(op, shifts.length === 0 ? "nobody" : "not_present");
+      flagUnverified(op, shifts.length === 0 ? "nobody" : "not_present");
       continue;
     }
     if (typeof body.eventId !== "string" || !ID_RE.test(body.eventId)) {
@@ -278,7 +289,7 @@ function applyDeskOps(data, ops, who, now, received = new Map(), verify = null) 
     if (WORK.has(op.kind)) {
       // Упаковка, сборка и приёмка — только за время, пока человек стоит за столом.
       if (body.at < shift.from - SKEW_MS || body.at > shift.to + SKEW_MS) {
-        flag(op, "backdated");
+        flagUnverified(op, "backdated");
         continue;
       }
       // Решение старшего — только от того, кто за столом сейчас: младший не
@@ -458,6 +469,7 @@ function applyAtPlace(place, base, fresh, who, now, received, verify) {
   const atDesk = {
     ...who,
     station: place.station ?? null,
+    device: place.device ?? null,
     staff: here(who.staff) ? who.staff : null,
     prev: here(who.prev) ? who.prev : null,
   };

@@ -15,7 +15,7 @@ import {
   resolutionsFor,
 } from "@/lib/disputes";
 import type { Dispute, DisputeKind, DisputeResolution } from "@/lib/types";
-import { kindKey, fmtAt as fmt } from "./disputeLabels";
+import { foundBy, kindKey, fmtAt as fmt } from "./disputeLabels";
 import { DisputesDone } from "./DisputesDone";
 import { CancelledLooseTable } from "./CancelledLooseTable";
 import { cancelledLoose } from "@/lib/cancelledLoose";
@@ -131,13 +131,15 @@ export function DisputesScreen({
   const nameOf = (id?: string) => products.find((p) => p.id === id)?.name ?? "—";
   const who = (id: string) =>
     id === "manager" ? t("disputes.manager") : (staff.find((m) => m.id === id)?.name ?? "—");
+  const devices = useEditor((s) => s.devices);
+  const finder = (d: Dispute) => foundBy(d, who, devices, t);
   const q = query.trim().toLowerCase();
   const shown = disputes.filter(
     (d) =>
       (!kinds || kinds.includes(d.kind)) &&
       (!q ||
         nameOf(d.productId).toLowerCase().includes(q) ||
-        who(d.raisedBy).toLowerCase().includes(q) ||
+        finder(d).toLowerCase().includes(q) ||
         (d.toteCode ?? "").toLowerCase().includes(q)),
   );
   const open = shown.filter((d) => !d.resolution);
@@ -199,7 +201,7 @@ export function DisputesScreen({
                 <Line
                   d={d}
                   name={nameOf(d.productId)}
-                  who={who(d.raisedBy)}
+                  who={finder(d)}
                   askedBy={d.writeOffRequest && who(d.writeOffRequest.by)}
                 />
                 <Td>
@@ -353,13 +355,13 @@ export function DisputesScreen({
       {resolve.error && <FormError>{t(resolve.error)}</FormError>}
 
       {show === "done" ? (
-        <DisputesDone items={done} nameOf={nameOf} who={who} />
+        <DisputesDone items={done} nameOf={nameOf} who={who} finder={finder} />
       ) : (
         show === "both" &&
         done.length > 0 && (
           <section className="mt-10 flex flex-col gap-2">
             <h2 className="text-base font-semibold">{t("disputes.done")}</h2>
-            <DisputesDone items={done} nameOf={nameOf} who={who} />
+            <DisputesDone items={done} nameOf={nameOf} who={who} finder={finder} />
           </section>
         )
       )}
@@ -446,4 +448,13 @@ const REJECTED_OP: Record<string, MsgKey> = {
   sort_place: "disputes.rejected.sort_place",
   inv_count: "disputes.rejected.inv_count",
   inv_cell: "disputes.rejected.inv_count",
+  // Без подтверждённого входа (`UNVERIFIED_KINDS`).
+  pick_undo: "disputes.rejected.pick_undo",
+  pick_missing: "disputes.rejected.pick_missing",
+  recv_undo: "disputes.rejected.recv_undo",
+  pack_merge: "disputes.rejected.pack_merge",
+  pack_move: "disputes.rejected.pack_move",
+  cancel_putback: "disputes.rejected.cancel_putback",
+  ship_run: "disputes.rejected.ship_run",
+  other: "disputes.rejected.other",
 };
