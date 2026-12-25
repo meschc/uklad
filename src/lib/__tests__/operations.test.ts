@@ -548,3 +548,102 @@ describe("упаковка заказа", () => {
     expect(log.filter((e) => e.kind === "packing").map((e) => e.qty)).toEqual([1]);
   });
 });
+
+describe("счёт не задваивается (Сломать Уклад 24.12)", () => {
+  const NOV30 = new Date(2026, 10, 30, 12).getTime();
+  const DEC2 = new Date(2026, 11, 2, 12).getTime();
+  const DEC1 = new Date(2026, 11, 1).getTime();
+  const NOV = { from: new Date(2026, 10, 1).getTime(), to: DEC1 - 1 };
+  const DEC = { from: DEC1, to: new Date(2027, 0, 1).getTime() - 1 };
+  const priced: ServiceSettings = {
+    enabled: {},
+    prices: { picking: 10, cargo_box: 50 },
+  };
+  const req = (over: Partial<FulfillmentRequest>): FulfillmentRequest => ({
+    id: "r",
+    productId: "p-a",
+    qty: 5,
+    status: "in_progress",
+    createdAt: NOV30 - 1000,
+    updatedAt: NOV30,
+    startedAt: NOV30 - 500,
+    ...over,
+  });
+
+  it("сборка на стыке месяцев: 3 штуки в ноябре, добор 2 в декабре — 5 штук один раз", () => {
+    const nov = operationLog(facts({ requests: [req({ pickedQty: 3 })] }));
+    // 30 ноября заявка ещё в работе: в ноябрьский счёт она не идёт.
+    expect(serviceReport(nov, priced, NOV).total).toBe(0);
+    const dec = operationLog(
+      facts({ requests: [req({ pickedQty: 5, status: "done", pickedAt: DEC2, updatedAt: DEC2 })] }),
+    );
+    expect(serviceReport(dec, priced, NOV).total).toBe(0);
+    expect(serviceReport(dec, priced, DEC).total).toBe(50);
+  });
+
+  it("отменённая после сборки остаётся в месяце сборки, правка её не переносит", () => {
+    const cancelled = req({ pickedQty: 2, status: "cancelled", updatedAt: DEC2 });
+    const log = operationLog(facts({ requests: [cancelled] }));
+    expect(serviceReport(log, priced, NOV).total).toBe(20);
+    expect(serviceReport(log, priced, DEC).total).toBe(0);
+  });
+
+  it("тару, принятую второй раз через месяц, считает дважды", () => {
+    const boxes = [{ id: "t", barcode: "UK-BOX-9", createdAt: 1, lines: [] }];
+    const base = { productId: "p-a", qty: 1, boxId: "t" };
+    const log = operationLog(
+      facts({
+        boxes,
+        receivingEvents: [
+          { ...base, id: "e1", timestamp: NOV30 },
+          { ...base, id: "e2", timestamp: NOV30 + 60_000 },
+          { ...base, id: "e3", timestamp: DEC2 },
+        ],
+      }),
+    );
+    expect(serviceReport(log, priced, NOV).total).toBe(50 + 0);
+    expect(serviceReport(log, priced, DEC).total).toBe(50);
+    expect(log.filter((e) => e.kind === "cargo_box")).toHaveLength(2);
+  });
+
+  it("одна поставка со сверкой в ту же тару за два дня — один короб", () => {
+    const boxes = [{ id: "t", barcode: "UK-BOX-9", createdAt: 1, lines: [] }];
+    const base = { productId: "p-a", qty: 1, boxId: "t" };
+    const log = operationLog(
+      facts({
+        boxes,
+        expectedShipments: [
+          {
+            id: "sup",
+            lines: [
+              { id: "l1", productId: "p-a", expectedQty: 2, receivedQty: 2 },
+              { id: "l2", productId: "p-a", expectedQty: 1, receivedQty: 1 },
+            ],
+          } as never,
+        ],
+        receivingEvents: [
+          { ...base, id: "e1", timestamp: NOV30, expectedShipmentLineId: "l1" },
+          { ...base, id: "e2", timestamp: DEC2, expectedShipmentLineId: "l2" },
+        ],
+      }),
+    );
+    expect(log.filter((e) => e.kind === "cargo_box")).toHaveLength(1);
+  });
+
+  it("убранная своя услуга остаётся в прошлом отчёте и уходит из заданий", () => {
+    const kind = "custom:svc-1" as const;
+    const settings: ServiceSettings = {
+      enabled: {},
+      prices: { [kind]: 30 },
+      custom: [{ kind, name: "Фото", unit: "unit", archivedAt: DEC2 }],
+    };
+    const log = operationLog(
+      facts({
+        tasks: [{ id: "t", kind, status: "done", qty: 2, createdAt: 1, doneAt: NOV30 }],
+      }),
+    );
+    expect(serviceReport(log, settings, NOV).total).toBe(60);
+    expect(customServiceName(settings, kind)).toBe("Фото");
+    expect(taskKinds(settings)).not.toContain(kind);
+  });
+});

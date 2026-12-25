@@ -206,6 +206,7 @@ export function ReportPanel({ onOpenServices }: { onOpenServices?: () => void } 
   const shipments = useWithArchive("shipments");
   const products = useEditor((s) => s.products);
   const outboundBoxes = useWithArchive("outboundBoxes");
+  const expectedShipments = useWithArchive("expectedShipments");
   const partners = useEditor((s) => s.warehouse.partners);
   const [period, setPeriod] = useState<Period>("30");
   // Свой период — календарём (Кирилл 13 ноя): счёт продавцу выставляют за
@@ -235,6 +236,7 @@ export function ReportPanel({ onOpenServices }: { onOpenServices?: () => void } 
           shipments,
           products,
           outboundBoxes,
+          expectedShipments,
         }),
         ...storage.entries,
       ].sort((a, b) => b.at - a.at),
@@ -247,6 +249,7 @@ export function ReportPanel({ onOpenServices }: { onOpenServices?: () => void } 
       shipments,
       products,
       outboundBoxes,
+      expectedShipments,
       storage.entries,
     ],
   );
