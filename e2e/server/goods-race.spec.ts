@@ -173,6 +173,14 @@ test("браузер прислал лишний товар: сервер не �
     json.snapshot.version -= 1;
     return route.fulfill({ response, json });
   });
+  // Пока старая страница уходит, на ней ещё что-то меняется (человек нажал на
+  // раздел): причина отказа не должна подмениться общей.
+  await boss.evaluate(() =>
+    window.addEventListener("pagehide", () => {
+      const items = [...document.querySelectorAll<HTMLElement>("nav button, nav a")];
+      items.find((b) => b.textContent?.includes("Журнал"))?.click();
+    }),
+  );
   await cancelOrder(boss, "Пермь");
   await expect(boss.getByText(/Сервер\sне\sпринял\sдвижение/)).toBeVisible({ timeout: 20_000 });
   await boss.waitForTimeout(6_000);
