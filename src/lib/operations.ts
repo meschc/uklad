@@ -327,10 +327,12 @@ export function operationLog(f: OperationFacts): OperationEntry[] {
   return out.sort((a, b) => b.at - a.at);
 }
 
-/** Календарный день по местному времени склада: ключ одной приёмки без сверки. */
+/** Ключ одной приёмки без сверки — сутки по Москве (UTC+3, без летнего времени):
+ *  у склада пока нет своего часового пояса, а от пояса браузера счёт зависеть
+ *  не должен. */
+const MSK_OFFSET_MS = 3 * 60 * 60 * 1000;
 function localDay(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  return new Date(ms + MSK_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 interface ReportRow {

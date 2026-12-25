@@ -606,6 +606,23 @@ describe("счёт не задваивается (Сломать Уклад 24.1
     expect(log.filter((e) => e.kind === "cargo_box")).toHaveLength(2);
   });
 
+  it("сутки приёмки — по Москве, а не по поясу браузера", () => {
+    const boxes = [{ id: "t", barcode: "UK-BOX-9", createdAt: 1, lines: [] }];
+    const base = { productId: "p-a", qty: 1, boxId: "t" };
+    // 23:30 и 00:30 по UTC — по Москве это 02:30 и 03:30 одних суток.
+    const late = Date.UTC(2026, 11, 1, 23, 30);
+    const log = operationLog(
+      facts({
+        boxes,
+        receivingEvents: [
+          { ...base, id: "e1", timestamp: late },
+          { ...base, id: "e2", timestamp: late + 60 * 60_000 },
+        ],
+      }),
+    );
+    expect(log.filter((e) => e.kind === "cargo_box")).toHaveLength(1);
+  });
+
   it("одна поставка со сверкой в ту же тару за два дня — один короб", () => {
     const boxes = [{ id: "t", barcode: "UK-BOX-9", createdAt: 1, lines: [] }];
     const base = { productId: "p-a", qty: 1, boxId: "t" };
