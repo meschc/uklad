@@ -22,9 +22,7 @@ import { href, routePath, type Page, type Route } from "./route";
  */
 
 const TITLES: Record<Page, Copy> = {
-  // «Витрина клиентов» читалась двусмысленно — чьих клиентов и кто кому
-  // витрина. Здесь названы оба адресата продукта прямо: селлер ищет склад на
-  // маркетплейсе, склад работает в WMS. Тот же текст стоит в шаблоне
+  // Заголовок первого экрана (Кирилл 25 дек): тот же текст стоит в шаблоне
   // `index.html` — он попадает в превью до того, как отработает предрендер.
   // С 21 окт на главной открывается страница для складов — заголовок её же.
   landing: c(
@@ -82,7 +80,7 @@ const DESCRIPTIONS: Record<Page, Copy> = {
   ),
   pricing: c(
     `Тарифы системы управления складом: Старт, Склад, Оператор и свой. От ${num(PLANS[0].monthly)} ₽ в месяц, ${freeMonthsTitle().toLowerCase()}, оплата помесячно, на полгода или год.`,
-    "Search and requests are free, with no commission. You pay for the floor plan, stock by cell and storage estimates. WMS plans for warehouses.",
+    `Warehouse management plans: Start, Warehouse, Operator and your own. From ₽${num(PLANS[0].monthly)} a month, ${OFFER.freeMonths} months free, paid monthly, half-yearly or yearly.`,
   ),
   contacts: c(
     "Почта, телефон и режим работы Уклада, реквизиты владельца сайта и форма для вопросов о складе, интеграции или переносе остатков.",

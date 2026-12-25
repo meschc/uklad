@@ -8,18 +8,18 @@
   <!-- /знак -->
 
   <!-- Лозунг: палитра витрины — текст токеном foreground, акцент токеном primary. -->
-  <g font-size="72" font-weight="600" letter-spacing="-2.4">
-    <text x="72" y="256" fill="#1B1E23">Фулфилмент,</text>
-    <text x="72" y="340" fill="#2563EB">который видно</text>
-    <text x="72" y="424" fill="#2563EB">насквозь</text>
+  <g font-size="62" font-weight="600" letter-spacing="-2.2">
+    <text x="72" y="262" fill="#1B1E23">Адаптивная система</text>
+    <text x="72" y="336" fill="#1B1E23">управления</text>
+    <text x="72" y="410" fill="#2563EB">складом</text>
   </g>
 
   <g fill="#5F6B7A" font-size="26">
-    <text x="72" y="500">Маркетплейс фулфилмент-складов и WMS,</text>
-    <text x="72" y="536">где селлер видит свой товар на плане склада.</text>
+    <text x="72" y="500">Хранение и учёт товара, сотрудники и задачи,</text>
+    <text x="72" y="536">связь с селлерами в одной системе.</text>
   </g>
 
-  <text x="72" y="586" fill="#5F6B7A" font-size="20" font-weight="500">FBO · FBS · DBS — прототип, данные витрины сгенерированы</text>
+  <text x="72" y="586" fill="#5F6B7A" font-size="20" font-weight="500">u-klad.ru</text>
 
   <!-- Мини-план: тот же приём, что и на первом экране сайта. -->
   <g transform="translate(700 150)">
