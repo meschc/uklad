@@ -339,7 +339,13 @@ function Row({ e, text }: { e: ActivityEntry; text: ReturnType<typeof useEntryTe
               {t(`journal.step.${e.step}`)}
             </span>
           )}
-          <span className={cn("font-medium", error && "text-destructive")}>
+          {/* Удаление — красным, как и кнопка «удалить»; у ошибки ещё и значок. */}
+          <span
+            className={cn(
+              "font-medium",
+              (error || e.kind.endsWith(".delete")) && "text-destructive",
+            )}
+          >
             {error && <AlertTriangle className="mr-1 inline size-3.5 align-[-2px]" />}
             {t(actionKey(e))}
           </span>

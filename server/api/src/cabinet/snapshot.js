@@ -297,11 +297,17 @@ function badChanges(b) {
   return invalidWork(assembleRecords(b.doc, b.upsert));
 }
 
-/** Живые товары компании: ref → склад и время правки (для журнала действий). */
+/**
+ * Живые товары компании: ref → склад и отпечаток карточки (для журнала
+ * действий). Не `updated_at`: время двигает и смена места в списке, а она
+ * случается у всех, кто ниже удалённого товара, — журнал писал «изменил ещё
+ * 232 товара», когда удалили один (Кирилл 8.12).
+ */
 async function liveProducts(c) {
   const { rows } = await c.query(
-    `SELECT ref, warehouse_ref AS w, updated_at::text AS t FROM uklad.products
-     WHERE org_id = uklad.current_org() AND deleted_at IS NULL`,
+    `SELECT p.ref, p.warehouse_ref AS w, md5(uklad.product_card(p)::text) AS card
+     FROM uklad.products p
+     WHERE p.org_id = uklad.current_org() AND p.deleted_at IS NULL`,
   );
   return new Map(rows.map((r) => [r.ref, r]));
 }
@@ -336,7 +342,7 @@ async function noteProducts(c, log, before, after) {
       // Перенос на другой склад виден обоим: новому — пришёл, прежнему — ушёл.
       add(r.w, "move_in", ref);
       add(was.w, "move_out", ref);
-    } else if (was.t !== r.t) add(r.w, "update", ref);
+    } else if (was.card !== r.card) add(r.w, "update", ref);
   }
   for (const [ref, r] of before) if (!after.has(ref)) add(r.w, "delete", ref);
   for (const { w, kind, refs } of by.values()) {

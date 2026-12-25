@@ -51,6 +51,7 @@ const DISPUTES = new Set([
   "inventory_short",
   "inventory_over",
 ]);
+const ONE = new Set(["product.create", "product.update", "product.delete"]);
 /** Движений правки в строке: остальное — «и ещё N». */
 const MOVES_SHOWN = 3;
 
@@ -92,7 +93,8 @@ export function useEntryText() {
   const ownerName = useEditor((s) => s.account.name.trim());
   const svcName = useServiceName();
 
-  const product = (id?: string) => (id && products.find((p) => p.id === id)?.name) || id;
+  const product = (id?: string, e?: ActivityEntry) =>
+    (id && (products.find((p) => p.id === id)?.name ?? e?.deletedNames?.[id])) || id;
   const unit = (id?: string) =>
     id &&
     (boxes.find((b) => b.id === id)?.barcode ?? pallets.find((p) => p.id === id)?.barcode ?? id);
@@ -102,13 +104,13 @@ export function useEntryText() {
     id && (requests.find((r) => r.id === id)?.externalId || orderLabelCode(id));
   const cell = (a?: CellAddress | null) => (a ? formatAddress(warehouse, a) : undefined);
 
-  const move = (m: JournalMove) => {
+  const move = (m: JournalMove, e: ActivityEntry) => {
     const [at, box] = m.kind === "box_at" ? m.ref.split("#") : [m.ref, undefined];
     const place =
       m.kind === "cell" || m.kind === "box_at" ? (cell(parseCell(at)) ?? at) : unit(m.ref);
     const delta = m.delta > 0 ? `+${m.delta}` : String(m.delta);
     const head = `${t(`journal.place.${m.kind}`)} ${place}${box ? ` (${unit(box)})` : ""}`;
-    return `${head}: ${product(m.productId)} ${delta}`;
+    return `${head}: ${product(m.productId, e)} ${delta}`;
   };
 
   const staffName = (ref: string) => staff.find((m) => m.id === ref)?.name ?? t("journal.nobody");
@@ -119,7 +121,7 @@ export function useEntryText() {
     if (e.kind === "stock.opening") {
       // Ввод начальных остатков: сколько штук и каких товаров.
       const ids = idList(d.ids);
-      const shown = ids.slice(0, MOVES_SHOWN).map((id) => product(id) ?? id);
+      const shown = ids.slice(0, MOVES_SHOWN).map((id) => product(id, e) ?? id);
       const rest = ids.length + count(d.more) - shown.length;
       if (rest > 0) shown.push(t("journal.moves.more", { n: rest }));
       return [t("journal.audit.openingQty", { qty: count(d.qty) }), ...shown].join(", ");
@@ -131,7 +133,7 @@ export function useEntryText() {
     }
     if (e.kind.startsWith("product.")) {
       const ids = idList(d.ids);
-      const shown = ids.slice(0, MOVES_SHOWN).map((id) => product(id) ?? id);
+      const shown = ids.slice(0, MOVES_SHOWN).map((id) => product(id, e) ?? id);
       const rest = Math.max(count(d.n), ids.length + count(d.more)) - shown.length;
       if (rest > 0) shown.push(t("journal.moves.more", { n: rest }));
       return shown.join(", ");
@@ -168,14 +170,14 @@ export function useEntryText() {
     what: (e: ActivityEntry): string => {
       if (e.source === "audit") return audit(e);
       if (e.moves) {
-        const shown = e.moves.slice(0, MOVES_SHOWN).map(move);
+        const shown = e.moves.slice(0, MOVES_SHOWN).map((m) => move(m, e));
         const rest = (e.movesTotal ?? e.moves.length) - shown.length;
         if (rest > 0) shown.push(t("journal.moves.more", { n: rest }));
         return shown.join(" · ");
       }
       const r = e.refs;
       if (!r) return "";
-      const name = product(r.productId);
+      const name = product(r.productId, e);
       const orderRef = r.orderId ?? r.requestId;
       const parts = [
         name && (r.qty && r.qty > 1 ? `${name} × ${r.qty}` : name),
@@ -199,6 +201,8 @@ export function useEntryText() {
 export function actionKey(e: ActivityEntry): MsgKey {
   if (e.source === "cabinet") return "journal.cabinetEdit";
   if (e.source === "audit") {
+    // Один товар — в единственном числе: «Удалил товар», а не «товары».
+    if (ONE.has(e.kind) && e.details?.n === 1) return `journal.audit.${e.kind}.one` as MsgKey;
     return AUDIT_KINDS.has(e.kind) ? (`journal.audit.${e.kind}` as MsgKey) : "journal.audit.other";
   }
   const type = e.refs?.type;
