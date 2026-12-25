@@ -1,7 +1,24 @@
 import { clamp } from "../utils";
-import type { Floor } from "../types";
+import type { CellAddress, Floor } from "../types";
 import type { FloorsSlice, SliceCreator } from "./state";
-import { FLOOR_MAX, cloneFloor, goodsAt, renumberFloors, resolveFloor } from "./helpers";
+import { FLOOR_MAX, askBeforeLosing, cloneFloor, renumberFloors, resolveFloor } from "./helpers";
+
+/**
+ * Этажи без удалённого. На него могли ссылаться связанные: у них своих модулей
+ * нет, и вместе с источником пропали бы их стеллажи, а товар на них остался бы
+ * без ячеек. План переходит к первому из них, остальные ссылаются на него.
+ */
+function withoutFloor(floors: readonly Floor[], id: string): Floor[] {
+  const gone = floors.find((f) => f.id === id);
+  const heir = floors.find((f) => f.aliasOf === id);
+  return floors
+    .filter((f) => f.id !== id)
+    .map((f) => {
+      if (!gone || !heir || f.aliasOf !== id) return f;
+      if (f.id !== heir.id) return { ...f, aliasOf: heir.id };
+      return { ...f, aliasOf: undefined, modules: gone.modules, rows: gone.rows };
+    });
+}
 
 /**
  * Этажи и тиражирование (ТЗ, разд. 3.5). Связанный этаж («алиас») зеркалит
@@ -59,7 +76,7 @@ export const createFloorsSlice: SliceCreator<FloorsSlice> = (set, get) => ({
     const doIt = () =>
       set((st) => {
         if (st.warehouse.floors.length <= 1) return {};
-        const floors = renumberFloors(st.warehouse.floors.filter((f) => f.id !== id));
+        const floors = renumberFloors(withoutFloor(st.warehouse.floors, id));
         return {
           warehouse: { ...st.warehouse, floors },
           activeFloorId: st.activeFloorId === id ? floors[0].id : st.activeFloorId,
@@ -67,20 +84,14 @@ export const createFloorsSlice: SliceCreator<FloorsSlice> = (set, get) => ({
           activeShelf: null,
         };
       });
-    const lost = goodsAt(s.placements, (a) => a.floorId === id);
-    if (lost.length) {
-      const n = s.warehouse.floors.findIndex((f) => f.id === id) + 1;
-      set({
-        pendingConflict: {
-          titleKey: "conflict.reason.deleteFloor",
-          titleVars: { n },
-          productIds: lost,
-          commit: doIt,
-        },
-      });
-      return;
-    }
-    doIt();
+    const n = s.warehouse.floors.findIndex((f) => f.id === id) + 1;
+    askBeforeLosing(
+      get,
+      set,
+      (a) => a.floorId === id,
+      { titleKey: "conflict.reason.deleteFloor", titleVars: { n } },
+      doIt,
+    );
   },
 
   moveFloor: (id, dir) =>
@@ -132,32 +143,66 @@ export const createFloorsSlice: SliceCreator<FloorsSlice> = (set, get) => ({
       };
     }),
 
-  toggleFloorLink: (id) =>
-    set((s) => {
-      const floors = s.warehouse.floors;
-      const idx = floors.findIndex((f) => f.id === id);
-      if (idx <= 0) return {}; // первый этаж — сам «основной блок», не связываем
-      const floor = floors[idx];
-      const main = floors[0];
-
-      let next: Floor;
-      if (floor.aliasOf) {
-        // Разрыв связи: материализуем независимую копию текущего зеркала.
-        const src = floors.find((f) => f.id === floor.aliasOf) ?? main;
-        const copy = cloneFloor(src);
-        next = {
-          ...floor,
-          aliasOf: undefined,
-          modules: copy.modules,
-          rows: src.rows ? [...src.rows] : undefined,
-        };
-        get().notify("success", "toast.floorUnlinked", { vars: { n: idx + 1 } });
-      } else {
-        // Связываем с первым этажом: этаж становится его зеркалом.
-        next = { ...floor, aliasOf: main.id };
+  toggleFloorLink: (id) => {
+    const s = get();
+    const idx = s.warehouse.floors.findIndex((f) => f.id === id);
+    if (idx <= 0) return; // первый этаж — сам «основной блок», не связываем
+    const floor = s.warehouse.floors[idx];
+    const main = s.warehouse.floors[0];
+    if (floor.aliasOf) {
+      // Разрыв связи: материализуем независимую копию текущего зеркала. У копии
+      // свои стеллажи — товар этого этажа переезжает на них теми же ячейками.
+      const src = s.warehouse.floors.find((f) => f.id === floor.aliasOf) ?? main;
+      const copy = cloneFloor(src);
+      const twin = new Map(src.modules.map((m, i) => [m.id, copy.modules[i].id]));
+      const move = (a: CellAddress): CellAddress =>
+        a.floorId === id ? { ...a, moduleId: twin.get(a.moduleId) ?? a.moduleId } : a;
+      const carry = <T extends { address?: CellAddress }>(x: T): T =>
+        x.address?.floorId === id ? { ...x, address: move(x.address) } : x;
+      const next: Floor = {
+        ...floor,
+        aliasOf: undefined,
+        modules: copy.modules,
+        rows: src.rows ? [...src.rows] : undefined,
+      };
+      set({
+        warehouse: {
+          ...s.warehouse,
+          floors: s.warehouse.floors.map((f) => (f.id === id ? next : f)),
+        },
+        placements: Object.fromEntries(
+          Object.entries(s.placements).map(([p, a]) => [p, move(a)] as const),
+        ),
+        boxes: s.boxes.map(carry),
+        pallets: s.pallets.map(carry),
+        selection: [],
+      });
+      get().notify("success", "toast.floorUnlinked", { vars: { n: idx + 1 } });
+      return;
+    }
+    // Связываем с первым этажом: этаж становится его зеркалом, а свои стеллажи
+    // теряет — вместе с теми, кто был связан с ним.
+    const mirrors = new Set([
+      id,
+      ...s.warehouse.floors.filter((f) => f.aliasOf === id).map((f) => f.id),
+    ]);
+    askBeforeLosing(
+      get,
+      set,
+      (a) => mirrors.has(a.floorId),
+      { titleKey: "conflict.reason.linkFloor", titleVars: { n: idx + 1 } },
+      () => {
+        set((st) => ({
+          warehouse: {
+            ...st.warehouse,
+            floors: st.warehouse.floors.map((f) =>
+              mirrors.has(f.id) ? { ...f, aliasOf: main.id } : f,
+            ),
+          },
+          selection: [],
+        }));
         get().notify("success", "toast.floorLinked", { vars: { n: idx + 1 } });
-      }
-      const nextFloors = floors.map((f, i) => (i === idx ? next : f));
-      return { warehouse: { ...s.warehouse, floors: nextFloors }, selection: [] };
-    }),
+      },
+    );
+  },
 });

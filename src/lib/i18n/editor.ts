@@ -308,6 +308,10 @@ export const ru = {
   "conflict.reason.deleteSection": "Удаление секции",
   "conflict.reason.deleteSections": "Удаление секций: {n}",
   "conflict.subtitle": "{title}: {phrase}.",
+  "conflict.reason.linkFloor": "Связь этажа {n} с первым",
+  "conflict.carriers":
+    "Тара и товар в ней останутся в учёте без места. Поставьте её на новое место сканом.",
+  "conflict.qty": "{n} шт",
   "conflict.relocate": "Перенести в свободные ячейки",
   "conflict.unplace": "Снять с мест и продолжить",
   "conflict.cancel": "Отмена — оставить план как есть",
@@ -651,6 +655,10 @@ export const en: Record<keyof typeof ru, string> = {
   "conflict.reason.deleteSection": "Deleting a section",
   "conflict.reason.deleteSections": "Deleting sections: {n}",
   "conflict.subtitle": "{title}: {phrase}.",
+  "conflict.reason.linkFloor": "Linking floor {n} to the first one",
+  "conflict.carriers":
+    "The containers and their goods stay in stock without a spot. Scan them into a new spot.",
+  "conflict.qty": "{n} pcs",
   "conflict.relocate": "Move to free cells",
   "conflict.unplace": "Unplace and continue",
   "conflict.cancel": "Cancel — keep the plan as is",

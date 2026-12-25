@@ -1,7 +1,7 @@
 import { Suspense, lazy, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Loader2, MapPin, Trash2, X } from "lucide-react";
 import { selectIsOwner, useEditor } from "@/lib/store";
-import { warehouseWorkCount } from "@/lib/store/warehouseData";
+import { warehouseStock, warehouseWorkCount } from "@/lib/store/warehouseData";
 import type { Warehouse, WarehouseKind } from "@/lib/types";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -54,9 +54,13 @@ export function WarehouseDialog({
       confirmDelete && warehouse ? warehouseWorkCount(useEditor.getState(), warehouse.id) : null,
     [confirmDelete, warehouse],
   );
+  const stock = useMemo(
+    () => (confirmDelete && warehouse ? warehouseStock(useEditor.getState(), warehouse.id) : 0),
+    [confirmDelete, warehouse],
+  );
   const [typedName, setTypedName] = useState("");
-  const mustType = !!work && work.total > 0;
-  const nameOk = !mustType || typedName.trim() === (warehouse?.name ?? "").trim();
+  const mustType = !!work && work.total > 0 && stock === 0;
+  const nameOk = stock === 0 && (!mustType || typedName.trim() === (warehouse?.name ?? "").trim());
   // Карта — опциональный шаг: при создании свёрнута, чтобы не выглядеть
   // обязательной; при правке склада с координатами сразу раскрыта.
   const [showMap, setShowMap] = useState(warehouse?.lat != null);
@@ -287,7 +291,9 @@ export function WarehouseDialog({
               <p className="font-semibold text-destructive">
                 {t("wh.delete.confirm", { name: warehouse?.name ?? "" })}
               </p>
-              <p className="mt-0.5 text-muted-foreground">{t("wh.delete.note")}</p>
+              <p className="mt-0.5 text-muted-foreground">
+                {stock > 0 ? t("wh.delete.stock", { n: stock }) : t("wh.delete.note")}
+              </p>
               {mustType && work && (
                 <>
                   <p className="mt-1.5 font-medium">

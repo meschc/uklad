@@ -1,6 +1,6 @@
 import type { Warehouse } from "../types";
 import type { AccountSlice, EditorState, SliceCreator } from "./state";
-import { swapWarehouseData } from "./warehouseData";
+import { swapWarehouseData, warehouseStock } from "./warehouseData";
 import { blankWarehouse, seedAccount, seedWarehouse } from "./seed";
 
 /**
@@ -127,6 +127,8 @@ export const createAccountSlice: SliceCreator<AccountSlice> = (set, get) => ({
       const target =
         s.warehouse.id === id ? s.warehouse : s.otherWarehouses.find((w) => w.id === id);
       if (!target) return {};
+      // Остаток удалением не списывают: экран говорит об этом до кнопки.
+      if (warehouseStock(s as EditorState, id) > 0) return {};
       // Размещения товаров на этажах удаляемого склада — очищаем (ТЗ, разд. 4).
       const floorIds = new Set(target.floors.map((f) => f.id));
       const placements = { ...s.placements };

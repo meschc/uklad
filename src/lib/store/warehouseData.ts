@@ -101,3 +101,19 @@ export function warehouseWorkCount(s: EditorState, id: string) {
   };
   return { ...n, total: n.shipments + n.requests + n.boxes + n.trips };
 }
+
+/**
+ * Сколько штук лежит на складе: тара, неотгруженные короба и собранное без
+ * тары. Склад с остатком не удаляется: штуки пропали бы из учёта без отгрузки
+ * и списания. Склад без работы — ноль.
+ */
+export function warehouseStock(s: EditorState, id: string): number {
+  const d = s.warehouse.id === id ? pickWarehouseData(s) : s.warehouseData[id];
+  if (!d) return 0;
+  const inside = (list: readonly { lines: { qty: number }[] }[]) =>
+    list.reduce((n, b) => n + b.lines.reduce((m, l) => m + l.qty, 0), 0);
+  const loose = d.requests
+    .filter((r) => !r.toteId && r.status !== "shipped")
+    .reduce((n, r) => n + Math.max(0, (r.pickedQty ?? 0) - (r.putBackQty ?? 0)), 0);
+  return inside(d.boxes) + inside((d.outboundBoxes ?? []).filter((b) => !b.shipmentId)) + loose;
+}

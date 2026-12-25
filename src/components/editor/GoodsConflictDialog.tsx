@@ -18,6 +18,8 @@ export function GoodsConflictDialog() {
   const products = useEditor((s) => s.products);
   const warehouse = useEditor((s) => s.warehouse);
   const placements = useEditor((s) => s.placements);
+  const boxes = useEditor((s) => s.boxes);
+  const pallets = useEditor((s) => s.pallets);
   const resolve = useEditor((s) => s.resolveConflict);
   const cancel = useEditor((s) => s.cancelConflict);
   const t = useT();
@@ -37,6 +39,14 @@ export function GoodsConflictDialog() {
   if (!conflict && !result) return null;
 
   const byId = (id: string) => products.find((p) => p.id === id);
+  // Тара в этих местах: код, где стоит и сколько в ней штук.
+  const carriers = (ids: readonly string[]) => [
+    ...boxes
+      .filter((b) => ids.includes(b.id))
+      .map((b) => ({ ...b, qty: b.lines.reduce((n, l) => n + l.qty, 0) })),
+    ...pallets.filter((p) => ids.includes(p.id)).map((p) => ({ ...p, qty: 0 })),
+  ];
+  const standing = conflict ? carriers([...conflict.boxIds, ...conflict.palletIds]) : [];
 
   return (
     <DialogShell>
@@ -53,9 +63,12 @@ export function GoodsConflictDialog() {
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {t("conflict.subtitle", {
                   title: t(conflict.titleKey, conflict.titleVars),
-                  phrase: lostPhrase(t, conflict.productIds.length),
+                  phrase: lostPhrase(t, conflict.productIds.length, standing.length),
                 })}
               </p>
+              {standing.length > 0 && (
+                <p className="mt-1 text-xs text-muted-foreground">{t("conflict.carriers")}</p>
+              )}
             </div>
           </div>
 
@@ -73,13 +86,28 @@ export function GoodsConflictDialog() {
                 </li>
               );
             })}
+            {standing.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-2 py-1 text-xs">
+                <span className="truncate">
+                  <span className="font-mono">{c.barcode}</span>
+                  {c.qty > 0 && ` · ${t("conflict.qty", { n: c.qty })}`}
+                </span>
+                <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                  {(c.address && formatAddress(warehouse, c.address)) ?? "—"}
+                </span>
+              </li>
+            ))}
           </ul>
 
           <div className="flex flex-col gap-2 px-5 py-4">
-            <Button size="sm" onClick={() => resolve("relocate")}>
-              <ArrowRight className="size-3.5" />
-              {t("conflict.relocate")}
-            </Button>
+            {/* Переставить программа может только назначенное место товара:
+                тару на новое место несут руками. */}
+            {conflict.productIds.length > 0 && (
+              <Button size="sm" onClick={() => resolve("relocate")}>
+                <ArrowRight className="size-3.5" />
+                {t("conflict.relocate")}
+              </Button>
+            )}
             <Button size="sm" variant="outline" onClick={() => resolve("unplace")}>
               <PackageX className="size-3.5" />
               {t("conflict.unplace")}
@@ -90,7 +118,14 @@ export function GoodsConflictDialog() {
           </div>
         </>
       ) : (
-        result && <ResultView result={result} byId={byId} onClose={cancel} />
+        result && (
+          <ResultView
+            result={result}
+            codes={carriers(result.carriers).map((c) => c.barcode)}
+            byId={byId}
+            onClose={cancel}
+          />
+        )
       )}
     </DialogShell>
   );
@@ -98,17 +133,20 @@ export function GoodsConflictDialog() {
 
 function ResultView({
   result,
+  codes,
   byId,
   onClose,
 }: {
   result: { moved: string[]; failed: string[] };
+  /** Коды тары, которая осталась без места. */
+  codes: string[];
   byId: (id: string) => Product | undefined;
   onClose: () => void;
 }) {
   const warehouse = useEditor((s) => s.warehouse);
   const placements = useEditor((s) => s.placements);
   const t = useT();
-  const ok = result.failed.length === 0;
+  const ok = result.failed.length + codes.length === 0;
 
   return (
     <>
@@ -135,7 +173,7 @@ function ResultView({
               ? t("conflict.movedAll", { n: result.moved.length })
               : t("conflict.partial", {
                   moved: result.moved.length,
-                  failed: result.failed.length,
+                  failed: result.failed.length + codes.length,
                 })}
           </p>
         </div>
@@ -160,6 +198,12 @@ function ResultView({
             </li>
           );
         })}
+        {codes.map((code) => (
+          <li key={code} className="flex items-center justify-between gap-2 py-1 text-xs">
+            <span className="truncate font-mono">{code}</span>
+            <span className="shrink-0 text-xs text-muted-foreground">{t("conflict.noPlace")}</span>
+          </li>
+        ))}
       </ul>
 
       <div className="flex justify-end px-5 py-3">
@@ -171,14 +215,16 @@ function ResultView({
   );
 }
 
-/** «место потеряет 1 товар» / «N products will lose their spots» — с согласованием. */
-function lostPhrase(t: TFunc, n: number): string {
-  if (t.lang === "en") {
-    return n === 1 ? "1 product will lose its spot" : `${n} products will lose their spots`;
-  }
-  const d = n % 10;
-  const dd = n % 100;
-  const one = d === 1 && dd !== 11;
-  const noun = t.plural(n, ["товар", "товара", "товаров"], ["", ""]);
-  return `место ${one ? "потеряет" : "потеряют"} ${n} ${noun}`;
+/** «место потеряет 1 товар и 2 тары» / «N products and N containers will lose their spots». */
+function lostPhrase(t: TFunc, goods: number, carriers: number): string {
+  const n = goods + carriers;
+  const parts = [
+    goods && `${goods} ${t.plural(goods, ["товар", "товара", "товаров"], ["product", "products"])}`,
+    carriers &&
+      `${carriers} ${t.plural(carriers, ["тара", "тары", "тар"], ["container", "containers"])}`,
+  ].filter(Boolean);
+  if (t.lang === "en")
+    return `${parts.join(" and ")} will lose ${n === 1 ? "its spot" : "their spots"}`;
+  const one = parts.length === 1 && n % 10 === 1 && n % 100 !== 11;
+  return `место ${one ? "потеряет" : "потеряют"} ${parts.join(" и ")}`;
 }
