@@ -78,7 +78,16 @@ function doneRequests(requests: readonly FulfillmentRequest[]): TaskListRow[] {
   }));
 }
 
-/** Все задания: открытые из очереди и завершённые. Порядок — как в очереди. */
+/**
+ * Порядок списка: сначала со сроком — ближайший выше, — потом без срока,
+ * новые сверху. Очередь процесса (`taskQueue`) ставит вперёд то, что ждёт
+ * дольше, но в общем списке новая работа тонула под тарой, которую месяц не
+ * пересчитывали (Кирилл 8.12: «непонятно где, оно в самом конце»).
+ */
+const byDueThenNew = (a: TaskListRow, b: TaskListRow) =>
+  a.due === b.due ? b.since - a.since : (a.due ?? Infinity) - (b.due ?? Infinity);
+
+/** Все задания: открытые из очереди и завершённые. */
 export function taskListRows(input: QueueInput, now: number): TaskListRow[] {
   const open: TaskListRow[] = taskQueue(input, now).flatMap((g) =>
     g.items.map((item) => ({
@@ -97,7 +106,7 @@ export function taskListRows(input: QueueInput, now: number): TaskListRow[] {
   const done = [...doneWork(input.tasks), ...doneRequests(input.requests)].sort(
     (a, b) => b.since - a.since,
   );
-  return [...open, ...done];
+  return [...open.sort(byDueThenNew), ...done];
 }
 
 /** Срок раньше сегодняшнего дня, и задание не завершено. */
