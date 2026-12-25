@@ -1,5 +1,7 @@
 import { looseQty, putBackTargets } from "../cancelledLoose";
 import { frozenBoxes } from "../inventory";
+import { dockQueue, orderedInTote } from "../crossDock";
+import { takeOut } from "../recvUndo";
 import { requestTarget } from "../destination";
 import { defectDisputeId, freeInBox } from "../disputes";
 import { planPickUndo, stepBack } from "../pickUndo";
@@ -35,6 +37,9 @@ function orderOrigin(
  * аккаунт: backend в прототипе нет (см. CLAUDE.md). Сама сущность заявки
  * спроектирована плоской, чтобы позже лечь в таблицу Supabase без правок.
  */
+const toteQty = (box: Box, productId: string) =>
+  box.lines.reduce((n, l) => (l.productId === productId ? n + l.qty : n), 0);
+
 export const createRequestsSlice: SliceCreator<RequestsSlice> = (set, get) => ({
   requests: [],
   shipments: [],
@@ -375,56 +380,49 @@ export const createRequestsSlice: SliceCreator<RequestsSlice> = (set, get) => ({
     }),
 
   /**
-   * Кроссдокинг (п.10.1): принятый товар не едет на полку, а закрывает заявки
-   * прямо с рампы. Сначала — те, кто эту поставку и ждал (бронь), потом
-   * остальные открытые заявки на тот же товар: физически коробка уже здесь,
-   * и держать её ради формального порядка бессмысленно.
+   * Кроссдокинг (п.10.1): только что принятые `qty` штук не едут на полку, а
+   * закрывают заявки прямо с рампы (`lib/crossDock.ts`). Тара приёмки
+   * становится тарой этих заявок. Не хватает заявок на весь скан — не
+   * закрывает ничего: товар едет на полку обычным путём.
    */
   applyCrossDock: (productId, qty, shipmentId, boxId) => {
-    // Лишнее в карантине с рампы в заявки не уходит: ждёт решения старшего.
-    const tote = boxId ? get().boxes.find((b) => b.id === boxId) : undefined;
-    const free = tote ? freeInBox(get().disputes ?? [], tote, productId) : Infinity;
-    let left = Math.min(free, Math.max(0, Math.round(qty)));
-    if (!left) return 0;
-
-    const open = get()
-      .requests.filter(
-        (r) => r.productId === productId && (r.status === "new" || r.status === "in_progress"),
-      )
-      .sort((a, b) => {
-        const mine = (r: typeof a) => (shipmentId && r.reservedShipmentId === shipmentId ? 0 : 1);
-        return mine(a) - mine(b) || a.createdAt - b.createdAt;
-      });
-
-    let used = 0;
-    for (const r of open) {
-      if (!left) break;
-      const need = r.qty - (r.pickedQty ?? 0);
-      if (need <= 0) continue;
-      const take = Math.min(need, left);
-      left -= take;
-      used += take;
-      const picked = (r.pickedQty ?? 0) + take;
-      set((st) => ({
-        requests: st.requests.map((x) =>
-          x.id === r.id
-            ? {
-                ...x,
-                pickedQty: picked,
-                status: picked >= x.qty ? "done" : "in_progress",
-                startedAt: x.startedAt ?? nowMs(),
-                ...(picked >= x.qty ? { pickedAt: x.pickedAt ?? nowMs() } : {}),
-                updatedAt: nowMs(),
-              }
-            : x,
-        ),
-      }));
-      if (picked >= r.qty) get().releaseReservation(r.id);
+    const box = get().boxes.find((b) => b.id === boxId);
+    if (!box || !(qty > 0)) return 0;
+    // Лишнее в карантине в заявки не уходит: ждёт решения старшего.
+    if (freeInBox(get().disputes ?? [], box, productId) < toteQty(box, productId)) return 0;
+    // Эти штуки уже за заявками — второй раз не раздаём.
+    if (toteQty(box, productId) - orderedInTote(get().requests, box.id, productId) < qty) return 0;
+    const before = { ...box, lines: takeOut(box.lines, productId, qty) };
+    const queue = dockQueue(get().requests, before, productId, shipmentId);
+    if (queue.reduce((n, q) => n + q.need, 0) < qty) return 0;
+    const took = new Map<string, number>();
+    let left = qty;
+    for (const { id, need } of queue) {
+      if (left > 0) took.set(id, Math.min(need, left));
+      left -= Math.min(need, left);
     }
-    // Ушедшее в заявки уже не лежит в таре приёмки: оно едет с заявкой, как
-    // снятое с полки. Иначе одна штука числилась бы и в таре, и в заявке.
-    if (boxId && used > 0) get().removeFromBox(boxId, productId, used);
-    return used;
+    const now = nowMs();
+    const closed: string[] = [];
+    set((st) => ({
+      requests: st.requests.map((r) => {
+        const take = took.get(r.id);
+        if (!take) return r;
+        const picked = (r.pickedQty ?? 0) + take;
+        const full = picked >= r.qty;
+        if (full) closed.push(r.id);
+        return {
+          ...r,
+          toteId: box.id,
+          pickedQty: picked,
+          status: full ? "done" : "in_progress",
+          startedAt: r.startedAt ?? now,
+          ...(full ? { pickedAt: r.pickedAt ?? now } : {}),
+          updatedAt: now,
+        };
+      }),
+    }));
+    for (const id of closed) get().releaseReservation(id);
+    return qty;
   },
 
   putBackCancelled: (requestId, toBoxId) => {

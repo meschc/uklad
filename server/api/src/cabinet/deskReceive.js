@@ -18,6 +18,7 @@
 "use strict";
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { INVENTORY_KINDS } = require("./deskInventory");
+const { requestDestination } = require("./destination");
 const { overReceived } = require("./overageHold");
 const { checkMarks } = require("./deskMarks");
 
@@ -36,61 +37,82 @@ const frozenBox = (data, boxId) =>
   list(data.disputes).some(
     (d) => !d.resolution && INVENTORY_KINDS.has(d.kind) && d.boxId === boxId,
   );
-const collecting = (data, boxId) =>
-  list(data.requests).some(
-    (r) => r.toteId === boxId && !r.packedAt && r.status !== "shipped" && r.status !== "cancelled",
+const inWork = (r, boxId) =>
+  r.toteId === boxId && !r.packedAt && r.status !== "shipped" && r.status !== "cancelled";
+const collecting = (data, boxId) => list(data.requests).some((r) => inWork(r, boxId));
+
+/** Сколько штук товара в таре уже за заявками. */
+const orderedInTote = (data, boxId, productId) =>
+  list(data.requests)
+    .filter((r) => r.toteId === boxId && !r.packedAt && r.status !== "shipped")
+    .filter((r) => r.productId === productId)
+    .reduce((n, r) => n + (Number(r.pickedQty) || 0), 0);
+
+/** Тара, в которую уже принимали по этой кроссдок-поставке. */
+function dockTote(data, box, shipment) {
+  if (!shipment?.crossDock) return false;
+  const lines = new Set(list(shipment.lines).map((l) => l.id));
+  return list(data.receivingEvents).some(
+    (e) => e.boxId === box.id && lines.has(e.expectedShipmentLineId),
   );
+}
 
 /**
- * Кроссдок (`applyCrossDock`): принятое сразу закрывает ждущие заявки —
- * сначала забронированные под эту поставку, потом по старшинству. Ушедшее в
- * заявки снимается с тары приёмки: оно едет с заявкой, как снятое с полки.
- * Бронь, как и при сборке, снимает кабинет.
+ * Кроссдок (`dockQueue` в `src/lib/crossDock.ts`): какие заявки закроет товар
+ * в этой таре приёмки. Сначала забронированные под поставку, потом по
+ * старшинству; начатую в другой таре и другое назначение не берём. В таре
+ * заказов лежит только товар заказов: лишняя штука на упаковке стала бы
+ * «недостачей». Возвращает «заявка → сколько» или null, если `qty` целиком в
+ * заявки не уходит.
  */
-function crossDock(data, productId, qty, shipmentId, boxId, at) {
-  let left = qty;
+function dockPlan(data, box, productId, qty, shipmentId) {
+  const loose = list(box.lines).some(
+    (l) => Number(l.qty) > orderedInTote(data, box.id, l.productId),
+  );
+  if (loose || qty < 1) return null;
+  const started = list(data.requests).find((r) => inWork(r, box.id));
+  let target = started ? requestDestination(started) : null;
+  const mine = (r) => (r.reservedShipmentId === shipmentId ? 0 : 1);
   const order = list(data.requests)
     .filter((r) => r.productId === productId && OPEN.has(r.status))
-    .sort((a, b) => {
-      const mine = (r) => (r.reservedShipmentId === shipmentId ? 0 : 1);
-      return mine(a) - mine(b) || (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0);
-    });
+    .sort((a, b) => mine(a) - mine(b) || (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
   const took = new Map();
+  let left = qty;
   for (const r of order) {
     if (!left) break;
     const need = (Number(r.qty) || 0) - (Number(r.pickedQty) || 0);
-    if (need <= 0) continue;
-    const take = Math.min(need, left);
-    left -= take;
-    took.set(r.id, take);
+    if (need <= 0 || (r.toteId ? r.toteId !== box.id : Number(r.pickedQty) > 0)) continue;
+    if (target !== null && requestDestination(r) !== target) continue;
+    target = requestDestination(r);
+    took.set(r.id, Math.min(need, left));
+    left -= Math.min(need, left);
   }
-  const used = qty - left;
-  if (!used) return data;
+  return left ? null : took;
+}
+
+/**
+ * Принятое закрывает заявки по плану. Тара приёмки становится их тарой
+ * (`toteId`), штуки остаются в ней: добор, упаковка и отмена идут как у
+ * обычной сборки. Бронь, как и при сборке, снимает кабинет.
+ */
+function crossDock(data, took, boxId, at) {
   return {
     ...data,
     requests: list(data.requests).map((r) => {
       const take = took.get(r.id);
       if (!take) return r;
       const picked = (Number(r.pickedQty) || 0) + take;
+      const full = picked >= (Number(r.qty) || 0);
       return {
         ...r,
+        toteId: boxId,
         pickedQty: picked,
-        status: picked >= (Number(r.qty) || 0) ? "done" : "in_progress",
+        status: full ? "done" : "in_progress",
         startedAt: r.startedAt ?? at,
-        ...(picked >= (Number(r.qty) || 0) ? { pickedAt: r.pickedAt ?? at } : {}),
+        ...(full ? { pickedAt: r.pickedAt ?? at } : {}),
         updatedAt: at,
       };
     }),
-    boxes: list(data.boxes).map((b) =>
-      b.id === boxId
-        ? {
-            ...b,
-            lines: list(b.lines)
-              .map((l) => (l.productId === productId ? { ...l, qty: Number(l.qty) - used } : l))
-              .filter((l) => Number(l.qty) > 0),
-          }
-        : b,
-    ),
   };
 }
 
@@ -121,7 +143,7 @@ function applyRecvUnit(data, body, staffRef, who = {}) {
   // Тары или поставки уже нет, а штуки в руках есть: старшему, а не в мусор.
   if (!box) return { flag: "gone" };
   // Невскрытое место, тара на полке или тара сборки — не тара приёмки.
-  if (box.sealed || box.address || collecting(data, box.id)) return { flag: "tote" };
+  if (box.sealed || box.address) return { flag: "tote" };
   if (frozenBox(data, box.id)) return { flag: "stock" };
 
   const shipments = list(data.expectedShipments);
@@ -145,6 +167,20 @@ function applyRecvUnit(data, body, staffRef, who = {}) {
   if (sellers.size > 0 && !sellers.has(own)) return { flag: "mixed" };
   if (list(box.lines).some((l) => Number(l.qty) > 0 && seller(l.productId) !== own)) {
     return { flag: "mixed" };
+  }
+
+  // Кроссдок решает поставка на сервере, а не стол. Лишнее сверх заявленной
+  // строки, брак и штуки без кода ЧЗ в заявки не уходят: они в карантине до
+  // решения старшего (`overageHold.js`).
+  const line = list(shipment?.lines).find((l) => l.id === body.lineId);
+  const over = line ? overReceived(line, qty) : 0;
+  const clean = body.defect !== true && marks.unmarked === 0 && over === 0;
+  const took =
+    shipment?.crossDock && clean ? dockPlan(data, box, body.productId, qty, shipment.id) : null;
+  // В тару с заказами принимают только дальше, по той же кроссдок-поставке и
+  // только то, что целиком уйдёт в заказы.
+  if (collecting(data, box.id) && !(took && dockTote(data, box, shipment))) {
+    return { flag: "tote" };
   }
 
   const at = body.at;
@@ -184,12 +220,6 @@ function applyRecvUnit(data, body, staffRef, who = {}) {
       },
     ],
   };
-  // Кроссдок решает поставка на сервере, а не стол. Лишнее сверх заявленной
-  // строки в заявки не уходит: оно в карантине до решения старшего
-  // (`overageHold.js`).
-  const line = list(shipment?.lines).find(
-    (l) => l.id === body.lineId && l.productId === body.productId,
-  );
   // Брак: на учёт в таре, спорным «брак» старшему, в карантин (`heldQty`) —
   // ни в сборку, ни в кроссдок, пока старший не решит.
   if (body.defect === true) {
@@ -218,10 +248,7 @@ function applyRecvUnit(data, body, staffRef, who = {}) {
   // спорное старшему, как спорное, а не как брак»). До решения — в карантине,
   // как брак: продать такую штуку нельзя.
   if (marks.unmarked > 0) out = withNoMark(out, body, box, marks.unmarked, staffRef);
-  const free = (line ? qty - overReceived(line, qty) : qty) - marks.unmarked;
-  if (shipment?.crossDock && free > 0) {
-    out = crossDock(out, body.productId, free, shipment.id, box.id, at);
-  }
+  if (took) out = crossDock(out, took, box.id, at);
   return { data: out, ...(marks.cis.length > 0 ? { marks } : {}) };
 }
 
@@ -290,7 +317,9 @@ function applyRecvUndo(data, body, staffRef) {
   const have = list(box?.lines)
     .filter((l) => l.productId === scan.productId)
     .reduce((n, l) => n + (Number(l.qty) || 0), 0);
-  if (!box || box.address || box.sealed || have < qty || qty < 1) return { flag: "late" };
+  // Штуки, что уже за заявками (кроссдок), скан назад не забирает.
+  const free = have - orderedInTote(data, scan.boxId, scan.productId);
+  if (!box || box.address || box.sealed || free < qty || qty < 1) return { flag: "late" };
   const shipments = list(data.expectedShipments);
   const lineId = scan.expectedShipmentLineId;
   const shipment =

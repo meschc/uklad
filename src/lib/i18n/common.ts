@@ -377,7 +377,7 @@ export const ru = {
   // --- Справка о новых возможностях ------------------------------------------
   "faq.crossDock.q": "Чем кроссдокинг отличается от обычной приёмки?",
   "faq.crossDock.a":
-    "У кроссдок-поставки нет шага «место»: товар с рампы сразу закрывает заявки, которые его ждали, и на полку не встаёт. В занятость склада он не попадает — он там физически не хранится. Обратная история — бронь под будущую поставку: продавец может продать то, что ещё едет, если в ожидаемой поставке есть свободное количество.",
+    "У кроссдок-поставки товар с рампы сразу собирается в заказы, которые его ждали: тара приёмки становится тарой заказа и едет на упаковку, минуя полку. Чего заказы не ждут, принимают в другую тару и ставят на место. В занятость склада он не попадает — он там физически не хранится. Обратная история — бронь под будущую поставку: продавец может продать то, что ещё едет, если в ожидаемой поставке есть свободное количество.",
   "faq.pickPriority.q": "Как сделать, чтобы ходовой товар клали ближе?",
   "faq.pickPriority.a":
     "У каждой полки в инспекторе есть приоритет отбора: чем меньше число, тем раньше эту полку предложит автоподбор места. Отдельные полки можно закрыть галочкой «не отбирать отсюда» — товар с них никуда не денется, но новые размещения туда не поедут.",
@@ -768,7 +768,7 @@ export const en: Record<keyof typeof ru, string> = {
   // --- Help on the new features -------------------------------------------------
   "faq.crossDock.q": "How is cross-docking different from normal receiving?",
   "faq.crossDock.a":
-    "A cross-dock shipment has no «location» step: goods close the waiting requests straight from the ramp and never reach a shelf. They do not count as occupancy — they are not stored there. The mirror case is reserving against a future shipment: a seller can sell what is still on the road if the expected shipment has free quantity.",
+    "In a cross-dock shipment goods go straight from the ramp into waiting orders: the receiving container becomes the order container and goes to packing, skipping the shelf. Goods nobody is waiting for go into another container and onto a shelf. They do not count as occupancy — they are not stored there. The mirror case is reserving against a future shipment: a seller can sell what is still on the road if the expected shipment has free quantity.",
   "faq.pickPriority.q": "How do I keep fast movers close to the aisle?",
   "faq.pickPriority.a":
     "Every shelf has a pick priority in the inspector: the lower the number, the earlier auto-placement suggests that shelf. Individual shelves can be closed with «do not pick from here» — whatever lies there stays, but new placements will not go in.",

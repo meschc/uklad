@@ -99,7 +99,7 @@ test("чужой товар строки, закрытая поставка, н�
   assert.deepEqual(free.data.boxes[0].lines, [{ productId: "p1", qty: 3 }]);
 });
 
-test("кроссдок решает поставка: принятое закрывает ждущие заявки и уходит из тары", () => {
+test("кроссдок решает поставка: принятое закрывает ждущие заявки, тара становится тарой заказов", () => {
   const d = data();
   d.expectedShipments[0].crossDock = true;
   d.requests = [
@@ -110,8 +110,52 @@ test("кроссдок решает поставка: принятое закр�
   const req = Object.fromEntries(r.requests.map((x) => [x.id, [x.pickedQty, x.status]]));
   // Сначала забронированная под эту поставку, потом по старшинству.
   assert.deepEqual(req, { r2: [1, "in_progress"], r3: [2, "done"] });
-  assert.deepEqual(r.boxes[0].lines, []);
+  assert.deepEqual(r.boxes[0].lines, [{ productId: "p1", qty: 3 }]);
+  assert.deepEqual(
+    r.requests.map((x) => x.toteId),
+    ["b1", "b1"],
+  );
   assert.equal(r.receivingEvents[0].qty, 3);
+  // Дальше по той же поставке в эту тару принимают, вне её — нет.
+  const more = applyRecvUnit(r, unit({ eventId: "rv-2", qty: 1 }), "stf-ivan");
+  assert.equal(more.data.requests.find((x) => x.id === "r2").status, "done");
+  assert.equal(
+    applyRecvUnit(
+      r,
+      unit({ eventId: "rv-3", shipmentId: undefined, lineId: undefined }),
+      "stf-ivan",
+    ).flag,
+    "tote",
+  );
+  // Больше, чем ждут заказы, и брак в тару заказов не кладут.
+  for (const over of [{ qty: 2 }, { qty: 1, defect: true }]) {
+    assert.equal(applyRecvUnit(r, unit({ eventId: "rv-4", ...over }), "stf-ivan").flag, "tote");
+  }
+  // Ушедшее в заказы отменой скана не забрать.
+  const { applyRecvUndo } = require("../src/cabinet/deskReceive");
+  const undo = { eventId: "un-1", undoes: "rv-1", at: AT };
+  assert.equal(applyRecvUndo(r, undo, "stf-ivan").flag, "late");
+});
+
+test("кроссдок не трогает заказ, начатый в другой таре, и другое назначение", () => {
+  const d = data();
+  d.expectedShipments[0].crossDock = true;
+  d.requests = [
+    { id: "r1", productId: "p1", qty: 5, pickedQty: 1, toteId: "b9", status: "in_progress" },
+    { id: "r2", productId: "p1", qty: 1, status: "new", note: "Тула", createdAt: 1 },
+    { id: "r3", productId: "p1", qty: 1, status: "new", note: "Орёл", createdAt: 2 },
+  ];
+  const r = applyRecvUnit(d, unit({ qty: 1 }), "stf-ivan");
+  assert.equal(r.flag, undefined);
+  assert.deepEqual(
+    r.data.requests.map((x) => [x.pickedQty, x.toteId]),
+    [
+      [1, "b9"],
+      [1, "b1"],
+      [undefined, undefined],
+    ],
+  );
+  assert.deepEqual(r.data.boxes[0].lines, [{ productId: "p1", qty: 1 }]);
 });
 
 test("вскрытие места: печать снимается, повтор — то же самое", () => {
@@ -270,10 +314,10 @@ test("кроссдок не отдаёт в заявки лишнее сверх
   d.expectedShipments[0].crossDock = true;
   d.expectedShipments[0].lines[0].receivedQty = 4;
   d.requests = [{ id: "r2", productId: "p1", qty: 5, status: "new", createdAt: 1 }];
-  // Ждали 5, приняли 4, сейчас ещё 3: в заявку уходит 1, 2 штуки — в таре.
+  // Ждали 5, приняли 4, сейчас ещё 3: две лишние, скан целиком остаётся в таре.
   const r = applyRecvUnit(d, unit(), "stf-ivan").data;
-  assert.equal(r.requests[0].pickedQty, 1);
-  assert.deepEqual(r.boxes[0].lines, [{ productId: "p1", qty: 2 }]);
+  assert.equal(r.requests[0].pickedQty, undefined);
+  assert.deepEqual(r.boxes[0].lines, [{ productId: "p1", qty: 3 }]);
   // Без строки поставки карантина нет: принятое идёт в заявки, как раньше.
   const none = applyRecvUnit(d, unit({ lineId: undefined }), "stf-ivan").data;
   assert.equal(none.requests[0].pickedQty, 3);

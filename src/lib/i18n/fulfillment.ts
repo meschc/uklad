@@ -503,10 +503,13 @@ export const ru = {
   "recv.form.crossDockHint":
     "Товар уходит с рампы прямо в заявки, минуя полку, — и в занятость склада не попадает.",
   "recv.crossDockBadge": "кроссдок",
-  "recv.crossDock.sent": "{name} → в заявки: {n} шт, на полку не едет",
-  "recv.crossDock.noRequests": "{name}: заявок на него нет — товар остаётся в таре",
-  "recv.crossDock.close": "Отправить в отгрузку",
-  "recv.crossDock.closed": "Тара {code} ушла в отгрузку без адреса",
+  "recv.crossDock.sent": "{name} → в заказы: {n} шт, товар в этой таре",
+  "recv.crossDock.split":
+    "Под заказы нужно {n} шт. Примите {n} шт в эту тару, остальное — в другую.",
+  "recv.crossDock.other": "В этой таре заказы. Этот товар примите в другую тару.",
+  "recv.crossDock.noRequests": "{name}: в заказы не ушёл — товар в таре, поставьте её на место",
+  "recv.crossDock.close": "На упаковку",
+  "recv.crossDock.closed": "Тара {code} с заказами — на упаковку",
   "seller.shortTitle": "Не хватает на складе: строк {n}",
   "seller.reserveHint":
     "Забронировать под ожидаемую поставку — продать сейчас, отгрузить когда придёт машина.",
@@ -1028,10 +1031,14 @@ export const en: Record<keyof typeof ru, string> = {
   "recv.form.crossDockHint":
     "Goods go straight from the ramp into requests, skipping the shelf — and never count as occupancy.",
   "recv.crossDockBadge": "cross-dock",
-  "recv.crossDock.sent": "{name} → requests: {n} pcs, no shelf needed",
-  "recv.crossDock.noRequests": "{name}: nobody is waiting for it — the goods stay in the container",
-  "recv.crossDock.close": "Send to shipping",
-  "recv.crossDock.closed": "Container {code} went to shipping without an address",
+  "recv.crossDock.sent": "{name} → orders: {n} pcs, goods are in this container",
+  "recv.crossDock.split":
+    "Orders need {n} pcs. Put {n} pcs in this container and the rest in another one.",
+  "recv.crossDock.other": "This container holds orders. Put these goods in another one.",
+  "recv.crossDock.noRequests":
+    "{name}: not used for orders — the goods stay in the container, put it away",
+  "recv.crossDock.close": "Send to packing",
+  "recv.crossDock.closed": "Container {code} with orders goes to packing",
   "seller.shortTitle": "Not enough in stock: {n} line(s)",
   "seller.reserveHint":
     "Reserve against an expected shipment — sell now, ship when the truck arrives.",
