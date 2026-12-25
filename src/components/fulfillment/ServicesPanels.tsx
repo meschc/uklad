@@ -8,7 +8,6 @@ import {
   isCustomKind,
   isServiceOn,
   isServiceOnAt,
-  operationLog,
   serviceReport,
 } from "@/lib/operations";
 import { useT, type MsgKey } from "@/lib/i18n";
@@ -16,7 +15,6 @@ import { nowMs } from "@/lib/utils";
 import { Segmented } from "@/components/ui/segmented";
 import { SortTh, useDataTable } from "@/components/ui/data-table";
 import { EmptyState } from "./ScreenShell";
-import { useWithArchive } from "@/lib/store/archive";
 import { ArchiveNote } from "./ArchiveNote";
 import { ReportExport } from "./ReportExport";
 import { useServiceName } from "./useServiceName";
@@ -24,7 +22,7 @@ import { ServiceEditPanel } from "./ServiceEditPanel";
 import { serviceNote } from "./serviceNote";
 import { PriceInput } from "./PriceInput";
 import { CellCheck } from "@/components/ui/table-cells";
-import { useStorageEntries } from "./useStorageEntries";
+import { useServiceLog } from "./useServiceLog";
 import { Select } from "@/components/ui/select";
 import { DateRangePicker } from "@/components/ui/date-picker";
 import { toIso, type DateRange } from "@/components/ui/dates";
@@ -197,16 +195,6 @@ export function ReportPanel({ onOpenServices }: { onOpenServices?: () => void } 
   const t = useT();
   const svcName = useServiceName();
   const settings = useEditor((s) => s.serviceSettings);
-  // Счёт за всё время — с архивом старше 7 дней (`store/archive.ts`).
-  const tasks = useWithArchive("tasks");
-  const pallets = useEditor((s) => s.pallets);
-  const boxes = useEditor((s) => s.boxes);
-  const receivingEvents = useWithArchive("receivingEvents");
-  const requests = useWithArchive("requests");
-  const shipments = useWithArchive("shipments");
-  const products = useEditor((s) => s.products);
-  const outboundBoxes = useWithArchive("outboundBoxes");
-  const expectedShipments = useWithArchive("expectedShipments");
   const partners = useEditor((s) => s.warehouse.partners);
   const [period, setPeriod] = useState<Period>("30");
   // Свой период — календарём (Кирилл 13 ноя): счёт продавцу выставляют за
@@ -222,37 +210,8 @@ export function ReportPanel({ onOpenServices }: { onOpenServices?: () => void } 
         : [period === "all" ? 0 : now - Number(period) * DAY, now];
     return { from, to };
   }, [period, custom]);
-  // Сутки хранения пишет сервер — их в журнал добавляем отдельно (`storage.ts`).
-  const storage = useStorageEntries(range.from, range.to);
-  const log = useMemo(
-    () =>
-      [
-        ...operationLog({
-          tasks,
-          pallets,
-          boxes,
-          receivingEvents,
-          requests,
-          shipments,
-          products,
-          outboundBoxes,
-          expectedShipments,
-        }),
-        ...storage.entries,
-      ].sort((a, b) => b.at - a.at),
-    [
-      tasks,
-      pallets,
-      boxes,
-      receivingEvents,
-      requests,
-      shipments,
-      products,
-      outboundBoxes,
-      expectedShipments,
-      storage.entries,
-    ],
-  );
+  // Факты с архивом и сутки хранения с сервера — общий журнал с счётом продавцу.
+  const { log, storageStatus } = useServiceLog(range.from, range.to);
   const { report, entries } = useMemo(() => {
     const { from, to } = range;
     const pid = partnerId || undefined;
@@ -380,12 +339,10 @@ export function ReportPanel({ onOpenServices }: { onOpenServices?: () => void } 
       )}
       {/* Как считается хранение — в описании услуги, здесь только о загрузке. */}
       {(isServiceOn(settings, "storage_pallet") || isServiceOn(settings, "storage_box")) &&
-        storage.status !== "ready" && (
+        storageStatus !== "ready" && (
           <p className="text-xs text-muted-foreground">
             {t(
-              storage.status === "failed"
-                ? "ops.report.storageFailed"
-                : "ops.report.storageLoading",
+              storageStatus === "failed" ? "ops.report.storageFailed" : "ops.report.storageLoading",
             )}
           </p>
         )}

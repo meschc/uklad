@@ -45,6 +45,8 @@ const DROP = new Set([
   "lastName",
   "middleName",
   "patronymic",
+  // Подписант счёта продавцу (`Account.signerName`) — ФИО человека.
+  "signerName",
   // Реквизиты и документы.
   "bik",
   "snils",

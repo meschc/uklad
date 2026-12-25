@@ -16,7 +16,7 @@ const prod = (id: string, partnerId?: string) => ({ id, partnerId }) as Product;
 const rcv = (id: string, productId: string, qty: number) =>
   ({ id, productId, qty, timestamp: 100, staffId: "s1" }) as ReceivingEvent;
 const req = (id: string, productId: string, qty: number) =>
-  ({ id, productId, qty, status: "done", updatedAt: 100 }) as FulfillmentRequest;
+  ({ id, productId, qty, status: "done", createdAt: 100, updatedAt: 100 }) as FulfillmentRequest;
 const task = (id: string, partnerId: string | undefined, qty: number) =>
   ({ id, kind: "marking", qty, status: "done", doneAt: 100, partnerId }) as WarehouseTask;
 

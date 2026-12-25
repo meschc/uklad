@@ -66,6 +66,10 @@ export function groupArchive(rows: ArchiveRow[]): Record<string, Lists> {
   return out as Record<string, Lists>;
 }
 
+/** Живой список с той же проверкой формы, что у архива, — для расчёта услуг. */
+export const keepList = (key: ArchiveList, value: unknown): unknown[] =>
+  keepValid(value, GUARDS[key] as Guard<unknown>, key).items;
+
 /**
  * Живое + архив одним списком. Запись, которая есть и там и там (копия на
  * этом устройстве была открыта до архивации), берётся живой.

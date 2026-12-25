@@ -9,6 +9,7 @@ import type { ItemScan, PackDoneFacts } from "../packing";
 import type { PickUndoProblem } from "../pickUndo";
 import type { RecvUndoProblem } from "../recvUndo";
 import type { SortUndoProblem } from "../sorting";
+import type { SellerInvoice } from "../sellerInvoices";
 import type {
   CellCountInput,
   CellCountProblem,
@@ -1034,6 +1035,11 @@ export interface OperationsSlice {
   tasks: WarehouseTask[];
   /** Какие операции склад оказывает и почём. */
   serviceSettings: ServiceSettings;
+  /**
+   * Счета продавцам (миграция 080). Не сохраняются: на сервере это таблица
+   * (`sellerInvoicesRepository`), в демо — до перезагрузки, как ответы на акты.
+   */
+  sellerInvoices: SellerInvoice[];
   /** Завести задание. Возвращает id. */
   createTask: (
     task: Pick<WarehouseTask, "kind" | "qty" | "partnerId" | "staffId" | "note">,

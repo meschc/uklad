@@ -139,6 +139,10 @@ export function useEntryText() {
         t(`ops.unit.${typeof v === "string" ? v : (serviceSpec(kind)?.unit ?? "unit")}` as MsgKey);
       return `${svcName(kind)}: ${per(d.was)} → ${per(d.is)}`;
     }
+    if (e.kind.startsWith("invoice.")) {
+      // Счёт продавцу: номер; продавец — в `target`.
+      return t("journal.audit.invoiceNumber", { number: count(d.number) });
+    }
     if (e.kind.startsWith("product.")) {
       const ids = idList(d.ids);
       const shown = ids.slice(0, MOVES_SHOWN).map((id) => product(id, e) ?? id);

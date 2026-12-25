@@ -143,6 +143,12 @@ async function fill(m) {
      VALUES ($1, 'wh', current_date, 'p1', 1, 1)`,
   );
   await put(
+    `INSERT INTO uklad.seller_invoices
+       (org_id, number, warehouse_ref, partner_ref, period, doc, total_kopecks, issued_by)
+     VALUES ($1, 1, 'wh', 'p1', '2026-11', jsonb_build_object('n', $2::text), 100, $3)`,
+    [m, bossId],
+  );
+  await put(
     `INSERT INTO uklad.audit_events (org_id, member_id, action, target, details)
      VALUES ($1, $2, 'staff.create', 's1', jsonb_build_object('n', $3::text))`,
     [bossId, m],
