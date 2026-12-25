@@ -2,7 +2,7 @@ import { setApiOrg, type RequestOpts } from "../data/api";
 import { makeBackup } from "../backup";
 import { SECRET_INTEGRATION_FIELDS } from "../integrations";
 import { diffCabinet, splitCabinet, withoutOwnerValues, type Split } from "../data/cabinetRows";
-import { mergeCabinet } from "../data/cabinetMerge";
+import { mergeOverWork } from "../data/goodsMerge";
 import { deskOps } from "../data/opQueue";
 import {
   snapshotRepository,
@@ -34,7 +34,7 @@ import { nowMs } from "../utils";
  * — Правки уходят на сервер сами, через полторы секунды тишины. Сервер
  *   принимает запись, только если знает её версию. Версию двигает каждый
  *   скан стола, поэтому на отказ кабинет берёт свежий снимок и накладывает
- *   на него свою правку (`cabinetMerge.ts`): разные записи ложатся обе, на
+ *   на него свою правку (`goodsMerge.ts`): разные записи ложатся обе, на
  *   одной и той же склад главнее, о не легших правках говорим. Не вышло
  *   (нет связи, другой формат, три раза подряд) — свежий снимок, а свои
  *   незаписанные правки человек найдёт в отложенной копии.
@@ -511,7 +511,7 @@ export function startServerSync(orgId: string): () => void {
       }
       if ("conflict" in res.data && !res.data.rejected && changes && rebases < MAX_REBASES) {
         // Версию сдвинул склад (сканы) или другой руководитель: наложить свою
-        // правку на свежий снимок, а не откладывать её (`cabinetMerge.ts`).
+        // правку на свежий снимок, а не откладывать её (`goodsMerge.ts`).
         rebases += 1;
         if (await rebase(changes.data, data)) return false;
       }
@@ -546,7 +546,8 @@ export function startServerSync(orgId: string): () => void {
     if (stopped || !res.ok || !res.data || res.data.desk || res.data.viewer) return false;
     const snap = res.data;
     if (snap.format !== PERSIST_VERSION) return false;
-    const merged = mergeCabinet(was, mine, snap.data);
+    const merged = mergeOverWork(was, mine, snap.data);
+    if (!merged) return false;
     const keep = persistMerge();
     if (!keep) return false;
     const current = persistedState(useEditor.getState());
@@ -558,7 +559,8 @@ export function startServerSync(orgId: string): () => void {
     useEditor.setState(keep(persisted, useEditor.getState()), true);
     base = { version: snap.version, split: splitCabinet(snap.data), data: snap.data };
     writeMeta({ orgId, email, version: snap.version, dirty: true });
-    if (merged.lost > 0) useEditor.getState().notify("warning", "sync.rebaseLost");
+    if (merged.goods) useEditor.getState().notify("warning", "sync.goodsLost");
+    else if (merged.lost > 0) useEditor.getState().notify("warning", "sync.rebaseLost");
     schedule(0);
     return true;
   };
