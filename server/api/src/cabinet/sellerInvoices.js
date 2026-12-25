@@ -71,7 +71,13 @@ function readMark(b, withReason) {
   return { id: b.id, reason };
 }
 
-/** Архив фактов склада: законченная работа старше недели (`records.js`). */
+/**
+ * Архив фактов склада: законченная работа старше недели (`records.js`).
+ * Весь, без отсечки по месяцу: расчёт связывает записи между собой (тара и её
+ * поставка, строки одного заказа), и пропавшая старая запись может добавить
+ * вторую услугу за ту же работу (`billing.test.ts`). Станет медленно —
+ * отсекать по видам, а не всё разом.
+ */
 async function loadFactsArchive(c, warehouse) {
   const { rows } = await c.query(
     `SELECT warehouse_ref AS w, domain AS d, ref, position AS pos, data

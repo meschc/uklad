@@ -47,6 +47,40 @@ describe("услуги месяца по продавцам", () => {
     expect(sellerBills({ ...base, archive })[0].lines[0].qty).toBe(8);
   });
 
+  it("тара, принятая по одной поставке в двух месяцах, — одна услуга", () => {
+    const scan = (id: string, timestamp: number) => ({
+      id,
+      boxId: "box",
+      productId: "p",
+      qty: 1,
+      timestamp,
+      expectedShipmentLineId: "line",
+    });
+    const nov = { ...row(scan("r1", Date.UTC(2026, 9, 20))), d: "receivingEvents" };
+    const view = {
+      ...base.view,
+      serviceSettings: { enabled: {}, prices: { cargo_box: 50 } },
+      tasks: [],
+      products: [{ id: "p", name: "Товар", sku: "s", partnerId: "a" }],
+      boxes: [{ id: "box", barcode: "b", lines: [], createdAt: 0 }],
+      expectedShipments: [
+        {
+          id: "sup",
+          source: "manual",
+          lines: [{ id: "line", productId: "p", expectedQty: 2 }],
+          createdAt: 0,
+        },
+      ],
+      receivingEvents: [scan("r2", at)],
+    };
+    const boxes = (archive: ReturnType<typeof row>[]) =>
+      sellerBills({ ...base, view, archive })
+        .flatMap((b) => b.lines)
+        .filter((l) => l.name === "Приёмка короба").length;
+    expect(boxes([])).toBe(1);
+    expect(boxes([nov])).toBe(0);
+  });
+
   it("битая запись не роняет расчёт", () => {
     const view = { ...base.view, tasks: [null, { id: 5 }, ...base.view.tasks] };
     expect(sellerBills({ ...base, view })).toHaveLength(2);
