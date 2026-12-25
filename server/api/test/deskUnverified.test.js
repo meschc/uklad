@@ -149,3 +149,33 @@ test("отметки смены, мусор и выдуманные ссылки
   assert.deepEqual([d.claimedBy, d.productId, d.boxId], [undefined, undefined, undefined]);
   assert.deepEqual([d.qty, d.raisedAt], [100_000, NOW]);
 });
+
+test("рейс из очереди отклонён, когда машина уехала, — спорное; свежий отказ — нет", () => {
+  const packed = () => ({
+    ...data(),
+    boxes: [{ id: "t1", barcode: "UK-BOX-7", lines: [{ productId: "p1", qty: 1 }] }],
+    requests: [{ id: "r1", productId: "p1", qty: 1, pickedQty: 1, status: "done", toteId: "t1" }],
+  });
+  const ivan = {
+    staff: "ivan",
+    staffSince: NOW - 8 * HOUR,
+    prev: null,
+    perms: { ivan: ["shipping.do"] },
+  };
+  const run = (at) =>
+    applyDeskOps(
+      packed(),
+      [op("ship_run", { at, units: ["UK-BOX-7"], requestIds: ["r1"], vehicle: "А123ВС" })],
+      ivan,
+      NOW,
+    );
+  const late = run(NOW - HOUR);
+  assert.equal(late.results[0].reason, "unpacked");
+  assert.deepEqual(
+    open(late.data).map((d) => [d.opKind, d.opReason, d.qty, d.toteCode, d.raisedBy]),
+    [["ship_run", "unpacked", 1, "UK-BOX-7", "ivan"]],
+  );
+  const now = run(NOW - 1000);
+  assert.equal(now.results[0].reason, "unpacked");
+  assert.deepEqual(open(now.data), []);
+});

@@ -77,6 +77,16 @@ const MAX_BACK_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_OPEN = 200;
 const MAX_PER_BATCH = 5;
 
+/**
+ * Рейс из очереди: машина уже уехала, а учёт рейс не принял. Свежий отказ стол
+ * показывает сам, пока машина у ворот, — спорное заводит только опоздавший.
+ */
+const LATE_SHIP_MS = 5 * 60 * 1000;
+const lateShip = (op, reason, now) =>
+  op.kind === "ship_run" &&
+  now - Number(op.body?.at) > LATE_SHIP_MS &&
+  (reason === "unpacked" || FACT_REASONS.has(reason));
+
 const str = (v) => (typeof v === "string" ? v.slice(0, 100) : undefined);
 const list = (v) => (Array.isArray(v) ? v : []);
 
@@ -95,7 +105,9 @@ function factOf(op, state) {
       : Number.isFinite(Number(b.qty)) && Number(b.qty) > 0
         ? Math.floor(Number(b.qty))
         : 1;
-  const out = { qty };
+  // Рейс: сколько мест погрузили, а одно место — ещё и его кодом.
+  const units = op.kind === "ship_run" ? list(b.units).filter((u) => typeof u === "string") : [];
+  const out = { qty: units.length || qty };
   const products = new Set(list(state.products).map((p) => p && p.id));
   const boxes = new Set(list(state.boxes).map((x) => x && x.id));
   const codes = new Set(
@@ -106,7 +118,8 @@ function factOf(op, state) {
   );
   const productId = str(b.productId) ?? (lines.length === 1 ? str(lines[0].productId) : undefined);
   const boxId = str(b.toteId) ?? str(b.boxId);
-  const code = str(b.code) ?? str(b.outboundCode) ?? str(b.sortCode);
+  const unit = units.length === 1 ? str(units[0]) : undefined;
+  const code = str(b.code) ?? str(b.outboundCode) ?? str(b.sortCode) ?? unit;
   if (productId && products.has(productId)) out.productId = productId;
   if (boxId && boxes.has(boxId)) out.boxId = boxId;
   if (code && codes.has(code)) out.toteCode = code;
@@ -117,7 +130,8 @@ const disputeId = (op) => `rej-${String(op.key).slice(0, 90)}`;
 
 /** Спорное по отказу или `null`, если эта операция не о факте. */
 function rejectedDispute(op, reason, staffRef, state = {}, now = Date.now()) {
-  if (!PHYSICAL.has(op.kind) || !FACT_REASONS.has(reason) || !staffRef) return null;
+  const fact = PHYSICAL.has(op.kind) && FACT_REASONS.has(reason);
+  if ((!fact && !lateShip(op, reason, now)) || !staffRef) return null;
   const at = Number(op.body?.at);
   const { qty, ...refs } = factOf(op, state);
   return {
@@ -166,11 +180,6 @@ function withUnverified(state, op, reason, device, now) {
   if (!UNVERIFIED_KINDS.has(op.kind) || !UNVERIFIED_REASONS.has(reason)) return state;
   const b = op.body ?? {};
   const fact = factOf(op, state);
-  if (op.kind === "ship_run") {
-    const units = list(b.units).filter((u) => typeof u === "string");
-    fact.qty = Math.max(1, units.length);
-    if (units.length === 1 && known(state, units[0])) fact.toteCode = units[0];
-  }
   const qty = Math.min(fact.qty, MAX_QTY);
   const at = Number(b.at);
   const row = {
@@ -211,11 +220,6 @@ function withUnverified(state, op, reason, device, now) {
   }
   return { ...state, disputes: [...all, { id: disputeId(op), ...fresh, qty }] };
 }
-
-/** Код места, которое есть на складе. */
-const known = (state, code) =>
-  list(state.boxes).some((x) => x && x.barcode === code) ||
-  list(state.outboundBoxes).some((x) => x && x.code === code);
 
 module.exports = {
   rejectedDispute,
