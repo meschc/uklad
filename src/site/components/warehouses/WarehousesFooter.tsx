@@ -1,12 +1,14 @@
 import { useEffect, useId, useState } from "react";
 import { ArrowUp, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { UkladWordmark } from "@/components/brand/UkladLogo";
 import { AsciiScene } from "../frame/AsciiScene";
 import { LEGAL_DOCS } from "../../data/legal";
 import { ORG } from "../../data/org";
 import { chatHours } from "../../data/offer";
 import { openCookieSettings } from "../../lib/cookieConsent";
 import { c, useT, type Copy } from "../../lib/copy";
+import { useLang } from "../../lib/lang";
 import { href } from "../../lib/route";
 
 const T = {
@@ -214,11 +216,15 @@ export function WarehousesFooter({ away = false }: { away?: boolean }) {
           </div>
         </div>
       </div>
-      <div
-        aria-hidden
-        className="mt-2 h-[0.6em] select-none overflow-hidden whitespace-nowrap px-6 text-center text-[27vw] font-semibold leading-[0.72] tracking-[-0.07em] text-white/[0.14]"
-      >
-        {t(T.uklad)}
+      {/* Логотип нарочно вылезает за край (Кирилл 25 дек): снизу срез идёт
+          по черте «д», ножки уже не видны, справа край срезает её правую
+          часть. Доли от ширины блока, поэтому срез один на любом экране. */}
+      <div aria-hidden className="mt-10 aspect-[100/23.9] overflow-hidden text-white/[0.16]">
+        <UkladWordmark
+          latin={useLang() === "en"}
+          tone="ghost"
+          className="-ml-[14.8%] h-auto w-[118%] max-w-none"
+        />
       </div>
     </footer>
   );

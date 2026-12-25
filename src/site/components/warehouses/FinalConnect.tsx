@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ru, useT, type Copy } from "../../lib/copy";
+import { UkladIcon } from "@/components/brand/UkladLogo";
 import { Reveal } from "../Reveal";
 import { CELL_QR_PATH, CELL_QR_SIZE } from "./cellQr";
 import { ConnectForm } from "./ConnectForm";
@@ -112,7 +113,7 @@ export function FinalConnect() {
       {[...T.ticker, ...T.ticker].map((c, i) => (
         <span key={i} className="flex items-center gap-10">
           {t(c)}
-          <span className="block size-3.5 rounded-[3px] bg-[var(--wh-blue)]" />
+          <UkladIcon className="h-[0.62em]" />
         </span>
       ))}
     </span>
