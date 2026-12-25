@@ -89,7 +89,7 @@ test("чужой товар строки, закрытая поставка, н�
   );
   const closed = data();
   closed.expectedShipments[0].status = "closed";
-  assert.equal(applyRecvUnit(closed, unit(), "stf-ivan").flag, "bad");
+  assert.equal(applyRecvUnit(closed, unit(), "stf-ivan").flag, "late");
   // Без поставки — свободная приёмка.
   const free = applyRecvUnit(
     data(),

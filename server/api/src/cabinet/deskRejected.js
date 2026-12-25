@@ -14,7 +14,8 @@
  * видит старший, сверяет руками и закрывает. Товар это решение не двигает.
  *
  * Повтор той же операции (тот же ключ) второго спорного не заводит.
- * Мусор и отказ по праву спорного не заводят, у открытых есть потолок.
+ * Мусор и отказ по праву спорного не заводят. Одинаковые отказы копятся в
+ * одной строке с количеством, строк — с потолком, а число не теряется.
  */
 const PHYSICAL = new Set([
   "pick_unit",
@@ -41,6 +42,8 @@ const FACT_REASONS = new Set([
   "cancelled",
   "label",
   "open",
+  // Тару или поставку убрали, пока стол был без связи.
+  "gone",
   // Коды ЧЗ (`deskMarks.js`): стол сверил код, сервер — нет (код уже принят
   // с другого стола, другой GTIN). Штука в таре, а на учёт не легла.
   "mark",
@@ -73,9 +76,11 @@ const MAX_DESK_ROWS = 50;
 const MAX_QTY = 100_000;
 const MAX_BACK_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** Сверх стольких открытых на склад и стольких за пачку — не заводим. */
+/** Открытых строк на сотрудника и на склад: дальше — его строка «прочее». */
+const MAX_STAFF_ROWS = 50;
 const MAX_OPEN = 200;
-const MAX_PER_BATCH = 5;
+/** Скан на штуку: одинаковые отказы складываются. Остальное — не сумма. */
+const PER_UNIT = new Set(["pick_unit", "recv_unit"]);
 
 /**
  * Рейс из очереди: машина уже уехала, а учёт рейс не принял. Свежий отказ стол
@@ -146,24 +151,49 @@ function rejectedDispute(op, reason, staffRef, state = {}, now = Date.now()) {
   };
 }
 
+/** Строка подросла: штук больше, время — самое раннее. */
+const grow = (row, qty, at) => ({
+  ...row,
+  qty: Math.min(row.qty + qty, MAX_QTY),
+  raisedAt: Math.min(row.raisedAt, at),
+});
+const swap = (state, was, now) => ({
+  ...state,
+  disputes: state.disputes.map((x) => (x === was ? now : x)),
+});
+
 /**
- * Дописать спорное в снимок, если его ещё нет и не упёрлись в потолок.
- * `batch` — сколько уже завели этой пачкой (считает вызывающий).
+ * Дописать спорное в снимок. Одинаковые сканы одного сотрудника (товар, тара,
+ * причина) копятся в одной открытой строке: пятнадцать лишних кружек — одна
+ * строка на пятнадцать штук. Сверх потолка строк копится «прочее».
  */
-function withRejected(state, op, reason, staffRef, now, batch = 0) {
-  if (batch >= MAX_PER_BATCH) return state;
+function withRejected(state, op, reason, staffRef, now) {
   const d = rejectedDispute(op, reason, staffRef, state, now);
   if (!d) return state;
   const all = list(state.disputes);
   if (all.some((x) => x && x.id === d.id)) return state;
+  const qty = Math.min(d.qty, MAX_QTY);
   // Строки непризнанных столов сюда не считаются: у них свой потолок, и
   // чужой стол не займёт место обычных отказов.
   const open = all.filter(
     (x) => x && x.kind === "op_rejected" && !x.resolution && x.raisedBy !== DESK,
-  ).length;
-  // Сверх потолка отказ остаётся строкой журнала операций стола (`desk_ops`).
-  if (open >= MAX_OPEN) return state;
-  return { ...state, disputes: [...all, d] };
+  );
+  const mine = open.filter((x) => x.raisedBy === staffRef);
+  if (PER_UNIT.has(d.opKind)) {
+    const same = ["opKind", "opReason", "productId", "boxId", "toteCode"];
+    const into = mine.find((x) => same.every((k) => x[k] === d[k]));
+    if (into) return swap(state, into, grow(into, qty, d.raisedAt));
+  }
+  if (mine.length < MAX_STAFF_ROWS && open.length < MAX_OPEN) {
+    return { ...state, disputes: [...all, { ...d, qty }] };
+  }
+  const other = mine.find((x) => x.opKind === "other");
+  if (other) return swap(state, other, grow(other, qty, d.raisedAt));
+  const { id, kind, opReason, raisedBy, raisedAt } = d;
+  return {
+    ...state,
+    disputes: [...all, { id, kind, opKind: "other", opReason, qty, raisedBy, raisedAt }],
+  };
 }
 
 /**
@@ -210,14 +240,7 @@ function withUnverified(state, op, reason, device, now) {
     fresh.raisedAt = row.raisedAt;
     if (row.deskRef) fresh.deskRef = row.deskRef;
   }
-  if (into) {
-    const grown = {
-      ...into,
-      qty: Math.min(into.qty + qty, MAX_QTY),
-      raisedAt: Math.min(into.raisedAt, row.raisedAt),
-    };
-    return { ...state, disputes: all.map((x) => (x === into ? grown : x)) };
-  }
+  if (into) return swap(state, into, grow(into, qty, row.raisedAt));
   return { ...state, disputes: [...all, { id: disputeId(op), ...fresh, qty }] };
 }
 
@@ -229,6 +252,6 @@ module.exports = {
   FACT_REASONS,
   UNVERIFIED_KINDS,
   MAX_OPEN,
-  MAX_PER_BATCH,
+  MAX_STAFF_ROWS,
   MAX_DESK_ROWS,
 };

@@ -110,16 +110,65 @@ test("ссылки — только на своё: чужая тара и выд
   assert.equal(d.raisedAt, NOW);
 });
 
-test("потолок: не больше пяти за пачку и двухсот открытых на склад", () => {
-  const many = Array.from({ length: 12 }, (_, i) => pick(`k-${100000 + i}`, `e${i}`));
+test("пятнадцать отклонённых сканов — одна строка на пятнадцать штук", () => {
+  const many = Array.from({ length: 15 }, (_, i) => pick(`k-${100000 + i}`, `e${i}`));
   const r = applyDeskOps(data(), many, who, NOW);
-  assert.equal(r.results.filter((x) => x.status === "flagged").length, 12);
-  assert.equal(rejected(r.data).length, 5);
-  const full = {
-    ...data(),
-    disputes: Array.from({ length: 200 }, (_, i) => ({ id: `rej-old-${i}`, kind: "op_rejected" })),
+  assert.equal(r.results.filter((x) => x.status === "flagged").length, 15);
+  assert.deepEqual(
+    rejected(r.data).map((x) => x.qty),
+    [15],
+  );
+  // Решённая строка больше не растёт: новая штука — новое спорное.
+  const solved = {
+    ...r.data,
+    disputes: r.data.disputes.map((x) => ({ ...x, resolution: "returned" })),
   };
-  assert.equal(rejected(applyDeskOps(full, [pick("k-000001", "ev1")], who, NOW).data).length, 200);
+  const next = applyDeskOps(solved, [pick("k-200000", "e99")], who, NOW).data;
+  assert.deepEqual(
+    rejected(next).map((x) => x.qty),
+    [15, 1],
+  );
+});
+
+test("потолок: сверх него число копится в «прочем», а не пропадает", () => {
+  const old = (n, raisedBy) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `rej-old-${i}`,
+      kind: "op_rejected",
+      opKind: "pack_done",
+      qty: 1,
+      raisedBy,
+      raisedAt: NOW,
+    }));
+  const ops = [pick("k-000001", "ev1"), pick("k-000002", "ev2")];
+  for (const [n, by] of [
+    [50, "ivan"],
+    [200, "petr"],
+  ]) {
+    const rows = rejected(applyDeskOps({ ...data(), disputes: old(n, by) }, ops, who, NOW).data);
+    assert.equal(rows.length, n + 1);
+    assert.deepEqual([rows[n].opKind, rows[n].qty, rows[n].raisedBy], ["other", 2, "ivan"]);
+  }
+});
+
+test("приёмка в закрытую поставку, в убранную тару и сборка уехавшего — в «Спорное»", () => {
+  const recv = (over) => ({
+    key: "k-000001",
+    kind: "recv_unit",
+    body: { eventId: "e1", at: NOW - 1000, productId: "p1", boxId: "t1", qty: 4, ...over },
+  });
+  const receiver = { ...who, perms: { ivan: ["receiving.do"] }, station: "receiving" };
+  const d = { ...data(), expectedShipments: [{ id: "s1", status: "closed", lines: [] }] };
+  const row = (r) => rejected(r.data).map((x) => [x.opKind, x.opReason, x.productId, x.qty]);
+  assert.deepEqual(row(applyDeskOps(d, [recv({ shipmentId: "s1" })], receiver, NOW)), [
+    ["recv_unit", "late", "p1", 4],
+  ]);
+  assert.deepEqual(row(applyDeskOps(d, [recv({ boxId: "t-gone" })], receiver, NOW)), [
+    ["recv_unit", "gone", "p1", 4],
+  ]);
+  assert.deepEqual(row(applyDeskOps(data("shipped"), [pick("k-000001", "ev1")], who, NOW)), [
+    ["pick_unit", "late", "p1", 1],
+  ]);
 });
 
 test("старший закрывает только «сверил»: списать или переложить по нему нельзя", () => {

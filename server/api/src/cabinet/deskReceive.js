@@ -118,7 +118,8 @@ function applyRecvUnit(data, body, staffRef, who = {}) {
   if (marks.flag) return marks;
   const boxes = list(data.boxes);
   const box = boxes.find((b) => b.id === body.boxId);
-  if (!box) return { flag: "bad" };
+  // Тары или поставки уже нет, а штуки в руках есть: старшему, а не в мусор.
+  if (!box) return { flag: "gone" };
   // Невскрытое место, тара на полке или тара сборки — не тара приёмки.
   if (box.sealed || box.address || collecting(data, box.id)) return { flag: "tote" };
   if (frozenBox(data, box.id)) return { flag: "stock" };
@@ -127,7 +128,8 @@ function applyRecvUnit(data, body, staffRef, who = {}) {
   let shipment = null;
   if (body.shipmentId !== undefined) {
     shipment = shipments.find((s) => s.id === body.shipmentId);
-    if (!shipment || shipment.status === "closed") return { flag: "bad" };
+    if (!shipment) return { flag: "gone" };
+    if (shipment.status === "closed") return { flag: "late" };
   }
   if (body.lineId !== undefined) {
     const line = shipment && list(shipment.lines).find((l) => l.id === body.lineId);

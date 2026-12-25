@@ -339,7 +339,7 @@ test("в упакованную или уехавшую отменённую з�
   for (const over of [{ packedAt: AT }, { shipmentId: "s1" }]) {
     const d = data();
     Object.assign(d.requests[0], { status: "cancelled", ...over });
-    assert.equal(applyPickUnit(d, unit(), "stf-ivan").flag, "bad");
+    assert.equal(applyPickUnit(d, unit(), "stf-ivan").flag, "late");
   }
 });
 
