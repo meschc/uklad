@@ -601,7 +601,7 @@
     "mark": {
       "$type": "color",
       "$value": "#2563EB",
-      "$description": "Синий знака (с 25.12.2026 — коробка с товаром). Форма — src/components/brand/mark.json, копии собирает npm run brand."
+      "$description": "Синий знака (с 25.12.2026 — «Четыре места»). Форма — src/components/brand/mark.json, копии собирает npm run brand."
     }
   },
   "radius": {

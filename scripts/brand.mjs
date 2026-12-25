@@ -18,10 +18,10 @@ const BLUE = "#2563EB";
 const [minX, minY, side] = mark.viewBox.split(" ").map(Number);
 
 /** Знак по центру квадрата: `size` — сторона холста, `share` — доля под знак. */
-function centered(size, share) {
+function centered(size, share, path = mark.path) {
   const k = +((size * share) / side).toFixed(4);
   const shift = (min) => +(size / 2 - (min + side / 2) * k).toFixed(3);
-  return `<path transform="translate(${shift(minX)} ${shift(minY)}) scale(${k})" d="${mark.box}${mark.goods}" fill="${BLUE}"/>`;
+  return `<path transform="translate(${shift(minX)} ${shift(minY)}) scale(${k})" d="${path}" fill="${BLUE}"/>`;
 }
 
 const svg = (size, body, attrs = "") =>
@@ -29,7 +29,8 @@ const svg = (size, body, attrs = "") =>
 const NOTE = "<!-- Собрано `npm run brand` из src/components/brand/mark.json -->\n";
 
 // Сетка 32×32: в ней рисует счётчик непрочитанного `src/lib/tabBadge.ts`.
-const favicon = svg(32, centered(32, 1), ' width="32" height="32"');
+// Мелкая форма — с широкими швами: обычные на 16 px слипаются.
+const favicon = svg(32, centered(32, 1, mark.small), ' width="32" height="32"');
 writeFileSync(file("public/favicon.svg"), `${NOTE}${favicon}\n`);
 writeFileSync(
   file("server/api/src/admin/assets/logo.svg"),
@@ -39,7 +40,7 @@ writeFileSync(
 // Превью ссылки: знак и слово стоят между метками, остальное не трогаем.
 const lockup = `<!-- знак -->
   <g transform="translate(72 56)">${centered(64, 1)}</g>
-  <text x="150" y="104" fill="#1B1E23" font-size="46" font-weight="600" letter-spacing="-1.2">Уклад</text>
+  <path transform="translate(147 103) scale(0.52)" d="${mark.word}" fill="#1B1E23"/>
   <!-- /знак -->`;
 const og = readFileSync(file("public/og.svg"), "utf8").replace(
   /<!-- знак -->[\s\S]*<!-- \/знак -->/,

@@ -2,9 +2,9 @@ import { cn } from "@/lib/utils";
 import mark from "./mark.json";
 
 /*
- * Знак Уклада (Кирилл 25 дек 2026): коробка с вырезом-ячейкой и товар, который
- * в неё опускается. Общий для витрины и кабинета, поэтому лежит рядом с
- * примитивами, а не в site/.
+ * Знак Уклада «Четыре места» (Кирилл 25 дек 2026): четыре ячейки под наклоном
+ * 15°, между ними сама собой появляется звезда. Общий для витрины и кабинета,
+ * поэтому лежит рядом с примитивами, а не в site/.
  *
  * Цвет — постоянный hex, а не токен темы: знак один и тот же во вкладке, в
  * превью ссылки и в шапке, а favicon и og-картинка живут вне сборки и токенов
@@ -24,13 +24,13 @@ export function UkladIcon({ className, label }: LogoProps) {
   return (
     <svg
       viewBox={mark.viewBox}
-      width={60}
-      height={60}
+      width={64}
+      height={64}
       focusable="false"
       className={cn("h-8 w-auto shrink-0", className)}
       {...a11y(label)}
     >
-      <path d={mark.box + mark.goods} fill={LOGO_BLUE} />
+      <path d={mark.path} fill={LOGO_BLUE} />
     </svg>
   );
 }
