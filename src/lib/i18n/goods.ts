@@ -94,6 +94,10 @@ export const ru = {
   "product.save": "Сохранить",
   "product.delete": "Удалить товар",
   "product.deleteConfirm": "Удалить безвозвратно?",
+  "catalog.delete.locked":
+    "Товар уже был на складе: удалить нельзя, иначе пропадут остаток и прошлые счета продавцу",
+  "catalog.partner.locked":
+    "Товар уже был на складе: продавца не сменить, иначе прошлый счёт уйдёт не тому. Заведите новую карточку",
   "table.notFound.title": "Ничего не найдено",
   "table.notFound.hint": "Попробуйте изменить запрос или сбросить фильтры.",
   "table.photoTitle": "Фото — демо-генерация по артикулу {sku}",
@@ -380,6 +384,10 @@ export const en: Record<keyof typeof ru, string> = {
   "product.save": "Save",
   "product.delete": "Delete product",
   "product.deleteConfirm": "Delete permanently?",
+  "catalog.delete.locked":
+    "This item has already been in the warehouse: it can't be deleted, or its stock and past seller invoices would be lost",
+  "catalog.partner.locked":
+    "This item has already been in the warehouse: its seller can't be changed, or a past invoice would go to the wrong seller. Create a new item card",
   "table.notFound.title": "Nothing found",
   "table.notFound.hint": "Try changing the query or resetting the filters.",
   "table.photoTitle": "Photo — demo generated from SKU {sku}",

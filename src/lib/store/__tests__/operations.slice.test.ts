@@ -25,7 +25,10 @@ describe("operations.slice", () => {
     const kind = store.getState().addCustomService({ name: "Фотосъёмка", unit: "unit" });
     const service = store.getState().serviceSettings.custom![0];
     store.getState().removeCustomService(kind);
-    expect(store.getState().serviceSettings.custom).toEqual([]);
+    // Убрана, а не стёрта: прошлые отчёты держат её название и единицу.
+    expect(store.getState().serviceSettings.custom).toEqual([
+      { ...service, archivedAt: expect.any(Number) },
+    ]);
     store.getState().restoreCustomService(service);
     store.getState().restoreCustomService(service);
     expect(store.getState().serviceSettings.custom).toEqual([service]);

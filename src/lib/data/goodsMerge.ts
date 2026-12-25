@@ -253,3 +253,13 @@ export function mergeOverWork<T extends Obj>(
   const out = mergeCabinet(b, own, withCancels(b, own, fresh) as T);
   return { ...out, goods };
 }
+
+/**
+ * Правка кабинета без движений товара: сервер их не принял (`stockBalance.js`).
+ * Остальное в правке — названия, цены, новые заявки — не пропадает вместе с
+ * ними. `null` — открытого здесь склада в прежней копии нет.
+ */
+export function dropMoves<T extends Obj>(base: T, mine: T): T | null {
+  const b = openedAt(base, openId(mine));
+  return b && (withoutMoves(b, mine) as T);
+}

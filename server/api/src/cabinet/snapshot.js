@@ -55,6 +55,7 @@ const { logAction } = require("./audit");
 const { checkOpening } = require("./openingLog");
 const { checkPrices, settingsRemoved, removedIn, missingIn } = require("./servicePrices");
 const { recordMoves, invalidWork } = require("./moves");
+const { fullMismatch, changesMismatch } = require("./stockBalance");
 const { recordStorage, loadStorage, parsePeriod } = require("./storage");
 const { loadInventoryLog, parseLogPeriod } = require("./inventoryLog");
 const {
@@ -545,19 +546,10 @@ function createSnapshot({ auth, send, log, limits = null }) {
         if (await archivedChanged(c, split.items)) return { conflict: true };
         if (await decisionsForbidden(c, ctx, split.items)) return FORBIDDEN;
         if (await selfPayFull(c, ctx, split, b.data)) return FORBIDDEN;
-        // Ввод начальных остатков — в журнал; отметку записанного не трогают.
-        if (!(await checkOpening(c, log, split.items))) return FORBIDDEN;
-        // Прошлые цены услуг не переписываются: счёт за прошлый месяц — по ним.
-        if (
-          (await settingsRemoved(c, missingIn(split.items, split.slots))) ||
-          !(await checkPrices(c, log, split.items))
-        ) {
-          return { conflict: true, error: "prices_past" };
-        }
         // Список, лежавший строками, пропал вовсе (ключа нет, не список) —
         // кабинет показал бы пустоту, а массовое удаление этого не увидело бы.
         const prev = await c.query(
-          `SELECT data FROM uklad.cabinet_snapshots WHERE org_id = uklad.current_org() FOR UPDATE`,
+          `SELECT version, data FROM uklad.cabinet_snapshots WHERE org_id = uklad.current_org() FOR UPDATE`,
         );
         // Прежний документ — с оглавлением (миграция 056): после записи
         // оглавление уже новое, поэтому «до» берём здесь, а не из `previous`.
@@ -567,6 +559,28 @@ function createSnapshot({ auth, send, log, limits = null }) {
           if (lost.missing.length > 0 || (await inlineDrops(c, lost.inline))) {
             return { conflict: true, error: "records_mass_delete" };
           }
+        }
+        // Прежний кабинет целиком — пока строки ещё старые: по нему сверяются
+        // остатки, а журнал движений считает, что прибыло и убыло.
+        const before = version === 0 ? {} : await loadRecords(c, prevDoc ?? {});
+        // Товар не появляется и не исчезает (`stockBalance.js`) — до журнала
+        // ввода остатков: отказ не должен оставить в нём строку. Старую версию
+        // не сверяем: она и так получит 409.
+        if (
+          version > 0 &&
+          prev.rows[0]?.version === version &&
+          (await fullMismatch(c, log, ctx.orgId, before, b.data, split.items))
+        ) {
+          return { conflict: true, error: "stock_mismatch" };
+        }
+        // Ввод начальных остатков — в журнал; отметку записанного не трогают.
+        if (!(await checkOpening(c, log, split.items))) return FORBIDDEN;
+        // Прошлые цены услуг не переписываются: счёт за прошлый месяц — по ним.
+        if (
+          (await settingsRemoved(c, missingIn(split.items, split.slots))) ||
+          !(await checkPrices(c, log, split.items))
+        ) {
+          return { conflict: true, error: "prices_past" };
         }
         // Первая запись: строки ещё нет. Двое одновременно — второй получит
         // конфликт ключа и ответ 409, а не вторую строку.
@@ -582,7 +596,7 @@ function createSnapshot({ auth, send, log, limits = null }) {
           await storeProducts(c, b.data, null, log);
           await storeWarehousesLimited(c, ctx, split.warehouses);
           await storeRecords(c, split.items, split.slots);
-          await recordMoves(c, {}, b.data, rows[0].version, { memberId: ctx.memberId });
+          await recordMoves(c, before, b.data, rows[0].version, { memberId: ctx.memberId });
           await recordStorage(c, b.data);
           return { version: rows[0].version, orgId: ctx.orgId };
         }
@@ -596,9 +610,6 @@ function createSnapshot({ auth, send, log, limits = null }) {
         );
         // Версия не сошлась — товары тоже не трогаем: запись целиком не прошла.
         if (!rows[0]) return { conflict: true };
-        // Прежний кабинет целиком — пока строки ещё старые: по нему журнал
-        // движений считает, что прибыло и убыло.
-        const before = await loadRecords(c, prevDoc ?? {});
         await storeProducts(c, b.data, catalog, log);
         // Дальше — кабинет целиком: занятости нужны товары и чужих складов.
         if (catalog) b.data = { ...b.data, products: await allProducts(c) };
@@ -714,6 +725,10 @@ function createSnapshot({ auth, send, log, limits = null }) {
         if (await decisionsForbidden(c, ctx, b.upsert)) return FORBIDDEN;
         if (await selfPay(c, ctx, b.upsert, b.remove)) return FORBIDDEN;
         if ("warehouse" in b.doc && (await selfRate(c, ctx, b.doc))) return FORBIDDEN;
+        // Товар не появляется и не исчезает (`stockBalance.js`) — до журнала.
+        if (await changesMismatch(c, log, ctx.orgId, cur.data, b)) {
+          return { conflict: true, error: "stock_mismatch" };
+        }
         if (!(await checkOpening(c, log, b.upsert))) return FORBIDDEN;
         if (
           (await settingsRemoved(c, removedIn(b.remove))) ||

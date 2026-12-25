@@ -3,6 +3,7 @@ import { normalizeCode, PALLET_PREFIX } from "./barcode";
 import { enabledAt, loggedUnitAt, priceAt, priceMoment } from "./servicePrices";
 import type {
   Box,
+  ExpectedShipment,
   FulfillmentRequest,
   OperationEntry,
   OutboundBox,
@@ -78,11 +79,17 @@ function customSpec(c: CustomService): ServiceSpec {
   return { kind: c.kind, unit: c.unit, auto: false, defaultOn: true };
 }
 
-/** Весь каталог склада: встроенные услуги и свои — в конце. */
-export function allServices(settings?: ServiceSettings): ServiceSpec[] {
-  return [...SERVICES, ...(settings?.custom ?? []).map(customSpec)].map((s) =>
-    withUnitNow(s, settings),
-  );
+/**
+ * Каталог склада: встроенные услуги и свои — в конце. Убранные свои услуги —
+ * только по `withArchived`: отчёту за прошлое они нужны, настройке и новым
+ * заданиям — нет.
+ */
+export function allServices(
+  settings?: ServiceSettings,
+  { withArchived = false }: { withArchived?: boolean } = {},
+): ServiceSpec[] {
+  const custom = (settings?.custom ?? []).filter((c) => withArchived || c.archivedAt == null);
+  return [...SERVICES, ...custom.map(customSpec)].map((s) => withUnitNow(s, settings));
 }
 
 /** Строка каталога с сегодняшней единицей. У автоуслуг она своя навсегда. */
@@ -181,6 +188,8 @@ export interface OperationFacts {
   products: Product[];
   /** Короба отгрузки: по ним погруженное место знает свои заказы и продавца. */
   outboundBoxes?: OutboundBox[];
+  /** Поставки со сверкой: по строке приёмки тара знает, какую поставку приняла. */
+  expectedShipments?: ExpectedShipment[];
 }
 
 /**
@@ -210,21 +219,48 @@ export function operationLog(f: OperationFacts): OperationEntry[] {
     const seen = firstInto.get(e.boxId);
     if (!seen || e.timestamp < seen.timestamp) firstInto.set(e.boxId, e);
   }
+  // Тара служит много раз: каждая приёмка в неё — своя услуга (Сломать Уклад
+  // 24.12: приняли поставку в тару, освободили, через месяц приняли снова —
+  // в счёт ушёл один короб на всю жизнь тары). Одна приёмка — одна поставка
+  // со сверкой; без сверки — один день: два захода в тот же день — одна тара.
+  const supplyOfLine = new Map<string, string>();
+  for (const sh of f.expectedShipments ?? [])
+    for (const l of sh.lines) supplyOfLine.set(l.id, sh.id);
+  const visits = new Map<string, ReceivingEvent>();
+  for (const e of receipts) {
+    const supply = e.expectedShipmentLineId ? supplyOfLine.get(e.expectedShipmentLineId) : null;
+    const key = `${e.boxId}:${supply ? `s-${supply}` : `d-${localDay(e.timestamp)}`}`;
+    const seen = visits.get(key);
+    if (!seen || e.timestamp < seen.timestamp) visits.set(key, e);
+  }
   const cargoBoxes = new Set<string>();
+  const boxIds = new Set(f.boxes.map((b) => b.id));
   for (const b of f.boxes) {
-    const into = firstInto.get(b.id);
-    if (!b.shipmentId && !into) continue;
+    // Место грузовой приёмки (`shipmentId`) принято один раз — у ворот.
+    if (!b.shipmentId) continue;
     cargoBoxes.add(b.id);
-    const productId = into?.productId ?? b.lines[0]?.productId;
+    const productId = firstInto.get(b.id)?.productId ?? b.lines[0]?.productId;
     out.push({
       id: `box:${b.id}`,
       kind: "cargo_box",
       qty: 1,
-      at: b.shipmentId ? b.createdAt : (into?.timestamp ?? b.createdAt),
+      at: b.createdAt,
       partnerId: productId ? partnerOf.get(productId) : undefined,
       source: "auto",
     });
   }
+  for (const [key, e] of visits) {
+    if (!boxIds.has(e.boxId) || cargoBoxes.has(e.boxId)) continue;
+    out.push({
+      id: `box:${key}`,
+      kind: "cargo_box",
+      qty: 1,
+      at: e.timestamp,
+      partnerId: partnerOf.get(e.productId),
+      source: "auto",
+    });
+  }
+  for (const id of firstInto.keys()) if (boxIds.has(id)) cargoBoxes.add(id);
   for (const p of f.pallets) {
     const used = p.boxIds.filter((id) => cargoBoxes.has(id));
     if (!p.shipmentId && used.length === 0) continue;
@@ -251,14 +287,21 @@ export function operationLog(f: OperationFacts): OperationEntry[] {
   }
   // Сборка: собранное количество, а не заказанное — частично собранная заявка
   // оплачивается по факту. Отменённая до сборки не стоила складу ничего.
+  // В счёт идёт закрытая сборка — собрана, уехала или отменена после первой
+  // штуки, — одной строкой и одной датой, которая потом не сдвигается. Заявка
+  // в работе ждёт закрытия: иначе 3 штуки 30 ноября попадали в ноябрь, а все 5
+  // после добора 2 декабря — ещё и в декабрь (Сломать Уклад 24.12), а
+  // отменённая переезжала в месяц своей последней правки (`updatedAt`).
   for (const r of f.requests) {
+    const closed = r.status === "done" || r.status === "shipped" || r.status === "cancelled";
+    if (!closed) continue;
     const picked = r.pickedQty ?? (r.status === "done" || r.status === "shipped" ? r.qty : 0);
-    if (picked <= 0 || r.status === "new") continue;
+    if (picked <= 0) continue;
     out.push({
       id: `pick:${r.id}`,
       kind: "picking",
       qty: picked,
-      at: r.pickedAt ?? r.updatedAt,
+      at: r.pickedAt ?? r.startedAt ?? r.createdAt,
       partnerId: partnerOf.get(r.productId),
       source: "auto",
     });
@@ -282,6 +325,14 @@ export function operationLog(f: OperationFacts): OperationEntry[] {
     });
   }
   return out.sort((a, b) => b.at - a.at);
+}
+
+/** Ключ одной приёмки без сверки — сутки по Москве (UTC+3, без летнего времени):
+ *  у склада пока нет своего часового пояса, а от пояса браузера счёт зависеть
+ *  не должен. */
+const MSK_OFFSET_MS = 3 * 60 * 60 * 1000;
+function localDay(ms: number): string {
+  return new Date(ms + MSK_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 interface ReportRow {
@@ -342,7 +393,7 @@ export function serviceReport(
   const rows: ReportRow[] = [];
   let total = 0;
   let unpriced = false;
-  for (const s of allServices(settings)) {
+  for (const s of allServices(settings, { withArchived: true })) {
     const byRate = qty.get(s.kind);
     if (!byRate) continue;
     const parts = [...byRate.values()].filter((v) => v.n > 0).sort((a, b) => a.first - b.first);

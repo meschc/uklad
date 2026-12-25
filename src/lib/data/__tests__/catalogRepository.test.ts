@@ -77,6 +77,63 @@ describe("createCatalogRepository", () => {
     expect(res.ok).toBe(true);
   });
 
+  it("не удаляет товар, который был на складе, и не меняет ему продавца (Сломать Уклад 24.12)", async () => {
+    // Arrange: товар принимали месяц назад, сейчас его нет, но счёт продавцу
+    // за прошлый месяц берёт продавца по карточке.
+    const deleteProducts = vi.fn();
+    const setProductsPartner = vi.fn();
+    const updateProduct = vi.fn();
+    const used = { id: "p1", partnerId: "seller-a" } as never;
+    const fresh = { id: "p2", partnerId: "seller-a" } as never;
+    const repo = createCatalogRepository(
+      fakePort({
+        products: [used, fresh],
+        deleteProducts,
+        setProductsPartner,
+        updateProduct,
+        receivingEvents: [{ id: "e", productId: "p1", qty: 3, boxId: "b", timestamp: 1 }],
+      }),
+    );
+
+    // Act + Assert
+    expect(await repo.remove(["p1", "p2"])).toEqual({ ok: false, error: "catalog.delete.locked" });
+    expect(await repo.setPartner(["p1"], "seller-b")).toEqual({
+      ok: false,
+      error: "catalog.partner.locked",
+    });
+    expect(await repo.update("p1", { partnerId: "seller-b" })).toEqual({
+      ok: false,
+      error: "catalog.partner.locked",
+    });
+    expect(deleteProducts).not.toHaveBeenCalled();
+    expect(setProductsPartner).not.toHaveBeenCalled();
+    // Тот же продавец и прочие поля — можно; новый товар удаляется.
+    expect((await repo.update("p1", { partnerId: "seller-a", name: "x" })).ok).toBe(true);
+    expect((await repo.remove(["p2"])).ok).toBe(true);
+  });
+
+  it("не удаляет товар с остатком в коробе и с заявкой", async () => {
+    const deleteProducts = vi.fn();
+    const repo = createCatalogRepository(
+      fakePort({
+        deleteProducts,
+        boxes: [
+          { id: "b", barcode: "UK-BOX-1", createdAt: 1, lines: [{ productId: "p1", qty: 7 }] },
+        ],
+        requests: [{ id: "r", productId: "p2", qty: 1, status: "new", createdAt: 1, updatedAt: 1 }],
+      } as never),
+    );
+    expect((await repo.remove(["p1"])).ok).toBe(false);
+    expect((await repo.remove(["p2"])).ok).toBe(false);
+    expect(deleteProducts).not.toHaveBeenCalled();
+  });
+
+  it("архив не доехал — товар не удаляется: «истории нет» тут соврало бы", async () => {
+    const deleteProducts = vi.fn();
+    const repo = createCatalogRepository(fakePort({ deleteProducts }), async () => null);
+    expect(await repo.remove(["p1"])).toEqual({ ok: false, error: "catalog.delete.locked" });
+  });
+
   it("превращает падение импорта в отказ, а не в исключение наружу", async () => {
     // Arrange: разобранный файл при отказе обязан остаться на экране.
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
