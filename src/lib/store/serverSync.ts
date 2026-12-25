@@ -894,6 +894,7 @@ export function startServerSync(orgId: string): () => void {
         note === "conflict" ||
         note === "stock" ||
         note === "products" ||
+        note === "history" ||
         note === "records" ||
         note === "warehouse" ||
         note === "prices"
@@ -903,6 +904,7 @@ export function startServerSync(orgId: string): () => void {
           conflict: "sync.conflict",
           stock: "sync.stockRejected",
           products: "sync.productsRejected",
+          history: "sync.historyRejected",
           records: "sync.recordsRejected",
           warehouse: "sync.warehouseRejected",
           prices: "sync.pricesRejected",

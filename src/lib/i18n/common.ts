@@ -223,6 +223,8 @@ export const ru = {
     "Сервер не принял движение товара: оно не сошлось с приёмкой, сборкой и упаковкой. Открыли данные с сервера, ваши правки отложены в копию на этом устройстве. Покажите это старшему смены.",
   "sync.productsRejected":
     "Сервер не удалил товары: за сутки ушла бы больше половины каталога, так выглядит сбой, а не работа. Открыли каталог с сервера, ваши правки отложены в копию на этом устройстве. Удаляйте не больше половины каталога в сутки или напишите в поддержку.",
+  "sync.historyRejected":
+    "Сервер не принял правку товаров: товар, который уже был на складе, нельзя удалить или передать другому продавцу. Открыли каталог с сервера, ваши правки отложены в копию на этом устройстве.",
   "sync.recordsRejected":
     "Сервер не стёр больше половины заявок, приёмки, журнала смен или сотрудников склада одной записью: так выглядит сбой, а не работа. Открыли данные с сервера, ваши правки отложены в копию на этом устройстве.",
   "sync.warehouseRejected":
@@ -610,6 +612,8 @@ export const en: Record<keyof typeof ru, string> = {
     "The server didn't accept the stock movement: it doesn't match receiving, picking and packing. We opened the server data, and your changes were set aside in a copy on this device. Show this to the shift lead.",
   "sync.productsRejected":
     "The server didn't remove the products: more than half of the catalog would go within a day, and that looks like a failure, not work. We opened the catalog from the server, and your changes were set aside in a copy on this device. Delete no more than half of the catalog per day or contact support.",
+  "sync.historyRejected":
+    "The server didn't accept the product change: a product that has already been in the warehouse can't be deleted or moved to another seller. We opened the catalog from the server, and your changes were set aside in a copy on this device.",
   "sync.recordsRejected":
     "The server didn't erase more than half of the requests, receiving, shift log or warehouse staff in one save: that looks like a failure, not work. We opened the server data, and your changes were set aside in a copy on this device.",
   "sync.warehouseRejected":

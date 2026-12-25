@@ -56,6 +56,7 @@ const { checkOpening } = require("./openingLog");
 const { checkPrices, settingsRemoved, removedIn, missingIn } = require("./servicePrices");
 const { recordMoves, invalidWork } = require("./moves");
 const { fullMismatch, changesMismatch } = require("./stockBalance");
+const { riskyProducts, guardProductHistory, ProductHistoryError } = require("./productHistory");
 const { recordStorage, loadStorage, parsePeriod } = require("./storage");
 const { loadInventoryLog, parseLogPeriod } = require("./inventoryLog");
 const {
@@ -310,7 +311,8 @@ function badChanges(b) {
  */
 async function liveProducts(c) {
   const { rows } = await c.query(
-    `SELECT p.ref, p.warehouse_ref AS w, md5(uklad.product_card(p)::text) AS card
+    `SELECT p.ref, p.warehouse_ref AS w, p.partner_ref AS partner,
+            md5(uklad.product_card(p)::text) AS card
      FROM uklad.products p
      WHERE p.org_id = uklad.current_org() AND p.deleted_at IS NULL`,
   );
@@ -355,9 +357,12 @@ async function noteProducts(c, log, before, after) {
   }
 }
 
-/** Товары из присланного снимка — в таблицу. Нет поля — товары не трогаем. */
+/**
+ * Товары из присланного снимка — в таблицу. Нет поля — товары не трогаем.
+ * Ответ — убранные и отданные другому продавцу: их судит `productHistory.js`.
+ */
 async function storeProducts(c, data, scope = null, log = null) {
-  if (!("products" in data)) return;
+  if (!("products" in data)) return [];
   const cards = JSON.stringify(data.products);
   const before = await liveProducts(c);
   if (!scope) await c.query(`SELECT uklad.save_products($1::jsonb)`, [cards]);
@@ -368,7 +373,9 @@ async function storeProducts(c, data, scope = null, log = null) {
       scope.ref,
       scope.shared,
     ]);
-  await noteProducts(c, log, before, await liveProducts(c));
+  const after = await liveProducts(c);
+  await noteProducts(c, log, before, after);
+  return riskyProducts(before, after);
 }
 
 function createSnapshot({ auth, send, log, limits = null }) {
@@ -395,7 +402,8 @@ function createSnapshot({ auth, send, log, limits = null }) {
   const overLimit = (pending) =>
     pending.catch((err) => {
       if (err instanceof PlanLimitError) return { planLimit: err };
-      if (err instanceof WarehouseDeleteError) return { conflict: true, error: err.message };
+      if (err instanceof WarehouseDeleteError || err instanceof ProductHistoryError)
+        return { conflict: true, error: err.message };
       // Карточка чужого склада (миграция 059) — отказ, а не сбой.
       if (err?.code === "42501" && err.message === "products:foreign") return FORBIDDEN;
       throw err;
@@ -610,11 +618,12 @@ function createSnapshot({ auth, send, log, limits = null }) {
         );
         // Версия не сошлась — товары тоже не трогаем: запись целиком не прошла.
         if (!rows[0]) return { conflict: true };
-        await storeProducts(c, b.data, catalog, log);
+        const risky = await storeProducts(c, b.data, catalog, log);
         // Дальше — кабинет целиком: занятости нужны товары и чужих складов.
         if (catalog) b.data = { ...b.data, products: await allProducts(c) };
         await storeWarehousesLimited(c, ctx, split.warehouses);
         await storeRecords(c, split.items, split.slots);
+        await guardProductHistory(c, log, risky, b.data);
         // Что где прибыло и убыло — в журнал движений, с тем, кто записал.
         await recordMoves(c, before, b.data, rows[0].version, {
           memberId: ctx.memberId,
@@ -767,7 +776,8 @@ function createSnapshot({ auth, send, log, limits = null }) {
           [doc, b.format, ctx.memberId],
         );
         const version = upd.rows[0].version;
-        if ("products" in b) await storeProducts(c, b, catalog, log);
+        if ("products" in b)
+          await guardProductHistory(c, log, await storeProducts(c, b, catalog, log), b.doc);
         const after = await loadRecords(c, b.doc, MOVE_LISTS);
         await recordMoves(c, before, after, version, { memberId: ctx.memberId });
         // Правка могла сдвинуть тару, отметить паллетное место или сменить
