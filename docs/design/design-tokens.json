@@ -601,7 +601,7 @@
     "mark": {
       "$type": "color",
       "$value": "#2563EB",
-      "$description": "Синий логотипа (с 31.10.2026 слово из клеток). Копии: src/components/brand/UkladLogo.tsx, public/favicon.svg, public/og.svg — меняются вместе."
+      "$description": "Синий знака (с 25.12.2026 — «Четыре места»). Форма — src/components/brand/mark.json, копии собирает npm run brand."
     }
   },
   "radius": {

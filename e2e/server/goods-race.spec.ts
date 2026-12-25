@@ -120,6 +120,8 @@ test("правка руководителя во время сборки тов�
     })
     .toBe("cancelled");
   expect(stock(await cabinet(boss))).toEqual({ "g-shelf": 6, "g-tote": 4, "g-side": 0 });
+  // Иначе обе страницы живут и во втором сценарии и двигают версию компании.
+  await Promise.all([boss.context().close(), desk.context().close()]);
 });
 
 /** Испортить записи кабинета: в пустой таре — пять штук из ниоткуда. */
@@ -160,6 +162,17 @@ test("браузер прислал лишний товар: сервер не �
   // отклонённое по кругу.
   await boss.unroute("**/api/cabinet/snapshot/changes");
   const sent = await spoil(boss, Infinity);
+  // Склад сканирует и двигает версию, пока страница перезагружается: первый
+  // снимок уже не свежий, загрузок две. Сообщение обязано дожить до второй.
+  let stale = true;
+  await boss.route("**/api/cabinet/snapshot", async (route) => {
+    if (route.request().method() !== "GET" || !stale) return route.continue();
+    stale = false;
+    const response = await route.fetch();
+    const json = await response.json();
+    json.snapshot.version -= 1;
+    return route.fulfill({ response, json });
+  });
   await cancelOrder(boss, "Пермь");
   await expect(boss.getByText(/Сервер\sне\sпринял\sдвижение/)).toBeVisible({ timeout: 20_000 });
   await boss.waitForTimeout(6_000);

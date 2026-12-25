@@ -7,6 +7,7 @@
 // Пароль и почта — только из окружения, в репозиторий не попадают.
 // Сценарий кладёт свой кабинет поверх кабинета компании: нужна отдельная
 // компания прогона (STG_ORG — её название), не «ФФ Прогон» с данными.
+// `race` открывает кабинет в Chromium; STG_SHOT — куда снять экран при сбое.
 import { login } from "./client.mjs";
 import * as smoke from "./scenarios/smoke.mjs";
 import * as pick from "./scenarios/pick.mjs";
@@ -15,8 +16,24 @@ import * as undo from "./scenarios/undo.mjs";
 import * as pack from "./scenarios/pack.mjs";
 import * as cancel from "./scenarios/cancel.mjs";
 import * as ship from "./scenarios/ship.mjs";
+import * as unpacked from "./scenarios/unpacked.mjs";
+import * as unverified from "./scenarios/unverified.mjs";
+import * as balance from "./scenarios/balance.mjs";
+import * as race from "./scenarios/race.mjs";
 
-const SCENARIOS = { smoke, pick, roles, undo, pack, cancel, ship };
+const SCENARIOS = {
+  smoke,
+  pick,
+  roles,
+  undo,
+  pack,
+  cancel,
+  ship,
+  unpacked,
+  unverified,
+  balance,
+  race,
+};
 const base = process.env.STG_URL ?? "https://staging.u-klad.ru";
 const { STG_EMAIL: email, STG_PASSWORD: password, STG_ORG: orgName } = process.env;
 if (!email || !password || !orgName) {

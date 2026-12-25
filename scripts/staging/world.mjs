@@ -13,12 +13,23 @@ export const world = (n) => ({
   warehouse: {
     id: "wh_run",
     name: "Склад прогона",
+    // Без этажа экраны кабинета в браузере падают (`race`).
+    floors: [
+      {
+        id: "f1",
+        name: "Этаж 1",
+        modules: [
+          { id: "m1", type: "section", x: 0, y: 0, w: 2, h: 1, shelves: [{ id: "sh1", cells: 2 }] },
+        ],
+      },
+    ],
     staff: [
       { id: "stf-boss", name: "Игорь", role: "Начальник склада", hourlyRate: 900 },
       { id: "stf-ivan", name: "Иван", role: "Кладовщик", hourlyRate: 300 },
     ],
     partners: [{ id: "p1", name: "ООО Прогон", contact: "+7 900 000-00-00" }],
   },
+  activeFloorId: "f1",
   products: [
     { id: "pr1", sku: "RUN-1", name: "Кружка прогона", partnerId: "p1", barcode: "4600000000017" },
   ],
