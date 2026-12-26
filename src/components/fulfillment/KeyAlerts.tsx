@@ -101,7 +101,7 @@ export function KeyAlerts() {
       ) : (
         <KeyRound className="size-4 shrink-0 text-warning-ink" />
       )}
-      <div className="min-w-0 flex-1 text-sm">
+      <div className="min-w-[16rem] flex-1 text-sm">
         {alerts.slice(0, SHOWN).map((a) => (
           <p key={a.id} className="font-medium">
             {line(a, t, now)}
