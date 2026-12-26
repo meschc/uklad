@@ -40,7 +40,7 @@ export function RowInspector({ row, floor, t }: { row: number; floor: Floor; t: 
           onKeyDown={(e) => {
             if (e.key === "Enter") applyNumber();
           }}
-          className="h-7 w-16 text-right"
+          className="h-8 w-16 text-right"
         />
       </Row>
 

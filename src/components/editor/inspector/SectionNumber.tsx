@@ -71,7 +71,7 @@ export function SectionNumber({
               max={LIMITS.small.max}
               type="number"
               min={1}
-              className={cn("h-7 w-16 text-right", rowPinned && "border-primary/50")}
+              className={cn("h-8 w-16 text-right", rowPinned && "border-primary/50")}
               value={effectiveRow}
               onChange={(e) => {
                 const v = Math.round(+e.target.value);
@@ -102,7 +102,7 @@ export function SectionNumber({
           max={LIMITS.small.max}
           type="number"
           min={1}
-          className={cn("h-7 w-16 text-right", duplicate && "border-destructive")}
+          className={cn("h-8 w-16 text-right", duplicate && "border-destructive")}
           value={effective}
           onChange={(e) => {
             const v = Math.round(+e.target.value);

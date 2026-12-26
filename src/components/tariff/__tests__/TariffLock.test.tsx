@@ -37,11 +37,11 @@ describe("TariffLock с сервером", () => {
     expect(screen.getByText(/Первым 10 складам/)).toBeTruthy();
   });
 
-  test("«Попросить» отправляет просьбу на сервер, тариф в браузере не меняется", async () => {
+  test("«Повысить» отправляет просьбу на сервер, тариф в браузере не меняется", async () => {
     request.mockResolvedValue({ ok: true, data: null });
     render(<TariffLock feature="personalManager" />);
     await userEvent.click(screen.getByRole("button", { name: "«Оператор»" }));
-    await userEvent.click(screen.getByRole("button", { name: "Попросить «Оператор»" }));
+    await userEvent.click(screen.getByRole("button", { name: /Повысить\sдо\s«Оператор»/ }));
 
     expect(request).toHaveBeenCalledWith("operator");
     expect(await screen.findByText(/Просьба перейти на «Оператор» отправлена/)).toBeTruthy();
@@ -54,7 +54,7 @@ describe("TariffLock с сервером", () => {
     request.mockResolvedValue({ ok: false, error: "plan.err.forbidden" });
     render(<TariffLock feature="fullAnalytics" />);
     await userEvent.click(screen.getByRole("button", { name: "«Склад»" }));
-    await userEvent.click(screen.getByRole("button", { name: "Попросить «Склад»" }));
+    await userEvent.click(screen.getByRole("button", { name: /Повысить\sдо\s«Склад»/ }));
 
     expect(await screen.findByText("Тариф и оплату видит владелец компании.")).toBeTruthy();
     expect(screen.getByRole("dialog")).toBeTruthy();

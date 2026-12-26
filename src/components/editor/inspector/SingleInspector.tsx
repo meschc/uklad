@@ -92,7 +92,7 @@ export function SingleInspector({ module: m, t }: { module: PlacedModule; t: TFu
           <Input
             max={LIMITS.small.max}
             type="number"
-            className="h-7 w-16 text-right"
+            className="h-8 w-16 text-right"
             value={m.x}
             onChange={(e) => updateModule(m.id, { x: Math.round(+e.target.value || 0) })}
           />
@@ -101,7 +101,7 @@ export function SingleInspector({ module: m, t }: { module: PlacedModule; t: TFu
           <Input
             max={LIMITS.small.max}
             type="number"
-            className="h-7 w-16 text-right"
+            className="h-8 w-16 text-right"
             value={m.y}
             onChange={(e) => updateModule(m.id, { y: Math.round(+e.target.value || 0) })}
           />
@@ -126,7 +126,7 @@ export function SingleInspector({ module: m, t }: { module: PlacedModule; t: TFu
           <Input
             max={LIMITS.size.max}
             type="number"
-            className="h-7 w-20 text-right"
+            className="h-8 w-20 text-right"
             value={m.realWidthCm ?? ""}
             onChange={(e) => updateModule(m.id, { realWidthCm: +e.target.value || 0 })}
           />
@@ -135,7 +135,7 @@ export function SingleInspector({ module: m, t }: { module: PlacedModule; t: TFu
           <Input
             max={LIMITS.size.max}
             type="number"
-            className="h-7 w-20 text-right"
+            className="h-8 w-20 text-right"
             value={m.realDepthCm ?? ""}
             onChange={(e) => updateModule(m.id, { realDepthCm: +e.target.value || 0 })}
           />
@@ -145,7 +145,7 @@ export function SingleInspector({ module: m, t }: { module: PlacedModule; t: TFu
             <Input
               max={LIMITS.size.max}
               type="number"
-              className="h-7 w-20 text-right"
+              className="h-8 w-20 text-right"
               value={m.realHeightCm ?? ""}
               onChange={(e) => updateModule(m.id, { realHeightCm: +e.target.value || 0 })}
             />

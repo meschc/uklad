@@ -23,7 +23,8 @@ export const ru = {
   "tariff.hint": "В демо тариф переключается здесь. В рабочем кабинете тариф назначаем мы.",
   "plan.hint":
     "Тариф меняем мы: выберите другой и отправьте просьбу, переключим после разговора. Счёт приходит на почту за 7 дней до конца срока.",
-  "plan.ask": "Попросить «{plan}»",
+  "plan.up": "Повысить до «{plan}»",
+  "plan.down": "Понизить до «{plan}»",
   "lock.chip": "«{plan}»",
   "lock.title": "Доступно в тарифе «{plan}»",
   "lock.current": "Сейчас у вас «{plan}»",
@@ -136,7 +137,8 @@ export const en: Record<keyof typeof ru, string> = {
   "tariff.hint": "In the demo the plan switches here. In a live account we assign the plan.",
   "plan.hint":
     "We change the plan: pick another and send a request, we switch it after a call. The invoice arrives by email 7 days before the term ends.",
-  "plan.ask": "Request “{plan}”",
+  "plan.up": "Upgrade to “{plan}”",
+  "plan.down": "Downgrade to “{plan}”",
   "lock.chip": "“{plan}”",
   "lock.title": "Available on the “{plan}” plan",
   "lock.current": "You are on “{plan}”",

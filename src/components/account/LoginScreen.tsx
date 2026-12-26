@@ -103,11 +103,18 @@ export function LoginScreen() {
 
   return (
     <div
-      className={cn("flex h-full overflow-hidden bg-background", probing && "[&>*]:invisible")}
+      className={cn(
+        "relative flex h-full overflow-hidden bg-background",
+        probing && "[&>*]:invisible",
+      )}
       aria-busy={probing || undefined}
     >
-      {/* Левая половина — форма */}
-      <div className="no-scrollbar flex min-w-0 flex-1 items-center justify-center overflow-y-auto px-6 py-10">
+      {/* ASCII-полотно — фоном во весь экран, форма по центру поверх (Кирилл
+          29.11: «вход по центру, без серого фона, только анимация»). На узком
+          экране полотна нет: форма важнее. Подписи на нём нет: она уже есть
+          под логотипом. */}
+      <AsciiBackdrop className="absolute inset-0 hidden select-none text-primary/20 lg:block" />
+      <div className="no-scrollbar relative flex min-w-0 flex-1 items-center justify-center overflow-y-auto px-6 py-10">
         <div className="flex w-full max-w-sm flex-col items-center gap-6">
           <div className="flex flex-col items-center gap-2 text-center">
             {/* Тот же знак, что в боковой панели и на витрине. */}
@@ -257,15 +264,6 @@ export function LoginScreen() {
             </>
           )}
         </div>
-      </div>
-
-      {/* Правая половина — ASCII-волна. На узком экране прячется: форма важнее. */}
-      {/* Правая половина — ASCII-полотно во всю высоту, отвечает на курсор.
-          На узком экране прячется: форма важнее. */}
-      <div className="relative hidden min-w-0 flex-1 overflow-hidden border-l border-border bg-muted/30 lg:block">
-        {/* Подписи здесь нет: она уже есть под логотипом, а на волне читалась
-            как мусор. */}
-        <AsciiBackdrop className="absolute inset-0 select-none text-primary/35" />
       </div>
     </div>
   );

@@ -69,7 +69,7 @@ export function MultiSize({ selected, t }: { selected: PlacedModule[]; t: TFunc 
         <Input
           max={LIMITS.size.max}
           type="number"
-          className="h-7 w-20 text-right"
+          className="h-8 w-20 text-right"
           placeholder={common((m) => m.realWidthCm) == null ? "—" : undefined}
           value={common((m) => m.realWidthCm) ?? ""}
           onChange={(e) => applyReal({ realWidthCm: +e.target.value || 0 })}
@@ -79,7 +79,7 @@ export function MultiSize({ selected, t }: { selected: PlacedModule[]; t: TFunc 
         <Input
           max={LIMITS.size.max}
           type="number"
-          className="h-7 w-20 text-right"
+          className="h-8 w-20 text-right"
           placeholder={common((m) => m.realDepthCm) == null ? "—" : undefined}
           value={common((m) => m.realDepthCm) ?? ""}
           onChange={(e) => applyReal({ realDepthCm: +e.target.value || 0 })}
@@ -90,7 +90,7 @@ export function MultiSize({ selected, t }: { selected: PlacedModule[]; t: TFunc 
           <Input
             max={LIMITS.size.max}
             type="number"
-            className="h-7 w-20 text-right"
+            className="h-8 w-20 text-right"
             placeholder={common((m) => m.realHeightCm) == null ? "—" : undefined}
             value={common((m) => m.realHeightCm) ?? ""}
             onChange={(e) => applyReal({ realHeightCm: +e.target.value || 0 })}

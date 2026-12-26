@@ -41,6 +41,7 @@ import { BindDeviceForm } from "./BindDeviceForm";
 import { disableOfflineShell, enableOfflineShell } from "@/lib/offlineShell";
 import { UnbindDevice } from "./UnbindDevice";
 import { FullscreenButton } from "./FullscreenButton";
+import { LocalClock } from "./LocalClock";
 import { SortStation } from "./SortStation";
 import { KeyHint } from "./KeyHint";
 import { ShiftGate } from "./ShiftGate";
@@ -218,6 +219,7 @@ export function WorkstationScreen() {
               {t("ws.tab.log")}
               <KeyHint k={STATION_KEY_LABEL.log} />
             </Button>
+            <LocalClock />
             <FullscreenButton />
             <div className="min-w-0 text-right max-md:max-w-[9rem]">
               {/* На телефоне имя и фамилия — в две строки, а не «Марина Соловьё…». */}
@@ -248,7 +250,8 @@ export function WorkstationScreen() {
             </Button>
           </div>
         ) : (
-          <div className="flex justify-end">
+          <div className="flex items-center justify-end gap-3">
+            <LocalClock />
             <FullscreenButton />
           </div>
         )}

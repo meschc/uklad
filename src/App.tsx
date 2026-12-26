@@ -259,6 +259,21 @@ export default function App() {
   // «Подтверждения» — чип «Заданий» (Кирилл 24.11): обе старые ссылки ведут туда.
   const toApprovals = appView === "disputes" || appView === "approvals";
   const wanted = toApprovals ? "tasks" : appView;
+  // Ссылка на «Подтверждения» сразу же переписывается в «Задания» (эффект
+  // ниже), и чип по одному `appView` терялся: «Открыть» у подтверждения
+  // приводило во «Все активные». Запрос чипа живёт своим состоянием, пока
+  // человек не уйдёт с «Заданий»; новый переход меняет `key` экрана.
+  const [tasksChip, setTasksChip] = useState(() => ({
+    key: 0,
+    chip: toApprovals ? ("approvals" as const) : undefined,
+  }));
+  const [wasToApprovals, setWasToApprovals] = useState(toApprovals);
+  if (toApprovals !== wasToApprovals) {
+    setWasToApprovals(toApprovals);
+    if (toApprovals) setTasksChip((c) => ({ key: c.key + 1, chip: "approvals" }));
+  }
+  if (!toApprovals && appView !== "tasks" && tasksChip.chip)
+    setTasksChip((c) => ({ key: c.key, chip: undefined }));
   const view = locked
     ? "login"
     : noWarehouse && !ACCOUNT_VIEWS.has(appView)
@@ -314,7 +329,7 @@ export default function App() {
   // человек уходит в соседний пункт меню, а не поломка всего приложения.
   const screen = (
     <ErrorBoundary key={view} label={view}>
-      <Suspense fallback={<ScreenFallback />}>{renderView(view, toApprovals)}</Suspense>
+      <Suspense fallback={<ScreenFallback />}>{renderView(view, tasksChip)}</Suspense>
     </ErrorBoundary>
   );
 
@@ -326,7 +341,9 @@ export default function App() {
     <>
       {/* За столом сообщения продавцов не всплывают: экран общий, переписка
           — дело руководителя. */}
-      {!kiosk && !locked && <ChatWatcher />}
+      {/* На экране входа чат не зовёт: в демо после выхода тост о новом
+          сообщении всплывал прямо поверх формы входа. */}
+      {!kiosk && !locked && view !== "login" && <ChatWatcher />}
       <Toaster />
     </>
   );
@@ -393,7 +410,7 @@ function ScreenFallback() {
   );
 }
 
-function renderView(view: string, toApprovals = false) {
+function renderView(view: string, tasksChip: { key: number; chip?: "approvals" }) {
   switch (view) {
     case "dashboard":
       return <Dashboard />;
@@ -402,12 +419,7 @@ function renderView(view: string, toApprovals = false) {
     case "tasks":
       // key: переход по ссылке «Подтверждения» с открытых «Заданий» должен
       // переключить чип, а не оставить прежний.
-      return (
-        <TasksScreen
-          key={toApprovals ? "approvals" : "tasks"}
-          initialChip={toApprovals ? "approvals" : undefined}
-        />
-      );
+      return <TasksScreen key={tasksChip.key} initialChip={tasksChip.chip} />;
     case "operations":
       return <OperationsScreen />;
     case "staff":

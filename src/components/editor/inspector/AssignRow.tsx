@@ -41,7 +41,7 @@ export function AssignRow({ count, t }: { count: number; t: TFunc }) {
           onKeyDown={(e) => {
             if (e.key === "Enter") apply();
           }}
-          className="h-7 w-16 text-right"
+          className="h-8 w-16 text-right"
         />
         <Button size="sm" className="flex-1" disabled={!value} onClick={apply}>
           {t("insp.assignRowApply")}
