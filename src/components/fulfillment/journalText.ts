@@ -24,6 +24,7 @@ const REASONS = new Set([
   "nobody",
   "not_present",
   "time",
+  "gone",
   "late",
   "backdated",
   "mark",

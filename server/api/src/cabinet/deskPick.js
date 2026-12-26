@@ -93,7 +93,9 @@ function applyPickUnit(data, body, staffRef) {
   // зовёт вернуть его на полку (`cancelledInTote`, `taskQueue.ts`). Иначе
   // тара по учёту пуста, а кружка в ней лежит.
   const lateCancel = req.status === "cancelled" && !req.packedAt && !req.shipmentId;
-  if (!OPEN.has(req.status) && !lateCancel) return { flag: "bad" };
+  // Собранную, упакованную или уехавшую не добрать: штука в руках лишняя, и
+  // это к старшему, а не «мусор».
+  if (!OPEN.has(req.status) && !lateCancel) return { flag: "late" };
   // Отменённую, собранную без тары (кроссдок), в тару не собирают: её штуки
   // уже у старшего или в таре через `cancel_putback`, и тара заявке задвоила
   // бы их в учёте и в «Вернуть на полку» (замечание «Безопасности», #369).
@@ -104,7 +106,7 @@ function applyPickUnit(data, body, staffRef) {
   if (picked > 0 && req.toteId !== body.toteId) return { flag: "tote" };
   const boxes = list(data.boxes);
   const tote = boxes.find((b) => b.id === body.toteId);
-  if (!tote) return { flag: "bad" };
+  if (!tote) return { flag: "gone" };
   const problem = toteProblem(data, tote, req);
   if (problem) return { flag: problem };
 
