@@ -18,7 +18,7 @@ import { createYandexMarketConnector } from "./yandexMarket";
 
 export * from "./types";
 export * from "./identity";
-const transport: ConnectorTransport = hasCabinetServer
+export const connectorTransport: ConnectorTransport = hasCabinetServer
   ? createServerTransport((path, body) => apiRequest("POST", path, body))
   : offlineTransport;
 
@@ -41,7 +41,7 @@ const FACTORIES: Partial<
 export function getConnector(
   system: ExternalSystem,
   account: string,
-  t: ConnectorTransport = transport,
+  t: ConnectorTransport = connectorTransport,
 ): Connector | undefined {
   return FACTORIES[system]?.(t, account);
 }

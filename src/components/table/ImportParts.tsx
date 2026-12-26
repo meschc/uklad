@@ -1,4 +1,5 @@
-import { AlertTriangle, Check } from "lucide-react";
+import { AlertTriangle, Check, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { dimsText } from "@/lib/address";
 import { type ColumnMap, type FieldKey, type ImportRow } from "@/lib/importProducts";
 import { catLabel, type TFunc } from "@/lib/i18n";
@@ -172,5 +173,38 @@ export function ImportAlert({ title, children }: { title: string; children: Reac
       <span className="font-semibold">{title}</span>
       <span className="mt-0.5 block text-xs leading-relaxed">{children}</span>
     </FormError>
+  );
+}
+
+/** Кнопки подвала импорта: отмена и «Загрузить N» с повтором после отказа. */
+export function ImportActions({
+  ready,
+  pending,
+  failed,
+  onCancel,
+  onImport,
+  t,
+}: {
+  ready: number;
+  pending: boolean;
+  failed: boolean;
+  onCancel: () => void;
+  onImport: () => void;
+  t: TFunc;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <Button variant="ghost" size="sm" onClick={onCancel}>
+        {t("common.cancel")}
+      </Button>
+      <Button size="sm" disabled={ready === 0 || pending} onClick={onImport}>
+        {pending && <Loader2 className="animate-spin" />}
+        {pending
+          ? t("data.busy")
+          : failed
+            ? t("data.retry")
+            : t("import.doImport", { n: ready > 0 ? ready : "" })}
+      </Button>
+    </div>
   );
 }

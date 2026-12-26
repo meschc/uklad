@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { FileOutput, FileSpreadsheet, Loader2, Paperclip, X } from "lucide-react";
+import { CloudDownload, FileOutput, FileSpreadsheet, Paperclip, X } from "lucide-react";
 import { selectCan, useEditor } from "@/lib/store";
 import { EMPTY_ARRAY } from "@/lib/utils";
 import { useWarehouseProducts } from "@/lib/warehouseProducts";
@@ -35,7 +35,7 @@ import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Segmented } from "@/components/ui/segmented";
-import { ColumnPicker, ImportAlert, ImportPreview } from "./ImportParts";
+import { ColumnPicker, ImportActions, ImportAlert, ImportPreview } from "./ImportParts";
 
 /**
  * Импорт товаров (ТЗ, разд. 2.5; Кирилл 27.11 — сопоставление колонок).
@@ -44,7 +44,14 @@ import { ColumnPicker, ImportAlert, ImportPreview } from "./ImportParts";
  * артикул, который уже есть, — пропустить или обновить; весь файл можно
  * отдать одному продавцу.
  */
-export function ImportDialog({ onClose }: { onClose: () => void }) {
+export function ImportDialog({
+  onClose,
+  onOzon,
+}: {
+  onClose: () => void;
+  /** Перейти к импорту карточек из Ozon; нет — кнопки «Из Ozon» нет. */
+  onOzon?: () => void;
+}) {
   // Дубли ищем среди товаров этого склада: тот же артикул на соседнем складе — не дубль.
   const products = useWarehouseProducts();
   const categories = useEditor((s) => s.categories);
@@ -181,6 +188,12 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
           <Paperclip className="size-3.5" />
           {t("import.pickFile")}
         </Button>
+        {onOzon && (
+          <Button size="sm" variant="outline" onClick={onOzon}>
+            <CloudDownload className="size-3.5" />
+            {t("ozonImport.open")}
+          </Button>
+        )}
         <Button size="sm" variant="ghost" onClick={downloadTemplate}>
           <FileOutput className="size-3.5" />
           {t("import.template")}
@@ -315,19 +328,14 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
               (result?.ok && result.units ? t("import.footerStock", { units: result.units }) : "")
             : " "}
         </span>
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button size="sm" disabled={ready === 0 || load.pending} onClick={doImport}>
-            {load.pending && <Loader2 className="animate-spin" />}
-            {load.pending
-              ? t("data.busy")
-              : load.error
-                ? t("data.retry")
-                : t("import.doImport", { n: ready > 0 ? ready : "" })}
-          </Button>
-        </div>
+        <ImportActions
+          ready={ready}
+          pending={load.pending}
+          failed={!!load.error}
+          onCancel={onClose}
+          onImport={doImport}
+          t={t}
+        />
       </DialogFooter>
     </DialogShell>
   );

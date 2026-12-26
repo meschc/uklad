@@ -2,13 +2,15 @@ import { useWarehouseProducts } from "@/lib/warehouseProducts";
 import { useCallback, useMemo, useState } from "react";
 import { PackageSearch } from "lucide-react";
 import { type Product } from "@/lib/types";
-import { selectMayWrite, selectRole, useEditor } from "@/lib/store";
+import { selectCan, selectMayWrite, selectRole, useEditor } from "@/lib/store";
+import { hasCabinetServer } from "@/lib/data/api";
 import { stockByProduct } from "@/lib/fulfillment";
 import { useT } from "@/lib/i18n";
 import { EMPTY_ARRAY } from "@/lib/utils";
 import { AssignDialog } from "./AssignDialog";
 import { FieldConstructor } from "./FieldConstructor";
 import { ImportDialog } from "./ImportDialog";
+import { OzonImportDialog } from "./OzonImportDialog";
 import { ProductDialog } from "./ProductDialog";
 import { BarcodeModal } from "./BarcodeModal";
 import { BulkBar, SellerBar, PlaceFailedAlert } from "./BulkBar";
@@ -84,6 +86,9 @@ export function TableScreen() {
   const [fieldsOpen, setFieldsOpen] = useState(false);
   /** Открыт ли импорт товаров (ТЗ, разд. 2.5). */
   const [importOpen, setImportOpen] = useState(false);
+  const [ozonOpen, setOzonOpen] = useState(false);
+  // Каталог Ozon идёт ключом магазина через сервер: тому, кто ведёт подключения.
+  const canOzon = useEditor(selectCan("integrations.manage")) && hasCabinetServer;
   const [barcodeModal, setBarcodeModal] = useState<Product | null>(null);
   /** Карточка товара: null — закрыта, {product:null} — новый, {product} — правка. */
   const [productDialog, setProductDialog] = useState<{ product: Product | null } | null>(null);
@@ -194,7 +199,28 @@ export function TableScreen() {
 
       {assign && <AssignDialog product={assign} onClose={() => setAssign(null)} />}
       {fieldsOpen && <FieldConstructor onClose={() => setFieldsOpen(false)} />}
-      {importOpen && <ImportDialog onClose={() => setImportOpen(false)} />}
+      {importOpen && (
+        <ImportDialog
+          onClose={() => setImportOpen(false)}
+          onOzon={
+            canOzon
+              ? () => {
+                  setImportOpen(false);
+                  setOzonOpen(true);
+                }
+              : undefined
+          }
+        />
+      )}
+      {ozonOpen && (
+        <OzonImportDialog
+          onClose={() => setOzonOpen(false)}
+          onBack={() => {
+            setOzonOpen(false);
+            setImportOpen(true);
+          }}
+        />
+      )}
       {barcodeModal !== null && (
         <BarcodeModal product={barcodeModal} onClose={() => setBarcodeModal(null)} />
       )}

@@ -90,6 +90,10 @@ test("белый список: только известные пути и ме�
   assert.equal(allowed("ozon", "POST", "/v2/products/stocks"), true);
   assert.equal(allowed("ozon", "POST", "/v4/posting/fbs/unfulfilled/list"), true);
   assert.equal(allowed("ozon", "POST", "/v3/posting/fbs/unfulfilled/list"), false);
+  // Каталог для импорта карточек — только чтение; правка карточек закрыта.
+  assert.equal(allowed("ozon", "POST", "/v4/product/info/attributes"), true);
+  assert.equal(allowed("ozon", "POST", "/v3/product/import"), false);
+  assert.equal(allowed("ozon", "POST", "/v1/product/attributes/update"), false);
   assert.equal(allowed("yandex-market", "GET", "/v2/campaigns/{campaignId}/orders"), true);
   // Чужой номер кампании тем же ключом — нет.
   assert.equal(allowed("yandex-market", "GET", "/v2/campaigns/999/orders"), false);
