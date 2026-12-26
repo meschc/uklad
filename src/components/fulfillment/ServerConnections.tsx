@@ -8,6 +8,7 @@ import {
   type ServerConnectorSystem,
 } from "@/lib/data/connectorsRepository";
 import type { IntegrationSpec } from "@/lib/integrations";
+import { SOON_DAYS } from "@/lib/connectorAlerts";
 import type { MsgKey, TFunc } from "@/lib/i18n";
 import { useCommand } from "@/lib/useCommand";
 import { Button } from "@/components/ui/button";
@@ -70,6 +71,27 @@ function lastPullText(r: OrderPullResult, t: TFunc): string {
     lines.push(t("integr.stock.error.other", { text }));
   }
   return lines.join(". ");
+}
+
+/**
+ * Срок ключа (знает только WB): тихо, пока далеко; жёлтой плашкой за 14
+ * дней и когда истёк (громко — полоска над экранами). Тот же порог, что у полоски над экранами (`KeyAlerts`).
+ */
+function KeyTerm({ at, t }: { at: number; t: TFunc }) {
+  const [now] = useState(() => Date.now());
+  const date = new Date(at).toLocaleDateString(t.lang === "en" ? "en-GB" : "ru-RU", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  if (at <= now)
+    return <p className="warn-chip w-fit text-xs">{t("integr.key.ended", { date })}</p>;
+  const soon = at - now <= SOON_DAYS * 86_400_000;
+  return (
+    <p className={cn("text-xs", soon ? "warn-chip w-fit" : "text-muted-foreground")}>
+      {t("integr.key.until", { date })}
+    </p>
+  );
 }
 
 /** Текст отказа + что ответила площадка, если она ответила. */
@@ -244,6 +266,7 @@ export function ServerConnections({ spec, t }: { spec: IntegrationSpec; t: TFunc
                   </Button>
                 </span>
               </div>
+              {r.expiresAt !== null && <KeyTerm at={r.expiresAt} t={t} />}
               {(checks[r.id] ?? r.lastPull) && (
                 <p className="max-w-[65ch] text-pretty text-xs text-muted-foreground">
                   {checks[r.id] ?? (r.lastPull ? lastPullText(r.lastPull, t) : null)}

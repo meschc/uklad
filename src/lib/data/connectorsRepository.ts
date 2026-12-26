@@ -21,6 +21,8 @@ export interface ServerConnection {
   stockPush: boolean;
   /** Итог последней подкачки заказов на сервере; null — ещё не было. */
   lastPull: OrderPullResult | null;
+  /** Когда истекает ключ (мс); известно только у WB, иначе null. */
+  expiresAt: number | null;
 }
 
 /**
@@ -98,6 +100,7 @@ function pullResult(v: unknown): OrderPullResult | null {
 function statusError(status: number, error: unknown): MsgKey {
   if (status === 403) return "integr.error.forbidden";
   if (error === "no_partner") return "integr.error.noPartner";
+  if (error === "key_expired") return "integr.error.keyExpired";
   if (status === 503 || error === "not_configured") return "integr.error.serverKey";
   if (status === 400) return "integr.error.badInput";
   if (status === 429) return "integr.error.rateLimit";
@@ -133,6 +136,7 @@ export const connectorsRepository = {
             warehouseId: typeof x.warehouseId === "string" ? x.warehouseId : null,
             stockPush: x.stockPush === true,
             lastPull: pullResult(x.lastPull),
+            expiresAt: typeof x.expiresAt === "number" ? x.expiresAt : null,
           },
         ];
       }),

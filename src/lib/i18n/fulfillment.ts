@@ -117,6 +117,17 @@ export const ru = {
   "integr.noWarehouse":
     "Подключение без склада: заказы не приходят. Владелец выбирает, на какой склад их заводить.",
   "integr.pickWarehouse": "Выбрать склад",
+  "integr.key.expired": "Ключ {platform} «{label}» истёк: заказы с площадки не приходят",
+  "integr.key.rejected": "Площадка не принимает ключ {platform} «{label}»: заказы не приходят",
+  "integr.key.soon": "Ключ {platform} «{label}» истекает {date}, осталось дней: {n}",
+  "integr.key.more": "И ещё подключений с ключом: {n}",
+  "integr.key.todo":
+    "Выпустите новый ключ в кабинете площадки, добавьте его в «Интеграциях» и удалите старое подключение.",
+  "integr.key.open": "Открыть «Интеграции»",
+  "integr.key.until": "Ключ действует до {date}",
+  "integr.key.ended": "Ключ истёк {date}",
+  "integr.error.keyExpired":
+    "Срок этого ключа уже прошёл. Выпустите новый ключ в кабинете площадки.",
   "integr.error.noPartner":
     "У этого склада нет продавца этого магазина. Добавьте продавца на склад или выберите другой склад.",
   "integr.stock.enable": "Выгружать остатки на площадку",
@@ -641,6 +652,18 @@ export const en: Record<keyof typeof ru, string> = {
   "integr.noWarehouse":
     "Connection has no warehouse: orders do not arrive. The owner picks which warehouse gets them.",
   "integr.pickWarehouse": "Choose warehouse",
+  "integr.key.expired":
+    "The {platform} key “{label}” has expired: orders from the platform do not arrive",
+  "integr.key.rejected": "The platform rejects the {platform} key “{label}”: orders do not arrive",
+  "integr.key.soon": "The {platform} key “{label}” expires on {date}, days left: {n}",
+  "integr.key.more": "And more connections with key problems: {n}",
+  "integr.key.todo":
+    "Issue a new key in the platform account, add it under Integrations and delete the old connection.",
+  "integr.key.open": "Open Integrations",
+  "integr.key.until": "Key valid until {date}",
+  "integr.key.ended": "Key expired on {date}",
+  "integr.error.keyExpired":
+    "This key has already expired. Issue a new key in the platform account.",
   "integr.error.noPartner":
     "This warehouse has no seller for this shop. Add the seller to the warehouse or choose another warehouse.",
   "integr.stock.enable": "Send stock to the platform",

@@ -221,3 +221,41 @@ test("ярлык стола: ключ своего склада, без скла
   assert.equal(connectionFor([old], null, "w2", false), null);
   assert.equal(connectionFor([old], null, "w1", true)?.id, "old");
 });
+
+/** Токен WB — JWT: срок в `exp`, подпись серверу не нужна. */
+const wbToken = (payload) =>
+  `eyJhbGciOiJFUzI1NiJ9.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.sig`;
+
+test("срок ключа: WB из exp токена, у остальных и у мусора — нет", () => {
+  const { tokenExpiry } = require("../src/cabinet/connectors");
+  assert.equal(tokenExpiry("wildberries", wbToken({ exp: 1_800_000_000 })), 1_800_000_000_000);
+  // Ozon и Маркет бессрочные: даже похожий на JWT ключ срока не даёт.
+  assert.equal(tokenExpiry("ozon", wbToken({ exp: 1_800_000_000 })), null);
+  assert.equal(tokenExpiry("wildberries", "просто-ключ"), null);
+  assert.equal(tokenExpiry("wildberries", "a.%%%.c"), null);
+  assert.equal(tokenExpiry("wildberries", wbToken({ exp: "1800000000" })), null);
+  // Миллисекунды вместо секунд или 1970 год — не срок.
+  assert.equal(tokenExpiry("wildberries", wbToken({ exp: 1_800_000_000_000 })), null);
+  assert.equal(tokenExpiry("wildberries", wbToken({ exp: 5 })), null);
+});
+
+test("сохранение WB: срок ключа в списке, истёкший ключ не сохраняется", async () => {
+  const { call } = make();
+  const exp = Math.floor(Date.now() / 1000) + 30 * 86_400;
+  const saved = await call("POST", "/api/connectors/save", {
+    system: "wildberries",
+    label: "WB",
+    token: wbToken({ exp }),
+  });
+  assert.equal(saved.status, 200);
+  const list = await call("GET", "/api/connectors");
+  assert.equal(list.body.connections[0].expiresAt, exp * 1000);
+
+  const old = await make().call("POST", "/api/connectors/save", {
+    system: "wildberries",
+    label: "WB",
+    token: wbToken({ exp: Math.floor(Date.now() / 1000) - 60 }),
+  });
+  assert.equal(old.status, 400);
+  assert.equal(old.body.error, "key_expired");
+});
