@@ -20,7 +20,6 @@ import { ReportExport } from "./ReportExport";
 import { useServiceName } from "./useServiceName";
 import { ServiceEditPanel } from "./ServiceEditPanel";
 import { serviceNote } from "./serviceNote";
-import { PriceInput } from "./PriceInput";
 import { CellCheck } from "@/components/ui/table-cells";
 import { useServiceLog } from "./useServiceLog";
 import { Select } from "@/components/ui/select";
@@ -42,7 +41,6 @@ export function ServicesPanel() {
   const svcName = useServiceName();
   const settings = useEditor((s) => s.serviceSettings);
   const setEnabled = useEditor((s) => s.setServiceEnabled);
-  const setPrice = useEditor((s) => s.setServicePrice);
   const setTwoStage = useEditor((s) => s.setTwoStageReceiving);
   const removeCustom = useEditor((s) => s.removeCustomService);
   const restoreCustom = useEditor((s) => s.restoreCustomService);
@@ -133,19 +131,16 @@ export function ServicesPanel() {
                   </span>
                 </Td>
                 <Td align="right" data-label={t("ops.services.price", { unit })}>
-                  <PriceInput
-                    key={`${s.kind}:${price ?? ""}`}
-                    value={price}
-                    label={t("ops.services.price", { unit })}
-                    placeholder={t("ops.services.noPrice")}
-                    onCommit={(n) => {
-                      setPrice(s.kind, n);
-                      // Ввод цены включает услугу: цена у выключенной — тупик,
-                      // человек не поймёт, почему услуга не идёт в счёт. Выключение
-                      // цену не стирает (Кирилл 22.11).
-                      if (n != null && !on) setEnabled(s.kind, true);
-                    }}
-                  />
+                  {/* Цена в списке — текст: правка одна, через карандаш или
+                      нажатие на строку. Открытое поле рядом с карандашом давало
+                      случайную правку цены (разбор 25.12). */}
+                  {price == null ? (
+                    <span className="text-muted-foreground" title={t("ops.services.noPrice")}>
+                      —
+                    </span>
+                  ) : (
+                    <span className="tabular-nums">{money(price, t.lang)}</span>
+                  )}
                 </Td>
                 <Td nowrap muted desktop data-label={t("ops.services.col.unit")}>
                   ₽ / {unit}

@@ -247,9 +247,13 @@ export function ProductRow({
               <Truck />
             </Button>
           )}
+          {/* На телефоне карточку товара открывает нажатие на строку, как в
+              «Услугах»: второй карандаш рядом с карандашом места путал
+              (разбор 25.12), остаётся один — у места. */}
           <Button
             size="icon-sm"
             variant="ghost"
+            className="max-md:hidden"
             onClick={onEdit}
             title={t("table.editProduct")}
             aria-label={t("table.editProduct")}

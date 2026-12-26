@@ -316,7 +316,6 @@ export function WarehouseDialog({
                 <Button
                   size="sm"
                   variant="destructive"
-                  className="h-7"
                   disabled={!nameOk}
                   onClick={() => {
                     remove(warehouse!.id);
@@ -325,12 +324,7 @@ export function WarehouseDialog({
                 >
                   {t("common.delete")}
                 </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-7"
-                  onClick={() => setConfirmDelete(false)}
-                >
+                <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>
                   {t("common.cancel")}
                 </Button>
               </div>

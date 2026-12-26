@@ -31,7 +31,7 @@ export function FloatingAction({
       disabled={disabled}
       className={cn(
         // Нижняя панель — 3.5rem плюс вырез экрана; ещё 1rem зазора.
-        "fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 rounded-full px-5 shadow-lg md:hidden",
+        "fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-11 rounded-full px-5 shadow-lg md:hidden",
         className,
       )}
     >

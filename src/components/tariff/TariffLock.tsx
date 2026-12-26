@@ -156,7 +156,7 @@ function TariffUpsell({ feature, onClose }: { feature: Feature; onClose: () => v
           </Button>
         ) : (
           <Button size="sm" disabled={ask.pending} onClick={() => void onPrimary()}>
-            {t(hasCabinetServer ? "plan.ask" : "tariff.switchTo", { plan: planName })}
+            {t(hasCabinetServer ? "plan.up" : "tariff.switchTo", { plan: planName })}
           </Button>
         )}
       </DialogFooter>
