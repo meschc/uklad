@@ -1,3 +1,4 @@
+import { focusAfterNav } from "@/lib/focusTarget";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Check, CloudDownload, Loader2, X } from "lucide-react";
 import { useEditor } from "@/lib/store";
@@ -118,7 +119,14 @@ export function OzonImportDialog({ onClose, onBack }: { onClose: () => void; onB
         {conns && conns.length === 0 && (
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <span className="text-muted-foreground">{t("ozonImport.noConnection")}</span>
-            <Button size="sm" variant="outline" onClick={() => goToView("integrations")}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                goToView("integrations");
+                focusAfterNav("integration-ozon");
+              }}
+            >
               {t("integr.key.open")}
             </Button>
           </div>

@@ -1,3 +1,4 @@
+import { focusAfterNav } from "@/lib/focusTarget";
 import { useEffect, useState } from "react";
 import { AlertTriangle, KeyRound } from "lucide-react";
 import { connectorsRepository } from "@/lib/data/connectorsRepository";
@@ -113,7 +114,14 @@ export function KeyAlerts() {
         </p>
       </div>
       {view !== "integrations" && (
-        <Button size="sm" variant="outline" onClick={() => goToView("integrations")}>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            goToView("integrations");
+            focusAfterNav(`integration-${alerts[0].system}`);
+          }}
+        >
           {t("integr.key.open")}
         </Button>
       )}
