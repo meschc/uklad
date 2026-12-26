@@ -58,6 +58,16 @@ describe("карточка Ozon", () => {
     expect(c?.imageUrl).toBe("https://ir.ozone.ru/a.jpg");
   });
 
+  it("фото с чужого хоста не берём", () => {
+    const c = mapOzonCard(
+      card("4", {
+        primary_image: "https://evil.example/ozone.ru/a.jpg",
+        images: ["https://ozone.ru.evil.example/b.jpg"],
+      }),
+    );
+    expect(c?.imageUrl).toBeUndefined();
+  });
+
   it("без артикула карточки нет", () => {
     expect(mapOzonCard({ name: "x" })).toBeNull();
   });

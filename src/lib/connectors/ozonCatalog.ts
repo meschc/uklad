@@ -60,10 +60,10 @@ function measure(v: unknown, unit: unknown, table: Record<string, number>, digit
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-/** Ссылка на картинку: только https, иначе её не покажет ни браузер, ни мы. */
+/** Ссылка на картинку: только https с серверов Ozon — чужие ссылки в базу не копим, а CSP их всё равно не покажет. */
 function image(v: unknown): string | undefined {
   const s = text(v, 500);
-  return /^https:\/\/[^\s"'<>]+$/.test(s) ? s : undefined;
+  return /^https:\/\/([a-z0-9-]+\.)*ozone\.ru\/[^\s"'<>]*$/i.test(s) ? s : undefined;
 }
 
 /** Одна карточка ответа → `OzonCard`; без артикула — `null`. */
