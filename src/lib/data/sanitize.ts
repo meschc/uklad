@@ -76,12 +76,49 @@ function checkServiceSettings(obj: Record<string, unknown>, prefix: string) {
   }
 }
 
+/**
+ * Склад без этажей (`floors` нет или пустой список) ронял «Товары», «Журнал»
+ * и «Подтверждения»: экраны берут `floors.find` и `floors[0].id`. Через
+ * интерфейс такой склад не завести, но сервер принимает его от скрипта или
+ * правленого архива. Такому складу дописываем пустой «Этаж 1» с id от id
+ * склада — он один и тот же при каждой загрузке, ссылки на него не плывут.
+ * Этаж без списка модулей получает пустой список.
+ */
+function withFloors(w: unknown): unknown {
+  if (typeof w !== "object" || w === null) return w;
+  const wh = w as { id?: unknown; floors?: unknown };
+  const list = Array.isArray(wh.floors)
+    ? wh.floors.filter((f) => typeof f === "object" && f !== null && "id" in f)
+    : [];
+  const floors = list.length
+    ? list.map((f) => (Array.isArray(f.modules) ? f : { ...f, modules: [] }))
+    : [{ id: `${String(wh.id ?? "wh")}-floor-1`, name: "Этаж 1", modules: [] }];
+  if (
+    Array.isArray(wh.floors) &&
+    floors.length === wh.floors.length &&
+    floors.every((f, i) => f === (wh.floors as unknown[])[i])
+  )
+    return w;
+  console.warn(`[sanitize] склад ${String(wh.id)}: этажи дописаны`);
+  return { ...wh, floors };
+}
+
+function checkWarehouses(out: Record<string, unknown>) {
+  if ("warehouse" in out) out.warehouse = withFloors(out.warehouse);
+  if (Array.isArray(out.otherWarehouses)) out.otherWarehouses = out.otherWarehouses.map(withFloors);
+  // Активный этаж должен быть одним из этажей склада, иначе экраны плана пусты.
+  const floors = (out.warehouse as { floors?: { id: string }[] } | undefined)?.floors;
+  if (floors?.length && !floors.some((f) => f.id === out.activeFloorId))
+    out.activeFloorId = floors[0].id;
+}
+
 export function sanitizeDomains(
   persisted: Record<string, unknown> | undefined | null,
 ): Record<string, unknown> {
   if (!persisted) return {};
   const out: Record<string, unknown> = { ...persisted };
   checkLists(out, "");
+  checkWarehouses(out);
   // Работа неактивных складов (`warehouseData`) проходит те же проверки:
   // иначе битая запись спящего склада уронила бы экран при его открытии.
   const wd = out.warehouseData;
