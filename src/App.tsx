@@ -12,6 +12,7 @@ import { holdsCompanyCopy, startServerSync } from "@/lib/store/serverSync";
 import { demoRepository } from "@/lib/data/demoRepository";
 import { startDemoTrack } from "@/lib/demoTrack";
 import { SideNav } from "@/components/nav/SideNav";
+import { KeyAlerts } from "@/components/fulfillment/KeyAlerts";
 import { MobileNav } from "@/components/nav/MobileNav";
 import { navFor } from "@/components/nav/navItems";
 import type { AppView } from "@/lib/types";
@@ -369,7 +370,10 @@ export default function App() {
           key={view}
           className="min-h-0 min-w-0 flex-1 animate-fade-in overflow-hidden bg-background md:my-2 md:mr-2 md:rounded-2xl md:border md:border-border"
         >
-          {screen}
+          <div className="flex h-full flex-col">
+            <KeyAlerts />
+            <div className="min-h-0 flex-1">{screen}</div>
+          </div>
         </div>
         <MobileNav />
       </div>

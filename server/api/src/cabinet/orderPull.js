@@ -50,6 +50,29 @@ const PER_TICK = 50;
 const MAX_PAGES = 5;
 /** Номер заказа в заявке — не длиннее, чем принимает кабинет (`MAX_EXTERNAL_ID`). */
 const MAX_EXTERNAL_ID = 64;
+/** Срок ключа Ozon спрашиваем раз в сутки: он меряется днями. */
+const KEY_CHECK_MS = 24 * 3_600_000;
+
+/**
+ * Срок ключа Ozon (`POST /v1/roles`, поле `expires_at`): с 03.09.2026 новые
+ * ключи живут 90 дней, старым площадка обещала назначить срок позже, поэтому
+ * спрашиваем у каждого, а не считаем от даты подключения. Площадка не
+ * ответила — остаётся прежний срок, спросим в следующий раз.
+ * `{ expiresAt: number | null, checkedAt }` или `prev`.
+ */
+async function ozonKeyTerm(ctx, prev, at) {
+  if (isObject(prev) && Number.isSafeInteger(prev.checkedAt) && at - prev.checkedAt < KEY_CHECK_MS)
+    return prev;
+  const res = await askPlatform(
+    { ...ctx, system: "ozon" },
+    { method: "POST", path: "/v1/roles", qs: "", body: {} },
+  );
+  if (!res.ok) return isObject(prev) ? prev : undefined;
+  const ms = Date.parse(typeof res.data?.expires_at === "string" ? res.data.expires_at : "");
+  // Срок до 2100 года; нет поля — ключ бессрочный (старый).
+  const expiresAt = Number.isSafeInteger(ms) && ms > 0 && ms < 4.1e12 ? ms : null;
+  return { expiresAt, checkedAt: at };
+}
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -808,9 +831,15 @@ function createOrderPull({
     const prevStocks = isObject(account.pull_result?.stocks)
       ? account.pull_result.stocks
       : undefined;
+    // Срок ключа Ozon — и при отказе площадки: протухший ключ должен остаться с датой.
+    const term =
+      system === "ozon"
+        ? await ozonKeyTerm({ key, params, log, fetchImpl }, account.pull_result?.key, at)
+        : undefined;
     const keep = {
       ...(prevSupply ? { wbSupply: prevSupply } : {}),
       ...(prevStocks ? { stocks: prevStocks } : {}),
+      ...(term ? { key: term } : {}),
     };
     const fetched = await fetchOrders({ key, params, log, fetchImpl }, system, at);
     let result;
@@ -905,6 +934,7 @@ function createOrderPull({
 
 module.exports = {
   createOrderPull,
+  ozonKeyTerm,
   mapOzon,
   mapWb,
   mapYm,

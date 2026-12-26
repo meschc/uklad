@@ -143,6 +143,8 @@ const SYSTEMS = {
     base: "https://api-seller.ozon.ru",
     allow: [
       ["POST", /^\/v4\/posting\/fbs\/unfulfilled\/list$/],
+      // Роли и срок ключа (`expires_at`): с 03.09.2026 ключи Ozon живут 90 дней.
+      ["POST", /^\/v1\/roles$/],
       ["POST", /^\/v2\/posting\/fbs\/package-label$/],
       ["POST", /^\/v2\/products\/stocks$/],
     ],
@@ -209,6 +211,28 @@ function queryString(query) {
   }
   const s = q.toString();
   return s ? `?${s}` : "";
+}
+
+/**
+ * Когда истекает ключ WB: его токен — JWT, срок в поле `exp` (180 дней от
+ * выпуска). Срок ключа Ozon (90 дней с 03.09.2026) узнаёт подкачка у самой
+ * площадки (`POST /v1/roles`, `orderPull.js`); Api-Key Маркета бессрочный —
+ * там отказ ловит подкачка (`rejected`). Подпись не проверяем: дата нужна
+ * для напоминания, а ключ проверит сама площадка.
+ * Не JWT или странный срок — `null`, напоминания просто не будет.
+ */
+function tokenExpiry(system, token) {
+  if (system !== "wildberries") return null;
+  const parts = token.split(".");
+  if (parts.length !== 3 || parts[1].length > 3000) return null;
+  try {
+    const { exp } = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+    // Секунды с 2017 по 2100 год: иначе это не срок, а мусор.
+    if (!Number.isSafeInteger(exp) || exp < 1.5e9 || exp > 4.1e9) return null;
+    return exp * 1000;
+  } catch {
+    return null;
+  }
 }
 
 const str = (v, max) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : "");
@@ -279,7 +303,15 @@ async function askPlatform({ system, key, params, log, fetchImpl }, { method, pa
   }
 }
 
-function createConnectors({ auth, send, log, secretKey, fetchImpl = fetch, pull = null }) {
+function createConnectors({
+  auth,
+  send,
+  log,
+  secretKey,
+  fetchImpl = fetch,
+  pull = null,
+  now = () => Date.now(),
+}) {
   const { withSession, readJson } = auth;
   const sealer = createSealer(secretKey);
   const perOrg = createRateLimit({ capacity: 60, refillPerMinute: 60 });
@@ -318,6 +350,12 @@ function createConnectors({ auth, send, log, secretKey, fetchImpl = fetch, pull 
         warehouseId: x.params?.warehouseId ?? null,
         // Выгрузка остатков включена руководителем (`stockSettings`).
         stockPush: x.params?.stockPush === true,
+        // Срок ключа (мс): WB — из токена при подключении, Ozon — ответ площадки на подкачке.
+        expiresAt: Number.isSafeInteger(x.params?.expiresAt)
+          ? x.params.expiresAt
+          : Number.isSafeInteger(x.pull_result?.key?.expiresAt)
+            ? x.pull_result.key.expiresAt
+            : null,
         // Итог последней подкачки заказов (`orderPull.js`): когда, сколько, отказ.
         lastPull: x.pull_result ?? null,
         createdAt: x.created_at,
@@ -343,6 +381,10 @@ function createConnectors({ auth, send, log, secretKey, fetchImpl = fetch, pull 
       return send(res, 400, { ok: false, error: "bad_input" });
     if (warehouseId && !/^[A-Za-z0-9_-]{1,100}$/.test(warehouseId))
       return send(res, 400, { ok: false, error: "bad_input" });
+    const expiresAt = tokenExpiry(system, token);
+    // Истёкший ключ сохранить нельзя: подключение молча не работало бы с первой минуты.
+    if (expiresAt !== null && expiresAt <= now())
+      return send(res, 400, { ok: false, error: "key_expired" });
     const out = await session(req, res, async (c, ctx, scope) => {
       // Руководитель подключает только свой склад: не назван — его склад.
       if (scope && warehouseId && warehouseId !== scope.ref) return FOREIGN;
@@ -364,6 +406,7 @@ function createConnectors({ auth, send, log, secretKey, fetchImpl = fetch, pull 
             ...(clientId ? { clientId } : {}),
             ...(partnerId ? { partnerId } : {}),
             ...(place ? { warehouseId: place } : {}),
+            ...(expiresAt !== null ? { expiresAt } : {}),
           },
           sealer.seal({ token }, aad(ctx.orgId, id)),
           ctx.accountId,
@@ -638,4 +681,5 @@ module.exports = {
   allowed,
   queryString,
   askPlatform,
+  tokenExpiry,
 };
