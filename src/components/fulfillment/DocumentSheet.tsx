@@ -2,6 +2,7 @@ import type { DocKind, DocModel } from "@/lib/documents";
 import type { Warehouse } from "@/lib/types";
 import { useT, type MsgKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Печатная форма документа (п.12). Один компонент на предпросмотр и на печать:
@@ -61,7 +62,8 @@ export function DocumentSheet({
         <div className="min-w-0">
           <p className="text-[15px] font-bold uppercase leading-tight">{t(TITLE_KEY[doc.kind])}</p>
           <p className="mt-0.5 font-mono text-[11px]">
-            {t("doc.number")} {doc.number} {t("doc.from")} {new Date(doc.date).toLocaleDateString()}
+            {t("doc.number")} {doc.number} {t("doc.from")}{" "}
+            {new Date(doc.date).toLocaleDateString(dateLocale(t.lang))}
           </p>
           {draft && (
             <p className="mt-1 inline-block border border-black px-1.5 text-[10px] font-bold tracking-widest">

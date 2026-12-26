@@ -24,6 +24,7 @@ import { EmptyState, ScreenShell } from "./ScreenShell";
 import { actionKey, useEntryText } from "./journalText";
 import { GoodsPath } from "./GoodsPath";
 import { Table, TableHeader, Th, Tr, Td } from "@/components/ui/table";
+import { dateLocale } from "@/lib/dateLocale";
 
 /** Свежие действия подтягиваются сами, пока экран открыт и смотрят «сейчас». */
 const LIVE_MS = 5000;
@@ -313,7 +314,7 @@ function Row({ e, text }: { e: ActivityEntry; text: ReturnType<typeof useEntryTe
   const t = useT();
   const error = isJournalError(e);
   const stamp = (ms: number) =>
-    new Date(ms).toLocaleString(t.lang, {
+    new Date(ms).toLocaleString(dateLocale(t.lang), {
       day: "2-digit",
       month: "2-digit",
       hour: "2-digit",

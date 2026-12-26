@@ -21,6 +21,7 @@ import { fromIso, toIso } from "@/components/ui/dates";
 import { DialogHeader, DialogShell } from "@/components/ui/dialog-shell";
 import { eyebrow } from "@/components/ui/eyebrow";
 import { digitsFor } from "@/lib/numberLimits";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Оплата сотрудника за период справа от «Выработки»: из чего сложилось «к
@@ -83,7 +84,7 @@ export function PayPanel({
     const e = id ? events.find((x) => x.id === id) : undefined;
     if (!e) return null;
     const what = t(e.type === "pack_error" ? "pay.fault.error" : "pay.fault.reject");
-    const when = `${new Date(e.at).toLocaleDateString(t.lang)} ${formatTime(e.at, t.lang)}`;
+    const when = `${new Date(e.at).toLocaleDateString(dateLocale(t.lang))} ${formatTime(e.at, t.lang)}`;
     return `${what} · ${when}${e.orderId ? ` · ${e.orderId}` : ""}`;
   };
 
@@ -193,7 +194,7 @@ export function PayPanel({
                       {a.reason}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {new Date(a.at).toLocaleDateString(t.lang)}
+                      {new Date(a.at).toLocaleDateString(dateLocale(t.lang))}
                       {a.by ? ` · ${a.by}` : ""}
                       {a.restored ? ` · ${t("restore.fromBackup")}` : ""}
                     </p>
@@ -246,7 +247,7 @@ export function PayPanel({
             {autoClosed.map((e) => (
               <p key={e.id} className="text-sm text-muted-foreground">
                 {t("pay.autoClosed", {
-                  day: new Date(e.at).toLocaleDateString(t.lang),
+                  day: new Date(e.at).toLocaleDateString(dateLocale(t.lang)),
                   time: formatTime(e.at, t.lang),
                 })}
               </p>

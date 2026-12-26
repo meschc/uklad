@@ -1,3 +1,4 @@
+import { dateLocale } from "@/lib/dateLocale";
 import { useState } from "react";
 import { FileDown, FileSpreadsheet } from "lucide-react";
 import { useEditor } from "@/lib/store";
@@ -34,7 +35,7 @@ export function ReportExport({
   const warehouse = useEditor((s) => s.warehouse);
   const settings = useEditor((s) => s.serviceSettings);
   const [busy, setBusy] = useState(false);
-  const locale = t.lang === "en" ? "en-US" : "ru-RU";
+  const locale = dateLocale(t.lang);
   const date = (ms: number) => new Date(ms).toLocaleDateString(locale);
   // Отчёт — документ для продавца: в шапке юрназвание, если оно есть.
   const partner = partnerId

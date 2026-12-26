@@ -11,6 +11,7 @@ import { SortTh, TableFilters, TableSearch, useDataTable } from "@/components/ui
 import { DialogFooter, DialogHeader, DialogShell } from "@/components/ui/dialog-shell";
 import { EmptyState, ScreenShell } from "@/components/fulfillment/ScreenShell";
 import { cn } from "@/lib/utils";
+import { dateLocale } from "@/lib/dateLocale";
 
 /** Цвет состояния — по роли, как у остальных статусов кабинета. */
 const STATE_TONE: Record<TareState, string> = {
@@ -33,7 +34,7 @@ function inside(r: TareRow, t: T): string {
 
 function printed(r: TareRow, t: T): string {
   if (!r.printedAt) return "—";
-  const d = new Date(r.printedAt).toLocaleDateString(t.lang);
+  const d = new Date(r.printedAt).toLocaleDateString(dateLocale(t.lang));
   return r.printCount > 1 ? t("tare.printedTimes", { d, n: r.printCount }) : d;
 }
 
@@ -240,7 +241,7 @@ function TareCard({
           <dt className="text-muted-foreground">{t("tare.col.printed")}</dt>
           <dd>{printed(row, t)}</dd>
           <dt className="text-muted-foreground">{t("tare.created")}</dt>
-          <dd>{new Date(row.createdAt).toLocaleDateString(t.lang)}</dd>
+          <dd>{new Date(row.createdAt).toLocaleDateString(dateLocale(t.lang))}</dd>
         </dl>
         <div>
           <h3 className="mb-1.5 font-medium">{t("tare.contents")}</h3>

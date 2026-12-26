@@ -10,6 +10,7 @@ import { useT, type TFunc } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { DialogHeader, DialogShell } from "@/components/ui/dialog-shell";
 import { Button } from "@/components/ui/button";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Печатная версия плана этажа (п.9) и её предпросмотр (п.6).
@@ -160,7 +161,7 @@ function PlanSheet({ t, fill }: { t: TFunc; fill?: boolean }) {
         <h1 className="text-base font-bold">
           {warehouse.name} · {t("floor.word")} {floorNum}
         </h1>
-        <span className="text-2xs">{new Date().toLocaleString()}</span>
+        <span className="text-2xs">{new Date().toLocaleString(dateLocale(t.lang))}</span>
       </header>
 
       <svg

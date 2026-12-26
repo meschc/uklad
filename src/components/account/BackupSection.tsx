@@ -12,6 +12,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Row } from "./ProfileRow";
 import { downloadBackup } from "./backupDownload";
 import { FieldError } from "@/components/ui/field";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Резервная копия: скачать архив, восстановить из него и срок напоминания.
@@ -56,7 +57,7 @@ export function BackupSection() {
   const [pickError, setPickError] = useState<MsgKey | null>(null);
 
   const fmt = (d: string | number) =>
-    new Date(d).toLocaleDateString(t.lang, { day: "numeric", month: "long" });
+    new Date(d).toLocaleDateString(dateLocale(t.lang), { day: "numeric", month: "long" });
 
   const pick = async (file: File) => {
     restore.reset();

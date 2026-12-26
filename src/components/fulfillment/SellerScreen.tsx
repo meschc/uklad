@@ -38,6 +38,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { toIso } from "@/components/ui/dates";
 import { Table, TableHeader, Tr, Td } from "@/components/ui/table";
 import { orderCount } from "@/lib/packing";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Кабинет продавца (п.7). Те же локальные данные, другой набор экранов и без
@@ -175,7 +176,7 @@ function RequestsTab({ t }: { t: TFunc }) {
                   className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-2xs font-semibold text-muted-foreground"
                 >
                   <CalendarClock className="size-3" />
-                  {t("tasks.shipDate", { d: new Date(d).toLocaleDateString() })}
+                  {t("tasks.shipDate", { d: new Date(d).toLocaleDateString(dateLocale(t.lang)) })}
                 </span>
               ))}
             </div>
@@ -208,7 +209,9 @@ function RequestsTab({ t }: { t: TFunc }) {
                         {r.qty}
                       </Td>
                       <Td muted data-label={t("seller.col.shipDate")}>
-                        {r.truckDate ? new Date(r.truckDate).toLocaleDateString() : "—"}
+                        {r.truckDate
+                          ? new Date(r.truckDate).toLocaleDateString(dateLocale(t.lang))
+                          : "—"}
                       </Td>
                       <Td data-label={t("tasks.col.status")}>
                         <StatusBadge status={r.status} partial={r.partial} t={t} />
@@ -225,7 +228,9 @@ function RequestsTab({ t }: { t: TFunc }) {
                         {r.status === "shipped" && (
                           <div className="mt-0.5 text-2xs text-muted-foreground">
                             {t("seller.shippedAt", {
-                              d: new Date(r.shippedAt ?? r.updatedAt).toLocaleDateString(),
+                              d: new Date(r.shippedAt ?? r.updatedAt).toLocaleDateString(
+                                dateLocale(t.lang),
+                              ),
                             })}
                             {shipmentOf(r.shipmentId)?.vehicle
                               ? ` · ${shipmentOf(r.shipmentId)!.vehicle}`

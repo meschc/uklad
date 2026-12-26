@@ -30,6 +30,7 @@ import { openObjections } from "@/lib/supplyAct";
 import { viewAllowed } from "@/components/nav/navItems";
 import { Table, TableHeader, Tr, Td } from "@/components/ui/table";
 import { FloatingAction } from "@/components/ui/floating-action";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * «Задания» — один модуль на всё, что склад должен сделать (Кирилл 22.11).
@@ -398,8 +399,8 @@ function Row({
       </Td>
       <Td muted data-label={t("tasks.col.when")}>
         {row.due != null
-          ? new Date(row.due).toLocaleDateString()
-          : new Date(row.since).toLocaleDateString()}
+          ? new Date(row.due).toLocaleDateString(dateLocale(t.lang))
+          : new Date(row.since).toLocaleDateString(dateLocale(t.lang))}
       </Td>
       <Td muted data-label={t("tasks.assignee")}>
         {who ?? "—"}

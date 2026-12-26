@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { card } from "@/components/ui/card";
 import { downloadBackup } from "./backupDownload";
 import { FieldError } from "@/components/ui/field";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Напоминание сделать копию — в кабинете, куда человек заходит первым делом.
@@ -26,7 +27,7 @@ export function BackupReminder() {
 
   const body = backup.lastBackupAt
     ? t("backup.due.ago", {
-        date: new Date(backup.lastBackupAt).toLocaleDateString(t.lang, {
+        date: new Date(backup.lastBackupAt).toLocaleDateString(dateLocale(t.lang), {
           day: "numeric",
           month: "long",
         }),

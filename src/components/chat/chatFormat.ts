@@ -1,5 +1,6 @@
 import type { TFunc } from "@/lib/i18n";
 import { nowMs } from "@/lib/utils";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Подписи времени в чате. Отдельный файл, потому что одни и те же правила
@@ -23,7 +24,7 @@ function daysAgo(at: number, now: number): number {
 
 /** Часы и минуты — время сообщения в ленте. */
 export function formatChatTime(at: number, t: TFunc): string {
-  return new Date(at).toLocaleTimeString(t.lang, {
+  return new Date(at).toLocaleTimeString(dateLocale(t.lang), {
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -40,7 +41,7 @@ export function formatChatStamp(at: number, t: TFunc): string {
   if (ago === 0) return formatChatTime(at, t);
   if (ago === 1) return t("chat.yesterday");
   const sameYear = new Date(at).getFullYear() === new Date(now).getFullYear();
-  return new Date(at).toLocaleDateString(t.lang, {
+  return new Date(at).toLocaleDateString(dateLocale(t.lang), {
     day: "2-digit",
     month: "2-digit",
     ...(sameYear ? {} : { year: "numeric" }),
@@ -52,7 +53,7 @@ export function formatChatDay(at: number, t: TFunc): string {
   const ago = daysAgo(at, nowMs());
   if (ago === 0) return t("chat.today");
   if (ago === 1) return t("chat.yesterday");
-  return new Date(at).toLocaleDateString(t.lang, {
+  return new Date(at).toLocaleDateString(dateLocale(t.lang), {
     day: "numeric",
     month: "long",
     ...(new Date(at).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),

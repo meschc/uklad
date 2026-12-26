@@ -6,6 +6,7 @@ import { useT } from "@/lib/i18n";
 import { cn, nowMs } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { eyebrow } from "@/components/ui/eyebrow";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Календарь заявок (п.10.4). Тот же источник данных, что у списка
@@ -74,7 +75,7 @@ export function RequestCalendar({
   // рендер обязан быть чистым. Календарь не живёт до следующей полуночи —
   // экран успевают закрыть, — а перерисовка от смены месяца дату не двигает.
   const [today] = useState(() => dayStart(nowMs()));
-  const monthLabel = new Date(month).toLocaleDateString(t.lang, {
+  const monthLabel = new Date(month).toLocaleDateString(dateLocale(t.lang), {
     month: "long",
     year: "numeric",
   });
@@ -110,7 +111,7 @@ export function RequestCalendar({
       >
         {[0, 1, 2, 3, 4, 5, 6].map((i) => (
           <span key={i}>
-            {new Date(first + i * DAY_MS).toLocaleDateString(t.lang, {
+            {new Date(first + i * DAY_MS).toLocaleDateString(dateLocale(t.lang), {
               weekday: "short",
             })}
           </span>

@@ -12,6 +12,7 @@ import { useNow } from "./useNow";
 import { RevokeDevice } from "./RevokeDevice";
 import { DeviceJournal } from "./DeviceJournal";
 import { Table, TableHeader, Th, Tr, Td } from "@/components/ui/table";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Устройства склада (вид `devices`, группа «О складе»): список, журнал и
@@ -115,12 +116,12 @@ export function DevicesScreen() {
                   <Td muted data-label={t("devices.col.who")}>
                     {d.revokedAt
                       ? t("devices.revoked", {
-                          d: new Date(d.revokedAt).toLocaleDateString(t.lang),
+                          d: new Date(d.revokedAt).toLocaleDateString(dateLocale(t.lang)),
                         })
                       : (who(d.id) ?? t("devices.nobody"))}
                   </Td>
                   <Td num muted align="left" data-label={t("devices.col.since")}>
-                    {new Date(d.createdAt).toLocaleDateString(t.lang)}
+                    {new Date(d.createdAt).toLocaleDateString(dateLocale(t.lang))}
                   </Td>
                   <Td align="right">
                     <div className="flex justify-end gap-2">

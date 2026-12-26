@@ -7,6 +7,7 @@ import { useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { card } from "@/components/ui/card";
 import { downloadBackup } from "./backupDownload";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Первым делом на главной — о назначенном удалении.
@@ -33,7 +34,7 @@ export function DeletionBanner() {
   }, [server]);
 
   const day = (iso: string) =>
-    new Date(iso).toLocaleDateString(t.lang, { day: "numeric", month: "long" });
+    new Date(iso).toLocaleDateString(dateLocale(t.lang), { day: "numeric", month: "long" });
 
   const onRestore = async () => {
     const res = await restore.run();

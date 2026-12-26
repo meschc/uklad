@@ -16,6 +16,7 @@ import { cn, nowMs } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { LabelPrint } from "./LabelPrint";
 import { ShipConfirm } from "./ShipConfirm";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Заявки одного назначения в карточке задания «Сборка»: то, что раньше было
@@ -136,7 +137,7 @@ export function RequestGroupCard({ target, closed }: { target: string | null; cl
               )}
             >
               <CalendarClock className="size-3" />
-              {t("tasks.shipDate", { d: new Date(d).toLocaleDateString() })}
+              {t("tasks.shipDate", { d: new Date(d).toLocaleDateString(dateLocale(t.lang)) })}
               {isOverdue(d) ? ` · ${t("tasks.overdue")}` : ""}
             </span>
           ))

@@ -21,6 +21,7 @@ import { FitToWidth } from "./FitToWidth";
 import { LabelDesigner, type LabelDraft } from "./LabelDesigner";
 import { ScreenShell } from "./ScreenShell";
 import { formatBarcode } from "@/lib/barcodeFormat";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Наклейки тары и паллет (п.18, п.6). Тару подписывают ДО приёмки: печатают
@@ -496,7 +497,7 @@ export function LabelsScreen() {
                           <span
                             className="flex items-center gap-0.5 text-success"
                             title={t("labels.printedAt", {
-                              date: new Date(info.printedAt).toLocaleDateString(),
+                              date: new Date(info.printedAt).toLocaleDateString(dateLocale(t.lang)),
                             })}
                           >
                             <Check className="size-3" />

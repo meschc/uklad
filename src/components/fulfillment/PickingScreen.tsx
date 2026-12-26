@@ -32,6 +32,7 @@ import { lastPick } from "@/lib/pickUndo";
 import { pickableBoxes } from "@/lib/inventory";
 import { PickUndoPanel } from "./PickUndoPanel";
 import { CodeTail, CodeText } from "./CodeTail";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Экран «Сборка» (п.8) — зеркало приёмки по духу, но с обратной строгостью:
@@ -429,7 +430,7 @@ export function PickingScreen({ autoStart = false }: { autoStart?: boolean } = {
                         {p?.name} ·{" "}
                         {r.truckDate
                           ? t("pick.shipDate", {
-                              d: new Date(r.truckDate).toLocaleDateString(),
+                              d: new Date(r.truckDate).toLocaleDateString(dateLocale(t.lang)),
                             })
                           : t("pick.noShipDate")}
                         {r.note ? ` · ${r.note}` : ""}
