@@ -105,24 +105,41 @@ export function TableToolbar({
           </div>
           {canEdit && (
             <>
-              {/* Главное действие экрана — загрузка товаров файлом (Кирилл 22.11):
-                  склад заводит номенклатуру импортом, а не по одному. */}
-              {/* На телефоне импорт — плавающей кнопкой внизу, остальное —
-                  значками: панель не разъезжается на три строки (разбор 27.11). */}
+              {/* Главное действие на компьютере — загрузка товаров файлом
+                  (Кирилл 22.11): склад заводит номенклатуру импортом. На
+                  телефоне файл не грузят, товар заводят на месте, поэтому
+                  плавающая кнопка — «Добавить товар», а импорт — значком
+                  (Кирилл 26.12, разбор 25.12). */}
               <Button size="sm" className="max-md:hidden" onClick={onImport}>
                 <FileInput className="size-3.5" />
                 {t("table.import")}
               </Button>
-              <FloatingAction
-                icon={<FileInput className="size-4" />}
-                label={t("table.import")}
+              <Button
+                variant="outline"
+                size="sm"
+                className="md:hidden"
                 onClick={onImport}
+                title={t("table.import")}
+              >
+                <FileInput className="size-3.5" />
+                <span className="sr-only">{t("table.import")}</span>
+              </Button>
+              <FloatingAction
+                icon={<Plus className="size-4" />}
+                label={t("table.addProduct")}
+                onClick={onAdd}
               />
               <Button variant="outline" size="sm" onClick={onFields} title={t("table.fields")}>
                 <Columns3 className="size-3.5" />
                 <span className="max-md:sr-only">{t("table.fields")}</span>
               </Button>
-              <Button variant="outline" size="sm" onClick={onAdd} title={t("table.addProduct")}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="max-md:hidden"
+                onClick={onAdd}
+                title={t("table.addProduct")}
+              >
                 <Plus className="size-3.5" />
                 <span className="max-md:sr-only">{t("table.addProduct")}</span>
               </Button>

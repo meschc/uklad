@@ -1,10 +1,9 @@
-import { Barcode, ExternalLink, MapPin, Pencil, Truck } from "lucide-react";
+import { Barcode, ExternalLink, MapPin, Package, Pencil, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cm, dimsText } from "@/lib/address";
 import { catLabel, useT } from "@/lib/i18n";
 import type { Product } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { asciiAvatar } from "@/lib/asciiAvatar";
 import { CellCheck } from "@/components/ui/table-cells";
 import type { TableRow } from "./tableRows";
 import type { ColId } from "./columns";
@@ -25,20 +24,28 @@ function safeUrl(url?: string): string | undefined {
 }
 
 /**
- * Миниатюра товара: настоящее фото, а без него — ASCII-аватарка из артикула
- * (`lib/asciiAvatar.ts`, Кирилл 14.11: «ко всем изображениям»). Картинка
- * своя у каждого товара и не меняется, внешних картинок нет.
+ * Миниатюра товара: настоящее фото, а без него — серая коробка. ASCII-аватарка
+ * из артикула (Кирилл 14.11) в каждой строке читалась как битая картинка;
+ * Кирилл 26.12 выбрал коробку товару, ASCII остаётся у людей.
  */
 function ProductThumb({ product }: { product: Product }) {
   const t = useT();
+  if (product.imageUrl)
+    return (
+      <img
+        src={product.imageUrl}
+        alt=""
+        loading="lazy"
+        className="size-9 shrink-0 rounded-md border border-border object-cover"
+      />
+    );
   return (
-    <img
-      src={product.imageUrl || asciiAvatar(product.sku, "small")}
-      alt=""
-      loading="lazy"
-      title={product.imageUrl ? undefined : t("table.photoTitle", { sku: product.sku })}
-      className="size-9 shrink-0 rounded-md border border-black/10 bg-black object-cover"
-    />
+    <span
+      title={t("table.photoTitle", { sku: product.sku })}
+      className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground"
+    >
+      <Package className="size-4" />
+    </span>
   );
 }
 
