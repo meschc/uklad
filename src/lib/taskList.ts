@@ -113,6 +113,14 @@ export function taskListRows(input: QueueInput, now: number): TaskListRow[] {
 export const isOverdue = (row: TaskListRow, now: number) =>
   row.status !== "done" && row.due != null && row.due < dayStart(now);
 
+/**
+ * Пересчёт — не в «Все активные»: тары, которые давно не пересчитывали,
+ * сотни, и среди них тонули 14 настоящих заданий (в меню 11, на экране 740,
+ * из них 726 пересчётов — «Разнести Уклад» 25.12, п. 5). Он виден своим чипом
+ * и одной строкой под списком.
+ */
+const BACKGROUND: ReadonlySet<QueueProcess> = new Set(["inventory"]);
+
 /** Какие строки показывает чип. «Мои» — те, где исполнитель записан и это я. */
 export function filterRows(
   rows: readonly TaskListRow[],
@@ -122,7 +130,7 @@ export function filterRows(
 ): TaskListRow[] {
   switch (chip) {
     case "open":
-      return rows.filter((r) => r.status !== "done");
+      return rows.filter((r) => r.status !== "done" && !BACKGROUND.has(r.process));
     case "done":
       return rows.filter((r) => r.status === "done");
     case "mine":

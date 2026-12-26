@@ -1,16 +1,10 @@
+import { useTaskRows } from "./useTaskRows";
 import { useMemo, useState } from "react";
 import { CalendarDays, ClipboardList, List, Plus, Wrench } from "lucide-react";
 import { useEditor } from "@/lib/store";
 import { hasCabinetServer } from "@/lib/data/api";
 import { myStaffId } from "@/lib/operations";
-import {
-  chipCount,
-  filterRows,
-  isOverdue,
-  taskListRows,
-  type TaskChip,
-  type TaskListRow,
-} from "@/lib/taskList";
+import { chipCount, filterRows, isOverdue, type TaskChip, type TaskListRow } from "@/lib/taskList";
 import type { QueueProcess } from "@/lib/taskQueue";
 import { useT, type MsgKey, type TFunc } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -80,13 +74,7 @@ export function TasksScreen({ initialChip = "open" }: { initialChip?: TaskChip }
   const t = useT();
   const now = useNow(60_000);
   const title = useTaskTitle();
-  const expectedShipments = useEditor((s) => s.expectedShipments);
   const requests = useEditor((s) => s.requests);
-  const boxes = useEditor((s) => s.boxes);
-  const outboundBoxes = useEditor((s) => s.outboundBoxes);
-  const tasks = useEditor((s) => s.tasks);
-  const disputes = useEditor((s) => s.disputes);
-  const receiving = useEditor((s) => s.receiving);
   const staff = useEditor((s) => s.warehouse.staff);
   const user = useEditor((s) => s.session.user);
   const me = myStaffId(staff, user);
@@ -111,22 +99,7 @@ export function TasksScreen({ initialChip = "open" }: { initialChip?: TaskChip }
   // склада нет, и под списком заявок её не найти (Кирилл 8.12).
   const [fresh, setFresh] = useState<string[]>([]);
 
-  const all = useMemo(
-    () =>
-      taskListRows(
-        {
-          expectedShipments,
-          requests,
-          boxes,
-          outboundBoxes: outboundBoxes ?? [],
-          tasks,
-          disputes,
-          receiving,
-        },
-        now,
-      ),
-    [expectedShipments, requests, boxes, outboundBoxes, tasks, disputes, receiving, now],
-  );
+  const all = useTaskRows(now);
 
   const staffName = (id?: string) => (id ? staff?.find((p) => p.id === id)?.name : undefined);
   const visible = useMemo(
@@ -176,6 +149,8 @@ export function TasksScreen({ initialChip = "open" }: { initialChip?: TaskChip }
   };
   const opened = openKey ? (all.find((r) => r.key === openKey) ?? null) : null;
 
+  // Пересчёт не входит в «Все активные» (`BACKGROUND`), но не пропадает молча.
+  const recounts = chipCount(all, "inventory", now, me);
   const chips: { id: TaskChip; label: string }[] = [
     { id: "open", label: t("tasks.chip.open") },
     ...(me ? [{ id: "mine" as const, label: t("tasks.chip.mine") }] : []),
@@ -240,7 +215,13 @@ export function TasksScreen({ initialChip = "open" }: { initialChip?: TaskChip }
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t("tasks.chips")}>
+      {/* На телефоне чипы — одной прокручиваемой строкой: в четыре строки
+          они сдвигали первое задание ниже середины экрана (25.12). */}
+      <div
+        className="flex flex-wrap items-center gap-1 max-md:-mx-4 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-4 [&>*]:shrink-0"
+        role="group"
+        aria-label={t("tasks.chips")}
+      >
         {chips.map((c) => {
           const n = chipCount(all, c.id, now, me) + (c.id === "approvals" ? extraApprovals : 0);
           // Процесс без заданий не показываем чипом, но выбранный остаётся виден.
@@ -262,6 +243,16 @@ export function TasksScreen({ initialChip = "open" }: { initialChip?: TaskChip }
           );
         })}
       </div>
+
+      {chip === "open" && recounts > 0 && (
+        <button
+          type="button"
+          onClick={() => setChip("inventory")}
+          className="self-start text-xs text-muted-foreground hover:text-foreground hover:underline"
+        >
+          {t("tasks.recountAside", { n: recounts })}
+        </button>
+      )}
 
       {approving ? (
         <ApprovalsScreen embedded switches={switches} />
