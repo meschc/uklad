@@ -116,3 +116,24 @@ describe("единый список заданий", () => {
     expect(rows[0]?.days).toHaveLength(1);
   });
 });
+
+describe("«Все активные» без пересчёта", () => {
+  it("пересчёт тары виден своим чипом, но не тонет в общем списке", () => {
+    const rows = [
+      ...taskListRows(input([req({})], [work({})]), NOW),
+      // Строка пересчёта, как её даёт очередь для давно не считанной тары.
+      ...Array.from({ length: 3 }, (_, i) => ({
+        key: `inv:${i}`,
+        process: "inventory" as const,
+        label: `UK-${i}`,
+        units: 1,
+        since: NOW - 30 * DAY,
+        active: false,
+        status: "waiting" as const,
+        days: [],
+      })),
+    ];
+    expect(chipCount(rows, "open", NOW)).toBe(2);
+    expect(chipCount(rows, "inventory", NOW)).toBe(3);
+  });
+});
