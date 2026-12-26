@@ -10,7 +10,7 @@ index.ts   create<EditorState>()(persist(...))  + installHistory + демо-по
 state.ts   интерфейсы всех срезов + EditorState (их пересечение)
            SliceCreator<T> — тип создателя среза
 helpers.ts mutateActiveFloor, makeModule, clampSize, cloneModules, cloneFloor,
-           renumberFloors, floorSourceId, resolveFloor, goodsAt, defaultShelves,
+           renumberFloors, floorSourceId, resolveFloor, askBeforeLosing, defaultShelves,
            nameForCells, nameForLayout, fieldValueKey, FLOOR_MAX
 seed.ts    seedWarehouse/B, blankWarehouse, seedProducts, seedCategoryFields,
            seedTemplates, seedStaff, seedShipments, seedAccount,

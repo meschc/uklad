@@ -11,7 +11,7 @@ import {
   type ShelfConfig,
   type Warehouse,
 } from "../types";
-import type { EditorState } from "./state";
+import type { EditorState, GoodsConflict } from "./state";
 
 /**
  * Общие помощники стора: создание модулей, клонирование этажей/модулей,
@@ -171,14 +171,42 @@ export function resolveFloor(warehouse: Warehouse, floor: Floor): Floor {
   return view;
 }
 
-/** Товары, чьи адреса исчезнут после операции. */
-export function goodsAt(
-  placements: Record<string, CellAddress>,
+/** Что потеряет место после правки плана: товар с адресом и тара с адресом. */
+interface LostPlaces {
+  productIds: string[];
+  boxIds: string[];
+  palletIds: string[];
+}
+
+function lostPlaces(s: EditorState, hits: (addr: CellAddress) => boolean): LostPlaces {
+  const standing = (list: readonly { id: string; address?: CellAddress }[] = []) =>
+    list.filter((x) => x.address && hits(x.address)).map((x) => x.id);
+  return {
+    productIds: Object.entries(s.placements)
+      .filter(([, addr]) => hits(addr))
+      .map(([productId]) => productId),
+    boxIds: standing(s.boxes),
+    palletIds: standing(s.pallets),
+  };
+}
+
+/**
+ * Правка плана, которая убирает ячейки. Стоит в них хоть что-то — сначала
+ * вопрос «на полке товар» (ТЗ, разд. 4), а сама правка ждёт в `commit`.
+ *
+ * Товар лежит в ячейке ИЛИ в таре с адресом: раньше смотрели только первое, и
+ * этаж с коробами удалялся молча, а короба оставались с адресом, которого нет.
+ */
+export function askBeforeLosing(
+  get: () => EditorState,
+  set: (patch: Partial<EditorState>) => void,
   hits: (addr: CellAddress) => boolean,
-): string[] {
-  return Object.entries(placements)
-    .filter(([, addr]) => hits(addr))
-    .map(([productId]) => productId);
+  title: Pick<GoodsConflict, "titleKey" | "titleVars">,
+  commit: () => void,
+): void {
+  const lost = lostPlaces(get(), hits);
+  if (lost.productIds.length + lost.boxIds.length + lost.palletIds.length === 0) return commit();
+  set({ pendingConflict: { ...title, ...lost, commit } });
 }
 
 /**

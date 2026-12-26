@@ -12,7 +12,7 @@ import {
   type ShelfTemplate,
 } from "../types";
 import type { ShelvesSlice, SliceCreator } from "./state";
-import { goodsAt, mutateActiveFloor, nameForCells, nameForLayout } from "./helpers";
+import { askBeforeLosing, mutateActiveFloor, nameForCells, nameForLayout } from "./helpers";
 import { seedTemplates } from "./seed";
 
 /**
@@ -30,7 +30,6 @@ export const createShelvesSlice: SliceCreator<ShelvesSlice> = (set, get) => ({
   stampTemplateId: null,
 
   setShelfCount: (id, count) => {
-    const s = get();
     const n = clamp(Math.round(count), SHELF_MIN, SHELF_MAX);
     const doIt = () =>
       set((st) =>
@@ -54,22 +53,16 @@ export const createShelvesSlice: SliceCreator<ShelvesSlice> = (set, get) => ({
         }),
       );
     // Полки срезаются с конца — теряются товары с полок ниже нового счётчика.
-    const lost = goodsAt(s.placements, (a) => a.moduleId === id && a.shelfIndex >= n);
-    if (lost.length) {
-      set({
-        pendingConflict: {
-          titleKey: "conflict.reason.shelfCount",
-          productIds: lost,
-          commit: doIt,
-        },
-      });
-      return;
-    }
-    doIt();
+    askBeforeLosing(
+      get,
+      set,
+      (a) => a.moduleId === id && a.shelfIndex >= n,
+      { titleKey: "conflict.reason.shelfCount" },
+      doIt,
+    );
   },
 
   setShelfCells: (id, index, cells) => {
-    const s = get();
     const n = clamp(Math.round(cells), CELLS_MIN, CELLS_MAX);
     const doIt = () =>
       set((st) =>
@@ -79,22 +72,13 @@ export const createShelvesSlice: SliceCreator<ShelvesSlice> = (set, get) => ({
           m.shelves = m.shelves.map((sh, i) => (i === index ? { ...sh, cells: n } : sh));
         }),
       );
-    const lost = goodsAt(
-      s.placements,
+    askBeforeLosing(
+      get,
+      set,
       (a) => a.moduleId === id && a.shelfIndex === index && a.cellIndex >= n,
+      { titleKey: "conflict.reason.shelfCells", titleVars: { n: index + 1 } },
+      doIt,
     );
-    if (lost.length) {
-      set({
-        pendingConflict: {
-          titleKey: "conflict.reason.shelfCells",
-          titleVars: { n: index + 1 },
-          productIds: lost,
-          commit: doIt,
-        },
-      });
-      return;
-    }
-    doIt();
   },
 
   applyShelvesToSelection: (cells) => {
@@ -110,23 +94,15 @@ export const createShelvesSlice: SliceCreator<ShelvesSlice> = (set, get) => ({
         }),
       );
     // Новая раскладка перекрывает старую: теряется всё, что вне её границ.
-    const lost = goodsAt(
-      s.placements,
+    askBeforeLosing(
+      get,
+      set,
       (a) =>
         s.selection.includes(a.moduleId) &&
         (a.shelfIndex >= norm.length || a.cellIndex >= norm[a.shelfIndex]),
+      { titleKey: "conflict.reason.layout" },
+      doIt,
     );
-    if (lost.length) {
-      set({
-        pendingConflict: {
-          titleKey: "conflict.reason.layout",
-          productIds: lost,
-          commit: doIt,
-        },
-      });
-      return;
-    }
-    doIt();
   },
 
   setActiveShelf: (moduleId, index) => set({ activeShelf: { moduleId, index } }),

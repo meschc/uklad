@@ -332,6 +332,8 @@ export const ru = {
   "wh.delete.work":
     "Вместе со складом безвозвратно удалятся: поставок {shipments}, заявок {requests}, тары {boxes}, рейсов {trips}.",
   "wh.delete.typeName": "Введите «{name}», чтобы подтвердить",
+  "wh.delete.stock":
+    "На складе числится {n} шт товара. Сначала отгрузите или спишите остаток: удаление склада его не спишет.",
   "wh.delete.note": "Товары останутся в номенклатуре, но потеряют свои места на этом складе.",
 
   // Общее
@@ -722,6 +724,8 @@ export const en: Record<keyof typeof ru, string> = {
   "wh.delete.work":
     "Deleted for good with the warehouse: {shipments} shipments, {requests} requests, {boxes} containers, {trips} trips.",
   "wh.delete.typeName": "Type “{name}” to confirm",
+  "wh.delete.stock":
+    "There are {n} pcs in stock here. Ship or write off the stock first: deleting the warehouse doesn't write it off.",
   "wh.delete.note": "Products stay in the catalog but lose their spots in this warehouse.",
 
   // Common

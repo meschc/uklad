@@ -1,6 +1,6 @@
 import { MODULE_SPECS, type PlacedModule } from "../types";
 import type { ModulesSlice, SliceCreator } from "./state";
-import { clampSize, cloneModules, goodsAt, makeModule, mutateActiveFloor } from "./helpers";
+import { askBeforeLosing, clampSize, cloneModules, makeModule, mutateActiveFloor } from "./helpers";
 
 /**
  * Модули на плане: постановка, правка геометрии, поворот, удаление, а также
@@ -144,29 +144,18 @@ export const createModulesSlice: SliceCreator<ModulesSlice> = (set, get) => ({
           { selection: [], activeShelf: null },
         ),
       );
-    const lost = goodsAt(s.placements, (a) => s.selection.includes(a.moduleId));
-    if (lost.length) {
-      const sections = s
-        .activeFloor()
-        .modules.filter((m) => s.selection.includes(m.id) && m.type === "section").length;
-      set({
-        pendingConflict:
-          sections === 1
-            ? {
-                titleKey: "conflict.reason.deleteSection",
-                productIds: lost,
-                commit: doIt,
-              }
-            : {
-                titleKey: "conflict.reason.deleteSections",
-                titleVars: { n: sections },
-                productIds: lost,
-                commit: doIt,
-              },
-      });
-      return;
-    }
-    doIt();
+    const sections = s
+      .activeFloor()
+      .modules.filter((m) => s.selection.includes(m.id) && m.type === "section").length;
+    askBeforeLosing(
+      get,
+      set,
+      (a) => s.selection.includes(a.moduleId),
+      sections === 1
+        ? { titleKey: "conflict.reason.deleteSection" }
+        : { titleKey: "conflict.reason.deleteSections", titleVars: { n: sections } },
+      doIt,
+    );
   },
 
   /**

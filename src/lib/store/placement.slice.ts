@@ -96,7 +96,17 @@ export const createPlacementSlice: SliceCreator<PlacementSlice> = (set, get) => 
     set((s) => {
       const placements = { ...s.placements };
       for (const id of conflict.productIds) delete placements[id];
-      return { placements, pendingConflict: null, conflictResult: null };
+      // Тара — вещь: программа её не переставит. Без адреса она ждёт
+      // размещения, как после приёмки, и товар в ней остаётся.
+      const boxes = conflict.boxIds.length
+        ? s.boxes.map((b) => (conflict.boxIds.includes(b.id) ? { ...b, address: undefined } : b))
+        : s.boxes;
+      const pallets = conflict.palletIds.length
+        ? s.pallets.map((p) =>
+            conflict.palletIds.includes(p.id) ? { ...p, address: undefined } : p,
+          )
+        : s.pallets;
+      return { placements, boxes, pallets, pendingConflict: null, conflictResult: null };
     });
 
     conflict.commit();
@@ -107,6 +117,7 @@ export const createPlacementSlice: SliceCreator<PlacementSlice> = (set, get) => 
         conflictResult: {
           moved: conflict.productIds.filter((id) => !failed.includes(id)),
           failed,
+          carriers: [...conflict.boxIds, ...conflict.palletIds],
         },
       });
     }

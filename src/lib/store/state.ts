@@ -108,12 +108,15 @@ export type SliceCreator<T> = StateCreator<EditorState, [["zustand/persist", unk
  * `commit` — замыкание с самой операцией. Хранить функцию в состоянии проще,
  * чем описывать каждую правку плана отдельным сериализуемым типом.
  */
-interface GoodsConflict {
+export interface GoodsConflict {
   /** Ключ i18n заголовка алерта (что за операция) + подстановки. */
   titleKey: MsgKey;
   titleVars?: Record<string, string | number>;
   /** Товары, которые потеряют своё место. */
   productIds: string[];
+  /** Короба и паллеты, которые в этих местах стоят. */
+  boxIds: string[];
+  palletIds: string[];
   commit: () => void;
 }
 
@@ -261,7 +264,7 @@ export interface PlacementSlice {
   /** Висящий вопрос «на полке товар, как поступить?» (ТЗ, разд. 4). */
   pendingConflict: GoodsConflict | null;
   /** Итог переноса — чтобы не потерять товары молча. */
-  conflictResult: { moved: string[]; failed: string[] } | null;
+  conflictResult: { moved: string[]; failed: string[]; carriers: string[] } | null;
 
   placeProduct: (productId: string, addr: CellAddress) => void;
   clearPlacement: (productId: string) => void;
