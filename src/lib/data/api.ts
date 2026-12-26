@@ -46,6 +46,9 @@ export function setApiOrg(orgId: string | null) {
   currentOrg = orgId;
 }
 
+/** Компания, которую запросы уже несут (`X-Uklad-Org`); до синхронизации — null. */
+export const apiOrg = (): string | null => currentOrg;
+
 /** Кто узнаёт, что сессии больше нет. Ставит кабинет, пока вход серверный. */
 export function setUnauthorizedHandler(handler: (() => void) | null) {
   onUnauthorized = handler;
