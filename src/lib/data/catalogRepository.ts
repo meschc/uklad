@@ -115,10 +115,17 @@ export function createCatalogRepository(
       (await touched(ids))
         ? fail("catalog.delete.locked")
         : attempt(() => port.get().deleteProducts(ids)),
-    importMany: (plan) =>
-      attempt(() =>
+    // Импорт с выбранным продавцом тоже передаёт ему найденные по артикулу
+    // карточки: правило то же, что у правки, и сервер его проверит.
+    importMany: async (plan) => {
+      const given = plan.update.filter((u) => "partnerId" in u.patch);
+      const seller = given[0]?.patch.partnerId;
+      const ids = given.map((u) => u.id);
+      if (await movesSeller(ids, seller)) return fail("catalog.partner.locked");
+      return attempt(() =>
         port.get().importProducts(plan.create, plan.update, plan.categories, plan.opening),
-      ),
+      );
+    },
     setCategory: (ids, category) => attempt(() => port.get().setProductsCategory(ids, category)),
     setPartner: async (ids, partnerId) =>
       (await movesSeller(ids, partnerId))

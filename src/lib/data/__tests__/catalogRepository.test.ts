@@ -230,6 +230,33 @@ describe("createCatalogRepository", () => {
     expect(res).toEqual({ ok: true, data: outcome });
   });
 
+  it("импорт с продавцом не забирает чужой товар, который уже был на складе", async () => {
+    // Arrange: артикул совпал с товаром другого продавца, а тот уже принимали.
+    const importProducts = vi.fn(() => ({ created: 0 }));
+    const own = makeProduct({ partnerId: "seller-a" });
+    const state = {
+      products: [own],
+      requests: [{ productId: own.id }],
+      receivingEvents: [],
+      importProducts,
+    };
+    const repo = createCatalogRepository(fakePort(state as never));
+    const plan = (partnerId: string) => ({
+      create: [],
+      update: [{ id: own.id, patch: { name: "Новое", partnerId } }],
+      categories: [],
+      opening: [],
+    });
+
+    // Act + Assert
+    expect(await repo.importMany(plan("seller-b"))).toEqual({
+      ok: false,
+      error: "catalog.partner.locked",
+    });
+    expect(importProducts).not.toHaveBeenCalled();
+    expect((await repo.importMany(plan("seller-a"))).ok).toBe(true);
+  });
+
   it("ищет сначала по штрихкоду и только потом по артикулу", async () => {
     // Arrange: сканер отдаёт штрихкод, а артикул продавец задаёт как угодно —
     // вплоть до совпадения с чужим штрихкодом.

@@ -334,7 +334,11 @@ export function blankCabinet(current: Persisted, email: string): Persisted {
   };
 }
 
-/** Страница уже перезагружается на новую копию. */
+/**
+ * Страница уже перезагружается на новую копию. С этой минуты старая копия в
+ * памяти ничего не пишет: иначе правка в последний миг пометила бы свежую
+ * копию незаписанной, а уход со страницы отправил бы отклонённое ещё раз.
+ */
 let leaving = false;
 
 /** Заменить копию в браузере и перезапустить кабинет на ней. */
@@ -455,7 +459,7 @@ export function startServerSync(orgId: string): () => void {
   };
 
   const schedule = (ms = SAVE_DELAY_MS) => {
-    if (stopped) return;
+    if (stopped || leaving) return;
     clearTimeout(timer);
     queued = true;
     timer = setTimeout(() => void flush(), ms);
@@ -463,11 +467,12 @@ export function startServerSync(orgId: string): () => void {
 
   /** Записать на сервер. `true` — на сервере то же, что здесь. */
   const flush = (opts?: RequestOpts): Promise<boolean> => {
+    if (leaving) return Promise.resolve(false);
     if (inflight) return inflight;
     queued = false;
     inflight = inLane(async () => {
       const meta = readMeta();
-      if (stopped || !booted || !mine(meta)) return false;
+      if (stopped || leaving || !booted || !mine(meta)) return false;
       if (desk) return true;
       const data = companyPart(persistedState(useEditor.getState()));
       const text = JSON.stringify(data);
@@ -640,7 +645,9 @@ export function startServerSync(orgId: string): () => void {
         console.warn("[uklad] данные до входа не отложились", err);
       }
       try {
-        sessionStorage.setItem(NOTE_KEY, rejected ?? "conflict");
+        // Причину, которую ещё не показали, общей не подменяем.
+        const known = rejected ?? sessionStorage.getItem(NOTE_KEY);
+        sessionStorage.setItem(NOTE_KEY, known ?? "conflict");
       } catch {
         // без пометки человек просто не увидит тост
       }
@@ -880,7 +887,7 @@ export function startServerSync(orgId: string): () => void {
   // Правки — любые изменения стора; лишние (выделение, зум) отсекает
   // сравнение с последним отправленным в `flush`.
   const unsubscribe = useEditor.subscribe(() => {
-    if (!booted || desk) return;
+    if (!booted || desk || leaving) return;
     const meta = readMeta();
     if (mine(meta) && !meta.dirty) writeMeta({ ...meta, dirty: true });
     schedule();
@@ -894,6 +901,7 @@ export function startServerSync(orgId: string): () => void {
         note === "conflict" ||
         note === "stock" ||
         note === "products" ||
+        note === "history" ||
         note === "records" ||
         note === "warehouse" ||
         note === "prices"
@@ -903,6 +911,7 @@ export function startServerSync(orgId: string): () => void {
           conflict: "sync.conflict",
           stock: "sync.stockRejected",
           products: "sync.productsRejected",
+          history: "sync.historyRejected",
           records: "sync.recordsRejected",
           warehouse: "sync.warehouseRejected",
           prices: "sync.pricesRejected",

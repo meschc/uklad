@@ -51,7 +51,7 @@ export interface DeskVersion {
 }
 
 /** Почему сервер не принял запись (кроме версии): тост после перезагрузки копии. */
-export type Rejected = "stock" | "products" | "records" | "warehouse" | "prices";
+export type Rejected = "stock" | "products" | "history" | "records" | "warehouse" | "prices";
 
 export type SaveOutcome =
   { saved: number } | { conflict: number; rejected?: Rejected } | { diverged: true };
@@ -67,6 +67,8 @@ function outcome({ status, body }: Reply): Result<SaveOutcome> {
       conflict: typeof body.version === "number" ? body.version : 0,
       ...(body.error === "stock_mismatch" ? { rejected: "stock" as const } : {}),
       ...(body.error === "products_mass_delete" ? { rejected: "products" as const } : {}),
+      // Товар с остатком или историей (`productHistory.js`).
+      ...(body.error === "product_history" ? { rejected: "history" as const } : {}),
       ...(body.error === "records_mass_delete" || body.error === "staff_mass_delete"
         ? { rejected: "records" as const }
         : {}),
