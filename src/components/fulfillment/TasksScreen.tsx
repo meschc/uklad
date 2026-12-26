@@ -248,7 +248,7 @@ export function TasksScreen({ initialChip = "open" }: { initialChip?: TaskChip }
         <button
           type="button"
           onClick={() => setChip("inventory")}
-          className="self-start text-xs text-muted-foreground hover:text-foreground hover:underline"
+          className="self-start text-left text-xs text-muted-foreground hover:text-foreground hover:underline max-md:min-h-11"
         >
           {t("tasks.recountAside", { n: recounts })}
         </button>
