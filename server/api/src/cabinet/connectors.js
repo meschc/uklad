@@ -143,6 +143,8 @@ const SYSTEMS = {
     base: "https://api-seller.ozon.ru",
     allow: [
       ["POST", /^\/v4\/posting\/fbs\/unfulfilled\/list$/],
+      // Роли и срок ключа (`expires_at`): с 03.09.2026 ключи Ozon живут 90 дней.
+      ["POST", /^\/v1\/roles$/],
       ["POST", /^\/v2\/posting\/fbs\/package-label$/],
       ["POST", /^\/v2\/products\/stocks$/],
     ],
@@ -212,10 +214,11 @@ function queryString(query) {
 }
 
 /**
- * Когда истекает ключ. Знает только WB: его токен — JWT, срок в поле `exp`
- * (180 дней от выпуска). Ключи Ozon и Маркета бессрочные, пока их не удалят
- * в кабинете площадки, — там отказ ловит подкачка (`rejected`). Подпись не
- * проверяем: дата нужна для напоминания, а ключ проверит сама площадка.
+ * Когда истекает ключ WB: его токен — JWT, срок в поле `exp` (180 дней от
+ * выпуска). Срок ключа Ozon (90 дней с 03.09.2026) узнаёт подкачка у самой
+ * площадки (`POST /v1/roles`, `orderPull.js`); Api-Key Маркета бессрочный —
+ * там отказ ловит подкачка (`rejected`). Подпись не проверяем: дата нужна
+ * для напоминания, а ключ проверит сама площадка.
  * Не JWT или странный срок — `null`, напоминания просто не будет.
  */
 function tokenExpiry(system, token) {
@@ -347,8 +350,12 @@ function createConnectors({
         warehouseId: x.params?.warehouseId ?? null,
         // Выгрузка остатков включена руководителем (`stockSettings`).
         stockPush: x.params?.stockPush === true,
-        // Срок ключа (мс), когда площадка его называет: сейчас только WB.
-        expiresAt: Number.isSafeInteger(x.params?.expiresAt) ? x.params.expiresAt : null,
+        // Срок ключа (мс): WB — из токена при подключении, Ozon — ответ площадки на подкачке.
+        expiresAt: Number.isSafeInteger(x.params?.expiresAt)
+          ? x.params.expiresAt
+          : Number.isSafeInteger(x.pull_result?.key?.expiresAt)
+            ? x.pull_result.key.expiresAt
+            : null,
         // Итог последней подкачки заказов (`orderPull.js`): когда, сколько, отказ.
         lastPull: x.pull_result ?? null,
         createdAt: x.created_at,

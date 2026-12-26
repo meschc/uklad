@@ -21,7 +21,7 @@ export interface ServerConnection {
   stockPush: boolean;
   /** Итог последней подкачки заказов на сервере; null — ещё не было. */
   lastPull: OrderPullResult | null;
-  /** Когда истекает ключ (мс); известно только у WB, иначе null. */
+  /** Когда истекает ключ (мс): WB — из токена, Ozon — ответ площадки; Маркет — null. */
   expiresAt: number | null;
 }
 

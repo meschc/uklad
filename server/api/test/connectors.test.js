@@ -259,3 +259,61 @@ test("сохранение WB: срок ключа в списке, истёкш
   assert.equal(old.status, 400);
   assert.equal(old.body.error, "key_expired");
 });
+
+test("срок ключа Ozon: из /v1/roles раз в сутки, отказ площадки не стирает прежний", async () => {
+  const { ozonKeyTerm } = require("../src/cabinet/orderPull");
+  const calls = [];
+  const reply = (status, body) => async (url, init) => {
+    calls.push({ url, init });
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { "content-type": "application/json" },
+    });
+  };
+  const ctx = (fetchImpl) => ({
+    key: { token: "k" },
+    params: { clientId: "1" },
+    log: { error() {} },
+    fetchImpl,
+  });
+  const at = Date.UTC(2026, 11, 26);
+
+  const first = await ozonKeyTerm(
+    ctx(reply(200, { expires_at: "2027-03-01T09:54:23.296Z" })),
+    undefined,
+    at,
+  );
+  assert.deepEqual(first, { expiresAt: Date.parse("2027-03-01T09:54:23.296Z"), checkedAt: at });
+  assert.match(calls[0].url, /api-seller\.ozon\.ru\/v1\/roles$/);
+  assert.equal(calls[0].init.headers["Client-Id"], "1");
+
+  // В те же сутки площадку не спрашиваем.
+  const same = await ozonKeyTerm(ctx(reply(200, {})), first, at + 3_600_000);
+  assert.equal(same, first);
+  assert.equal(calls.length, 1);
+
+  // Площадка отказала — срок остаётся прежним (протухший ключ с датой).
+  const denied = await ozonKeyTerm(
+    ctx(reply(401, { message: "Invalid Api-Key" })),
+    first,
+    at + 2 * 86_400_000,
+  );
+  assert.equal(denied, first);
+
+  // Старый бессрочный ключ: поля нет — срока нет.
+  const old = await ozonKeyTerm(ctx(reply(200, { roles: [] })), undefined, at);
+  assert.equal(old.expiresAt, null);
+});
+
+test("список: срок Ozon берётся из итога подкачки", async () => {
+  const { call, rows } = make();
+  await call("POST", "/api/connectors/save", {
+    system: "ozon",
+    label: "O",
+    clientId: "1",
+    token: "k",
+  });
+  rows[0].pull_result = { at: 1, created: 0, key: { expiresAt: 1_800_000_000_000, checkedAt: 1 } };
+  const list = await call("GET", "/api/connectors");
+  assert.equal(list.body.connections[0].expiresAt, 1_800_000_000_000);
+});
