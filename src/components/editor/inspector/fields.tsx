@@ -41,7 +41,6 @@ export function Stepper({
       <Button
         variant="outline"
         size="icon-sm"
-        className="h-7 w-7"
         disabled={disabled || value <= min}
         onClick={() => onChange(clamp(value - 1, min, max))}
       >
@@ -51,7 +50,6 @@ export function Stepper({
       <Button
         variant="outline"
         size="icon-sm"
-        className="h-7 w-7"
         disabled={disabled || value >= max}
         onClick={() => onChange(clamp(value + 1, min, max))}
       >

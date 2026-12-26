@@ -6,7 +6,7 @@ import { useEditor } from "@/lib/store";
 import { hasCabinetServer } from "@/lib/data/api";
 import { isTariffId, planRepository, type CompanyPlan } from "@/lib/data/planRepository";
 import { useCommand } from "@/lib/useCommand";
-import { TARIFF_FEATURES, featuresOf } from "@/lib/tariff";
+import { TARIFF_FEATURES, TARIFF_IDS, featuresOf } from "@/lib/tariff";
 import type { TariffId } from "@/lib/types";
 import { useT, type MsgKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -156,7 +156,15 @@ export function TariffSection() {
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={() => void confirm()} disabled={ask.pending}>
             {hasCabinetServer
-              ? t("plan.ask", { plan: t(`tariff.${pick}`) })
+              ? // Куда ведёт смена — словом (Кирилл 29.11): «повысить» или
+                // «понизить», а не безличное «попросить». Переключаем всё равно
+                // мы, это сказано строкой условий над кнопкой.
+                t(
+                  TARIFF_IDS.indexOf(pick) < TARIFF_IDS.indexOf(current) ? "plan.up" : "plan.down",
+                  {
+                    plan: t(`tariff.${pick}`),
+                  },
+                )
               : t("tariff.switchTo", { plan: t(`tariff.${pick}`) })}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setPick(null)}>

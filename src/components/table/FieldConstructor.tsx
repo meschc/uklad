@@ -191,7 +191,6 @@ function FieldRow({
               <Button
                 size="sm"
                 variant="destructive"
-                className="h-7"
                 disabled={busy}
                 onClick={() => {
                   setConfirming(false);
@@ -200,12 +199,7 @@ function FieldRow({
               >
                 {t("fields.deleteWithData")}
               </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7"
-                onClick={() => setConfirming(false)}
-              >
+              <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
                 {t("common.cancel")}
               </Button>
             </div>
