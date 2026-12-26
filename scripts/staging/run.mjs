@@ -20,6 +20,9 @@ import * as unpacked from "./scenarios/unpacked.mjs";
 import * as unverified from "./scenarios/unverified.mjs";
 import * as balance from "./scenarios/balance.mjs";
 import * as invoice from "./scenarios/invoice.mjs";
+import * as history from "./scenarios/history.mjs";
+import * as rejected from "./scenarios/rejected.mjs";
+import * as crossdock from "./scenarios/crossdock.mjs";
 import * as race from "./scenarios/race.mjs";
 
 const SCENARIOS = {
@@ -34,6 +37,9 @@ const SCENARIOS = {
   unverified,
   balance,
   invoice,
+  history,
+  rejected,
+  crossdock,
   race,
 };
 const base = process.env.STG_URL ?? "https://staging.u-klad.ru";

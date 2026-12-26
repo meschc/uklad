@@ -1,4 +1,5 @@
-import type { Box, Dispute, ExpectedShipment, ReceivingEvent } from "./types";
+import type { Box, Dispute, ExpectedShipment, FulfillmentRequest, ReceivingEvent } from "./types";
+import { orderedInTote } from "./crossDock";
 import { frozenBoxes } from "./inventory";
 import { defectDisputeId, noMarkDisputeId, overageDisputeId } from "./disputes";
 
@@ -16,6 +17,7 @@ interface RecvUndoState {
   boxes: readonly Box[];
   expectedShipments: readonly ExpectedShipment[];
   disputes?: readonly Dispute[];
+  requests?: readonly FulfillmentRequest[];
 }
 
 export interface RecvUndoPlan {
@@ -61,7 +63,9 @@ export function planRecvUndo(
   const have = (box?.lines ?? [])
     .filter((l) => l.productId === scan.productId)
     .reduce((n, l) => n + l.qty, 0);
-  if (!box || box.address || box.sealed || have < scan.qty) return { ok: false, problem: "late" };
+  // Штуки, что уже за заявками (кроссдок), скан назад не забирает.
+  const free = have - orderedInTote(s.requests ?? [], scan.boxId, scan.productId);
+  if (!box || box.address || box.sealed || free < scan.qty) return { ok: false, problem: "late" };
   if (frozenBoxes(s.disputes ?? []).has(box.id)) return { ok: false, problem: "late" };
   const shipment = scan.expectedShipmentLineId
     ? s.expectedShipments.find((sh) => sh.lines.some((l) => l.id === scan.expectedShipmentLineId))

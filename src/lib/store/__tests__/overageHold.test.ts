@@ -66,15 +66,15 @@ describe("приёмка сверх строки", () => {
     expect(store.getState().disputes).toHaveLength(1);
   });
 
-  it("кроссдок отдаёт в заявки только то, что не в карантине", () => {
+  it("кроссдок не собирает заказ в тару, где есть карантин", () => {
     const store = makeFlowStore({
       requests: [makeRequest({ id: "r1", productId: "p1", qty: 5 })],
       expectedShipments: [],
       boxes: [makeBox({ id: "b1", lines: [{ productId: "p1", qty: 3 }] })],
       disputes: [hold()],
     });
-    expect(store.getState().applyCrossDock("p1", 3, undefined, "b1")).toBe(1);
-    expect(store.getState().boxes[0].lines).toEqual([{ productId: "p1", qty: 2 }]);
+    expect(store.getState().applyCrossDock("p1", 3, undefined, "b1")).toBe(0);
+    expect(store.getState().boxes[0].lines).toEqual([{ productId: "p1", qty: 3 }]);
   });
 
   it("сборка не снимает излишек из тары, пока старший не решил", () => {

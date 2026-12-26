@@ -225,32 +225,37 @@ describe("товар не теряется и не двоится на пути 
     const { s, check } = w;
     const r = s().createRequest({ productId: "p-a", qty: 2, note: "Тула" });
     const box = s().createBox();
-    s().receiveProduct({ productId: "p-a", qty: 3, boxId: box.id, staffId: "s1" });
-    expect(s().applyCrossDock("p-a", 3, undefined, box.id)).toBe(2);
+    s().receiveProduct({ productId: "p-a", qty: 2, boxId: box.id, staffId: "s1" });
+    expect(s().applyCrossDock("p-a", 2, undefined, box.id)).toBe(2);
     check("кроссдок");
-    // Не разошедшееся по заявкам осталось в таре и поедет на место.
-    expect(s().boxes.find((b) => b.id === box.id)!.lines).toEqual([{ productId: "p-a", qty: 1 }]);
-    s().shipRequests([r], { vehicle: "А123ВС" });
-    check("кроссдок уехал");
-    expect(onHand(s()).get("p-a")).toBe(1);
+    // Тара приёмки стала тарой заказа: штуки в ней, заказ упакуют из неё.
+    expect(s().boxes.find((b) => b.id === box.id)!.lines).toEqual([{ productId: "p-a", qty: 2 }]);
+    expect(s().requests.find((x) => x.id === r)!.toteId).toBe(box.id);
+    s().badgeLogin(badgeCode("s1"), "pack");
+    s().packStart(box.barcode, "UK-OUT-1");
+    expect(s().packSession).toBeTruthy();
+    for (let i = 0; i < 2; i++) {
+      expect(s().packScanItem(A.barcode!).kind).toBe("ok");
+      s().packScanLabel(pendingLabel(s().packSession!)!);
+    }
+    while (pendingLabel(s().packSession!)) s().packScanLabel(pendingLabel(s().packSession!)!);
+    s().packFinish();
+    check("кроссдок упакован");
+    expect(s().requests.find((x) => x.id === r)!.packedAt).toBeTruthy();
+    expect(s().disputes.filter((x) => x.kind === "shortage")).toEqual([]);
+    expect(onHand(s()).get("p-a")).toBe(2);
   });
 
-  // Кирилл 05.12: отменённый кроссдок не теряется — старший кладёт его в тару.
-  it("кроссдок отменили: товар без места, старший положил в тару — не пропал и не задвоился", () => {
+  it("кроссдок отменили: товар остался в таре приёмки", () => {
     const w = warehouse();
     const { s, check } = w;
     const r = s().createRequest({ productId: "p-a", qty: 2, note: "Тула" });
     const box = s().createBox();
     s().receiveProduct({ productId: "p-a", qty: 2, boxId: box.id, staffId: "s1" });
-    expect(s().applyCrossDock("p-a", 2, undefined, box.id)).toBe(2);
+    s().applyCrossDock("p-a", 2, undefined, box.id);
     s().updateRequestStatus(r, "cancelled");
     check("кроссдок отменён");
-    const tote = s().createBox();
-    expect(s().putBackCancelled(r, tote.id)).toBe(true);
-    check("отменённое в таре");
-    expect(s().boxes.find((b) => b.id === tote.id)!.lines).toEqual([{ productId: "p-a", qty: 2 }]);
-    expect(s().putBackCancelled(r, tote.id)).toBe(false);
-    expect(onHand(s()).get("p-a")).toBe(2);
+    expect(s().boxes.find((b) => b.id === box.id)!.lines).toEqual([{ productId: "p-a", qty: 2 }]);
   });
 
   it("старший списал брак, пока тара на столе: при закрытии он не возвращается", () => {

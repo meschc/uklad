@@ -2,6 +2,8 @@ import { useLayoutEffect, useMemo, useState } from "react";
 import { ArrowLeft, PackageCheck, Truck, Undo2 } from "lucide-react";
 import { useEditor } from "@/lib/store";
 import { handOverReceiving } from "@/lib/receiving";
+import { dockSplit, holdsOrders, isDockTote } from "@/lib/crossDock";
+import { overReceived } from "@/lib/disputes";
 import { lastReceipt } from "@/lib/recvUndo";
 import { levelFor, signal } from "@/lib/scanSignal";
 import { fulfillmentRepository, type Result } from "@/lib/data";
@@ -304,12 +306,9 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
       return;
     }
     // В тару сборки не принимают: принятое смешалось бы с заказом. Сервер
-    // такую приёмку тоже не примет (`deskReceive.js`).
-    const picking = requests.some(
-      (r) =>
-        r.toteId === found.id && !r.packedAt && r.status !== "shipped" && r.status !== "cancelled",
-    );
-    if (picking) {
+    // такую приёмку тоже не примет (`deskReceive.js`). Тара этой же
+    // кроссдок-поставки — другое дело: в неё и принимают под заказы.
+    if (holdsOrders(requests, found.id) && !isDockTote(found, shipment, receivingEvents)) {
       fail("recv.box.picking");
       return;
     }
@@ -340,6 +339,18 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
     ) {
       fail("recv.box.mixed");
       return;
+    }
+    // Кроссдок: в таре заказов — только товар заказов, лишнее в другую тару.
+    if (shipment?.crossDock) {
+      const line = shipment.lines.find((l) => l.id === d.lineId);
+      const held = !!d.defect || !!d.unmarked || (!!line && overReceived(line, d.qty) > 0);
+      const scan = { productId: d.product.id, qty: d.qty, held };
+      const split = dockSplit(requests, box, scan, shipment.id);
+      if (split) {
+        if (split.n > 0) fail("recv.crossDock.split", { n: split.n });
+        else fail("recv.crossDock.other");
+        return;
+      }
     }
     // Товар с обязательной маркировкой: сначала код каждой штуки (брак — без кодов).
     if (d.product.marked && !d.defect && d.marks === undefined) {
@@ -396,9 +407,11 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
   };
 
   /**
-   * Кроссдок-тара уезжает в зону отгрузки без адреса: она физически не
-   * хранится, и в занятость (`buildOccupancy`) попадать не должна.
+   * Кроссдок-тара с заказами едет на упаковку без адреса: она не хранится, и
+   * в занятость (`buildOccupancy`) попадать не должна. Тара, где заказов нет,
+   * закрывается как обычная — в ячейку, иначе её товар никто не найдёт.
    */
+  const dockBox = crossDock && !!box && holdsOrders(requests, box.id);
   const closeCrossDockBox = async () => {
     if (!box) return;
     if (pallet) {
@@ -505,7 +518,12 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
     >
       {toteLabel && <NewToteLabel key={toteLabel} code={toteLabel} />}
       {step !== "shipment" && (
-        <Stepper step={step} hasShipment={!!shipment} crossDock={crossDock} t={t} />
+        <Stepper
+          step={step}
+          hasShipment={!!shipment}
+          crossDock={crossDock && step !== "place"}
+          t={t}
+        />
       )}
 
       {shipment && step !== "shipment" && (
@@ -586,11 +604,11 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
         <ProductStep
           box={box}
           shipment={shipment}
-          crossDock={crossDock}
+          crossDock={dockBox}
           status={scan.status}
           blocked={!!newProductCode}
           onScan={onScanProduct}
-          onCloseBox={() => (crossDock ? void closeCrossDockBox() : go({ step: "place" }))}
+          onCloseBox={() => (dockBox ? void closeCrossDockBox() : go({ step: "place" }))}
           t={t}
         />
       )}
