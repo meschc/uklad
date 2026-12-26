@@ -147,6 +147,8 @@ const SYSTEMS = {
       ["POST", /^\/v1\/roles$/],
       ["POST", /^\/v2\/posting\/fbs\/package-label$/],
       ["POST", /^\/v2\/products\/stocks$/],
+      // Каталог магазина для импорта карточек — только чтение (`ozonCatalog.ts`).
+      ["POST", /^\/v4\/product\/info\/attributes$/],
     ],
     // Меняет статус заказа на площадке — только из прохода сервера, кабинету
     // через прокси недоступно (`allowed(…, "server")`).
