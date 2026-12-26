@@ -31,6 +31,14 @@ const PALETTE =
 
 const DS_RULES = [
   {
+    // «Разнести Уклад» 25.12, п. 4: дата по настройке браузера — «12/26/2026»
+    // рядом с «25.12» и так же на напечатанной накладной.
+    selector:
+      "CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/][arguments.length=0], CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/][arguments.0.property.name='lang'], CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/][arguments.0.name='lang']",
+    message:
+      "Дата или число без языка интерфейса (или с голым t.lang — «en» даёт американский порядок). Язык — dateLocale(t.lang) из @/lib/dateLocale.",
+  },
+  {
     selector: `Literal[value=${PALETTE}], TemplateElement[value.raw=${PALETTE}]`,
     message:
       "Цвет палитры Tailwind мимо токенов. Берите токен по роли: primary, success, warning, destructive, muted-foreground (src/index.css).",

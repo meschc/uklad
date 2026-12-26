@@ -35,6 +35,7 @@ import {
   Tile,
   TileGrid,
 } from "./SpecFields";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Паспорт склада (п.28, п.1): что это за объект, как он работает, что в нём
@@ -598,7 +599,7 @@ export function WarehouseSpecScreen() {
         <Shield className="size-3" />
         {spec.updatedAt
           ? t("spec.updated", {
-              d: new Date(spec.updatedAt).toLocaleDateString(),
+              d: new Date(spec.updatedAt).toLocaleDateString(dateLocale(t.lang)),
             })
           : t("spec.neverUpdated")}
       </p>

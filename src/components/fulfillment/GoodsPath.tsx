@@ -15,6 +15,7 @@ import { DialogHeader, DialogShell } from "@/components/ui/dialog-shell";
 import { EmptyState } from "./ScreenShell";
 import { CodeTail, CodeText } from "./CodeTail";
 import { actionKey, useEntryText } from "./journalText";
+import { dateLocale } from "@/lib/dateLocale";
 
 type Text = ReturnType<typeof useEntryText>;
 
@@ -140,7 +141,7 @@ export function GoodsPath() {
 }
 
 const stamp = (lang: string, ms: number) =>
-  new Date(ms).toLocaleString(lang, {
+  new Date(ms).toLocaleString(dateLocale(lang), {
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",

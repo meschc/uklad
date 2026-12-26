@@ -25,6 +25,7 @@ import { parcelCard, type ParcelCard } from "@/lib/parcelCard";
 import { ParcelCardView } from "./ParcelCardView";
 import { ParcelOpen } from "./ParcelOpen";
 import { LookupBrowser } from "./LookupBrowser";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * «Что это?» — справка по любому коду склада (п.4).
@@ -273,7 +274,7 @@ function BoxResult({ result, t }: { result: Extract<LookupResult, { kind: "box" 
           { label: t("lookup.onPallet"), value: pallet?.barcode ?? "—", mono: true },
           {
             label: t("lookup.created"),
-            value: new Date(box.createdAt).toLocaleString(),
+            value: new Date(box.createdAt).toLocaleString(dateLocale(t.lang)),
           },
           { label: t("lookup.total"), value: String(total), strong: true },
         ]}

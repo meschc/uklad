@@ -15,6 +15,7 @@ import { eyebrow } from "@/components/ui/eyebrow";
 import { LIMITS } from "@/lib/numberLimits";
 import { Select } from "@/components/ui/select";
 import { FormError } from "@/components/ui/field";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Панель документа справа — правка черновика и подтверждение. Не окно поверх
@@ -171,7 +172,7 @@ export function DocPanel({
             <BadgeCheck className="size-4 text-success" />
             {t("doc.confirmedBy", {
               who,
-              d: new Date(record?.confirmedAt ?? 0).toLocaleString(t.lang),
+              d: new Date(record?.confirmedAt ?? 0).toLocaleString(dateLocale(t.lang)),
             })}
           </p>
         ) : (

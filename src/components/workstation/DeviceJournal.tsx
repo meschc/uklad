@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { JournalActions } from "./JournalActions";
 import type { JournalRefs } from "@/lib/data/deskServer";
 import { FormError } from "@/components/ui/field";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Журнал устройства: кто за ним сейчас и кто работал раньше. Тот же журнал
@@ -50,12 +51,12 @@ export function DeviceJournal({
     (ref && staff.find((m) => m.id === ref)?.name) || t("devices.journal.nobody");
   const kind = (k: string) => t((DESK_KINDS.has(k) ? `devices.op.${k}` : `ws.ev.${k}`) as MsgKey);
   const time = (ms: number, sec = false) =>
-    new Date(ms).toLocaleTimeString(t.lang, {
+    new Date(ms).toLocaleTimeString(dateLocale(t.lang), {
       hour: "2-digit",
       minute: "2-digit",
       ...(sec ? { second: "2-digit" } : {}),
     });
-  const day = (ms: number) => new Date(ms).toLocaleDateString(t.lang);
+  const day = (ms: number) => new Date(ms).toLocaleDateString(dateLocale(t.lang));
   const rows = journal ? journalRows(journal.entries, device, journal.events) : [];
 
   return (

@@ -32,6 +32,7 @@ import { EmptyState } from "./ScreenShell";
 import { EmbeddedShell } from "./embeddedShell";
 import { FieldError, FormError } from "@/components/ui/field";
 import { Table, TableHeader, Th, Tr, Td } from "@/components/ui/table";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Шаг 5.1 — выбор ожидаемой поставки.
@@ -158,7 +159,7 @@ function ShipmentCard({
               n: sh.lines.length,
               unit: t.plural(sh.lines.length, ["позиция", "позиции", "позиций"], ["line", "lines"]),
             })}{" "}
-            · {new Date(sh.createdAt).toLocaleDateString()}
+            · {new Date(sh.createdAt).toLocaleDateString(dateLocale(t.lang))}
           </p>
         </div>
         {sh.crossDock && (

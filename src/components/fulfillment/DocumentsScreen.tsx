@@ -15,6 +15,7 @@ import { DocPanel } from "./DocPanel";
 import { ScreenShell, EmptyState } from "./ScreenShell";
 import { ArchiveNote } from "./ArchiveNote";
 import { InventoryActView } from "./InventoryActView";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Документы склада (п.12): лист сборки, накладная на отгрузку, лист приёмки и
@@ -146,7 +147,7 @@ export function DocumentsScreen() {
       .map((e) => ({
         id: e.sourceId,
         title: e.title || t(tab === "shipment" ? "doc.src.noTarget" : "doc.src.shipment"),
-        hint: new Date(e.date).toLocaleDateString(t.lang),
+        hint: new Date(e.date).toLocaleDateString(dateLocale(t.lang)),
         status: e.status,
         record: e.record,
       }));
@@ -193,7 +194,7 @@ export function DocumentsScreen() {
     confirmedLine: confirmed
       ? t("doc.confirmedBy", {
           who: (warehouse.staff ?? []).find((m) => m.id === confirmed.confirmedBy)?.name ?? "—",
-          d: new Date(confirmed.confirmedAt ?? 0).toLocaleDateString(t.lang),
+          d: new Date(confirmed.confirmedAt ?? 0).toLocaleDateString(dateLocale(t.lang)),
         })
       : undefined,
   };
