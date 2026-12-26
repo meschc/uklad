@@ -100,7 +100,7 @@ export const ru = {
     "Товар уже был на складе: продавца не сменить, иначе прошлый счёт уйдёт не тому. Заведите новую карточку",
   "table.notFound.title": "Ничего не найдено",
   "table.notFound.hint": "Попробуйте изменить запрос или сбросить фильтры.",
-  "table.photoTitle": "Фото — демо-генерация по артикулу {sku}",
+  "table.photoTitle": "Нет фото у товара {sku}",
   "table.addrTitle": "Этаж {f} · Секция {s} · Полка {sh} · Ячейка {c}",
 
   // Назначение места (AssignDialog)
@@ -390,7 +390,7 @@ export const en: Record<keyof typeof ru, string> = {
     "This item has already been in the warehouse: its seller can't be changed, or a past invoice would go to the wrong seller. Create a new item card",
   "table.notFound.title": "Nothing found",
   "table.notFound.hint": "Try changing the query or resetting the filters.",
-  "table.photoTitle": "Photo — demo generated from SKU {sku}",
+  "table.photoTitle": "No photo for {sku}",
   "table.addrTitle": "Floor {f} · Section {s} · Shelf {sh} · Cell {c}",
 
   // Assign storage (AssignDialog)
