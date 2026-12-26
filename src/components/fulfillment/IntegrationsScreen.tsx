@@ -204,7 +204,11 @@ function IntegrationCard({
   const ready = filled === spec.fields.length;
 
   return (
-    <section className={card({ pad: "none", className: "overflow-hidden" })}>
+    // Цель ссылок «открыть подключение» с других экранов (`focusAfterNav`).
+    <section
+      data-focus-id={`integration-${spec.id}`}
+      className={card({ pad: "none", className: "overflow-hidden" })}
+    >
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
         <BrandMark brand={spec.brand} />
         {/* basis-48: на телефоне описанию не хватает места рядом со
