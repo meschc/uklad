@@ -13,7 +13,8 @@ import {
   readSchema,
   readTexts,
 } from "./src/hub/api";
-import { setMark, sync } from "./src/hub/sync";
+import { setMark, sync, update } from "./src/hub/sync";
+import { buildArchive } from "./src/hub/zip";
 
 /**
  * Пульт Уклада — локальная страница для Кирилла (`npm run hub`, порт 5178).
@@ -134,6 +135,9 @@ const parse = (text: string): unknown => {
 };
 
 let stale: string[] = [];
+/** Когда данные карты последний раз удачно сверены с GitHub. */
+let fresh = "";
+const clock = () => new Date().toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" });
 
 function productVersion() {
   try {
@@ -157,9 +161,13 @@ function hubApi(): Plugin {
       // Карту треды правят в uklad-hub на GitHub — подтягиваем её раз в минуту
       // в фоне, чтобы пульт не надо было перезапускать.
       const name = path.basename(DATA);
+      if (!stale.includes(name)) fresh = clock();
       const exchange = () =>
         sync(DATA).then(
-          () => (stale = stale.filter((s) => s !== name)),
+          () => {
+            stale = stale.filter((s) => s !== name);
+            fresh = clock();
+          },
           () => (stale = [...new Set([...stale, name])]),
         );
       const tick = setInterval(() => void exchange(), 60_000);
@@ -196,12 +204,21 @@ function hubApi(): Plugin {
         }
         if (url.pathname === "/api/export") {
           const md = buildExport(readMap(), readSchema(ROOT), listDocs(roots), productVersion());
-          res.setHeader("Content-Type", "text/markdown; charset=utf-8");
+          const { tasks, marks } = readMap();
+          const body = buildArchive({
+            repo: ROOT,
+            hub: DATA,
+            mapMd: md,
+            texts: await readTexts(ROOT),
+            tasks,
+            marks,
+          });
+          res.setHeader("Content-Type", "application/zip");
           res.setHeader(
             "Content-Disposition",
-            `attachment; filename="uklad-pult-${new Date().toISOString().slice(0, 10)}.md"`,
+            `attachment; filename="uklad-${new Date().toISOString().slice(0, 10)}.zip"`,
           );
-          return res.end(md);
+          return res.end(body);
         }
         if (req.url === "/api/status") {
           const [sha, subject, date] = git(
@@ -219,6 +236,7 @@ function hubApi(): Plugin {
             links: LINKS,
             dataDir: DATA,
             stale,
+            fresh,
             changed: minute(lastChange(path.join(DATA, "map"))),
           });
         }
@@ -229,6 +247,22 @@ function hubApi(): Plugin {
           const ok = await setMark(DATA, parse(body)).catch(() => false);
           if (ok) void exchange();
           return send({ ok }, ok ? 200 : 400);
+        }
+        if (req.url === "/api/update" && req.method === "POST") {
+          if (!own) return send({ ok: false }, 403);
+          const { deps, ...result } = await update(ROOT, DATA);
+          if (result.ok) {
+            stale = [];
+            fresh = clock();
+          }
+          if (!deps) return send(result);
+          // Пришли новые библиотеки: ставим и поднимаем хаб заново на том же адресе.
+          return execFile("npm", ["install", "--no-audit", "--no-fund"], { cwd: ROOT }, (err) => {
+            send(
+              err ? { ok: false, text: "Новые библиотеки не встали, открой «Терминал»" } : result,
+            );
+            if (!err) void server.restart(true);
+          });
         }
         if (req.url === "/api/terminal" && req.method === "POST") {
           if (!own) return send({ ok: false }, 403);

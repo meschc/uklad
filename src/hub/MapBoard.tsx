@@ -10,6 +10,7 @@ import {
   type HubMap,
   type MapNode,
 } from "./data";
+import { LaunchTag } from "./LaunchTag";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -32,6 +33,7 @@ const DONE_PREVIEW = 8;
 export function MapBoard({ map, onOpen }: { map: HubMap; onOpen: (id: string) => void }) {
   const [q, setQ] = useState("");
   const [branch, setBranch] = useState<string | null>(null);
+  const [before, setBefore] = useState(false);
   const byId = useMemo(() => new Map(map.nodes.map((n) => [n.id, n])), [map]);
   // Тема с карточками — вкладка; тема, внутри которой ничего нет, сама карточка,
   // иначе вкладка открывалась бы пустой (Кирилл 28.12).
@@ -51,6 +53,7 @@ export function MapBoard({ map, onOpen }: { map: HubMap; onOpen: (id: string) =>
   const leaves = map.nodes.filter((n) => {
     if (!n.status || n.id === "root") return false;
     if (n.parent === "root" && parents.has(n.id)) return false;
+    if (before && n.launch !== "before") return false;
     if (branch && branchOf(n, byId)?.id !== branch) return false;
     const s = q.trim().toLowerCase();
     return !s || `${n.title} ${n.note ?? ""}`.toLowerCase().includes(s);
@@ -69,6 +72,7 @@ export function MapBoard({ map, onOpen }: { map: HubMap; onOpen: (id: string) =>
             tone={tone(b.id)}
           />
         ))}
+        <LaunchTag map={map} on={before} onChange={setBefore} />
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}

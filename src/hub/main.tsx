@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import {
   Columns3,
@@ -8,6 +8,7 @@ import {
   Languages,
   Link2,
   Network,
+  Package,
   ListChecks,
   Target,
   X,
@@ -17,6 +18,7 @@ import { DialogHeader, DialogShell } from "@/components/ui/dialog-shell";
 import { loadMap, loadStatus, type HubMap, type HubStatus } from "./data";
 import { Segmented } from "@/components/ui/segmented";
 import { Goals } from "./Goals";
+import { GoodsParts, GoodsPath } from "./Goods";
 import { Home } from "./Home";
 import { Tasks } from "./Tasks";
 import { MapBoard } from "./MapBoard";
@@ -45,6 +47,8 @@ type Tab =
   | "launch"
   | "board"
   | "nodes"
+  | "goods"
+  | "parts"
   | "docs"
   | "memory"
   | "trash"
@@ -65,6 +69,7 @@ const GROUPS: NavGroup<Tab>[] = [
       { value: "tasks", label: "Задачи", icon: ListChecks },
       { value: "board", label: "Доска", icon: Columns3 },
       { value: "nodes", label: "Карта", icon: Network },
+      { value: "goods", label: "Товар", icon: Package },
     ],
   },
   {
@@ -83,6 +88,10 @@ const INNER: Partial<Record<Tab, { value: Tab; label: string }[]>> = {
   tasks: [
     { value: "tasks", label: "Мои" },
     { value: "launch", label: "До запуска" },
+  ],
+  goods: [
+    { value: "goods", label: "Путь" },
+    { value: "parts", label: "Из чего состоит" },
   ],
   docs: [
     { value: "docs", label: "Документы" },
@@ -118,20 +127,20 @@ function Hub() {
   const [status, setStatus] = useState<HubStatus | null>(null);
   const [error, setError] = useState("");
 
+  const refresh = useCallback(() => {
+    loadMap().then(setMap, (e: Error) => setError(e.message));
+    loadStatus().then(setStatus, () => {});
+  }, []);
   useEffect(() => {
     const go = () => setNav(readHash());
     addEventListener("hashchange", go);
     return () => removeEventListener("hashchange", go);
   }, []);
   useEffect(() => {
-    const tick = () => {
-      loadMap().then(setMap, (e: Error) => setError(e.message));
-      loadStatus().then(setStatus, () => {});
-    };
-    tick();
-    const t = setInterval(tick, 60_000);
+    refresh();
+    const t = setInterval(refresh, 60_000);
     return () => clearInterval(t);
-  }, []);
+  }, [refresh]);
 
   const nav = (t: Tab, n = node) => (location.hash = `${t}/${encodeURIComponent(n)}`);
   const open = (id: string) => nav("nodes", id);
@@ -149,6 +158,7 @@ function Hub() {
         value={menuOf(tab)}
         onChange={(t) => nav(t, "root")}
         status={status}
+        onUpdated={refresh}
       />
       <main className="my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-y-auto rounded-2xl border border-border bg-background px-6 py-5">
         <ScreenTitle tab={tab} onTab={(t) => nav(t, "root")} />
@@ -166,6 +176,8 @@ function Hub() {
         )}
         {map && tab === "goals" && <Goals map={map} onTask={openTask} onNode={peek} />}
         {map && tab === "tasks" && <Tasks map={map} at={node} onGo={openTask} />}
+        {tab === "goods" && <GoodsPath />}
+        {tab === "parts" && <GoodsParts />}
         {map && tab === "nodes" && <MapNodes map={map} selected={node} onOpen={peek} />}
         {map && tab === "sessions" && <Sessions map={map} />}
         {map && tab === "board" && <MapBoard map={map} onOpen={peek} />}
@@ -224,6 +236,8 @@ const HINTS: Record<Tab, string> = {
   launch: "Всё, что осталось закрыть до запуска.",
   board: "Узлы по статусам, как публичная дорожная карта.",
   nodes: "Весь продукт одной схемой: слева разработка, справа смысл.",
+  goods: "Как товар идёт от продавца до площадки и кто с ним работает.",
+  parts: "Что в чём лежит и за что отвечает каждая часть склада.",
   docs: "Документы из репозитория и закрытой папки хаба.",
   memory: "Копия памяти проекта, только чтение.",
   trash: "Устаревшее, у каждого написано, почему убрано.",
