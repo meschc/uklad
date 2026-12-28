@@ -54,7 +54,7 @@ export function HubNav<T extends string>({
           ))}
         </div>
       ))}
-      <div className="mt-auto flex flex-col gap-0.5 pt-2">
+      <div className="mt-auto flex flex-col gap-0.5 border-t border-menu-border pt-2">
         <a
           href="/api/export"
           title="Карта, таблицы и список документов одним файлом"

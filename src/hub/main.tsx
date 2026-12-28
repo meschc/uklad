@@ -48,32 +48,29 @@ type Tab =
   | "memory"
   | "updates"
   | "links";
-/** Меню слева группами, как в кабинете: карта продукта, данные, прочее. */
+/** Меню слева группами, как в кабинете: работа и материалы. */
 const GROUPS: NavGroup<Tab>[] = [
+  // Две группы (28.12, совет проекта «Я»): чем работаешь каждый день и к чему
+  // обращаешься за справкой. «Память» — последней, к ней ходят реже всего.
   {
-    title: "Карта",
+    title: "Работа",
     items: [
       { value: "nodes", label: "Узлы", icon: Network },
       { value: "tree", label: "Карта", icon: FolderTree },
       { value: "board", label: "Доска", icon: Columns3 },
       { value: "launch", label: "До запуска", icon: Rocket },
       { value: "sessions", label: "Сессии", icon: History },
+      { value: "updates", label: "Обновления", icon: Sparkles },
     ],
   },
   {
-    title: "Данные",
+    title: "Материалы",
     items: [
       { value: "tables", label: "Таблицы", icon: Database },
       { value: "texts", label: "Тексты", icon: Languages },
       { value: "docs", label: "Документы", icon: FileText },
-      { value: "memory", label: "Память", icon: Brain },
-    ],
-  },
-  {
-    title: "Продукт",
-    items: [
-      { value: "updates", label: "Обновления", icon: Sparkles },
       { value: "links", label: "Ссылки", icon: Link2 },
+      { value: "memory", label: "Память", icon: Brain },
     ],
   },
 ];
