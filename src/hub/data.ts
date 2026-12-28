@@ -53,7 +53,42 @@ export type Checkpoint = {
   questions?: string[];
 };
 
+/** Шаг задачи: что сделать, где открыть и что скопировать — чтобы хватило без вопросов. */
+type TaskStep = {
+  id: string;
+  title: string;
+  d?: string;
+  /** Ссылка наружу или документ хаба (`hub:…`), подпись кнопки — `open`. */
+  href?: string;
+  doc?: string;
+  open?: string;
+  /** Готовый текст: копируется нажатием. */
+  copy?: string;
+};
+
+/** Задача, которую руками делает Кирилл: `map/tasks/<id>.json`, пишет её Claude. */
+export type Task = {
+  id: string;
+  title: string;
+  note?: string;
+  order?: number;
+  /** Этап (`map/stages`) и узел карты, к которым она относится. */
+  stage?: string;
+  node?: string;
+  due?: string;
+  /** Раньше этого дня не выйдет: до него задача стоит в «Потом». */
+  from?: string;
+  /** Отложена: когда вернуться, словами. */
+  later?: string;
+  steps: TaskStep[];
+};
+
+/** Отметки шагов, `map/marks/<задача>.json`: шаг → день. Пишет хаб, не Claude. */
+type Marks = { id: string } & Record<string, string>;
+
 export type HubMap = {
+  tasks: Task[];
+  marks: Marks[];
   nodes: MapNode[];
   links: MapLink[];
   stages: Stage[];
@@ -92,6 +127,8 @@ export const sessionUrl = (s: string) =>
 export const loadDocs = () => getJson<import("./api").Doc[]>("/api/docs");
 export const loadDoc = (id: string) =>
   getJson<{ text: string }>(`/api/doc?id=${encodeURIComponent(id)}`);
+export const markStep = (task: string, step: string, on: boolean) =>
+  fetch("/api/mark", { method: "POST", body: JSON.stringify({ task, step, on }) });
 export const openTerminal = () => fetch("/api/terminal", { method: "POST" });
 
 /** Колонки — те же, что на /roadmap сайта: статус узла → колонка доски. */

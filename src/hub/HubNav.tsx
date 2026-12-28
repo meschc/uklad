@@ -29,7 +29,11 @@ export function HubNav<T extends string>({
       aria-label="Разделы пульта"
       className="flex h-screen w-56 shrink-0 flex-col gap-0.5 overflow-y-auto bg-menu px-2 py-3 text-menu-foreground"
     >
-      <a href="#nodes/root" className="mb-2 flex min-h-12 items-center gap-2 p-1.5">
+      <a
+        href="#home/root"
+        title="На главную"
+        className="mb-2 flex min-h-12 items-center gap-2 p-1.5"
+      >
         <UkladLockup onMenu label="Пульт" />
       </a>
       {groups.map((g) => (
@@ -68,7 +72,13 @@ export function HubNav<T extends string>({
           Терминал
         </button>
         {status && (
-          <p className="px-3 pt-1 text-xs tabular-nums text-menu-muted">v{status.version}</p>
+          <a
+            href="#updates/root"
+            title="Что нового"
+            className="w-fit rounded px-3 pt-1 text-xs tabular-nums text-menu-muted hover:text-menu-foreground"
+          >
+            v{status.version}
+          </a>
         )}
       </div>
     </nav>

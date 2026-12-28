@@ -40,6 +40,8 @@ const favicon = svg(
   ' width="32" height="32"',
 );
 writeFileSync(file("public/favicon.svg"), `${NOTE}${favicon}\n`);
+// Админке — та же иконка вкладки своей копией: папку `public` её сервер не видит.
+writeFileSync(file("server/api/src/admin/assets/favicon.svg"), `${NOTE}${favicon}\n`);
 
 // Логотип админки — та же иконка, что `UkladAppTile`: белый знак на градиенте.
 // Админка отдаёт его картинкой и стилей сайта не видит, поэтому `.brand-glow`
