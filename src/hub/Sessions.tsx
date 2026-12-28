@@ -44,7 +44,7 @@ export function Sessions({ map }: { map: HubMap }) {
 function SessionCard({ c }: { c: Checkpoint }) {
   const url = c.url || sessionUrl(c.sessionId ?? "");
   return (
-    <article className="r-window h-full border border-[var(--wh-line)] bg-[var(--wh-tile)] p-4 text-sm">
+    <article className="rounded-xl h-full border border-border bg-card p-4 text-sm">
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <strong className="font-heading">{c.session ?? c.id}</strong>
         <span className="text-xs tabular-nums text-muted-foreground">{c.date}</span>
@@ -53,7 +53,7 @@ function SessionCard({ c }: { c: Checkpoint }) {
             href={url}
             target="_blank"
             rel="noreferrer"
-            className="ml-auto inline-flex items-center gap-1 text-xs text-[var(--wh-blue)] hover:underline"
+            className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline"
           >
             Открыть тред <ExternalLink className="size-3" />
           </a>
@@ -83,7 +83,7 @@ function IdChip({ label, value }: { label: string; value: string }) {
       type="button"
       onClick={copy}
       title="Скопировать"
-      className="inline-flex h-6 items-center gap-1.5 rounded-full bg-[var(--wh-soft)] px-2.5 font-mono text-xs text-muted-foreground hover:text-[var(--wh-blue)]"
+      className="inline-flex h-6 items-center gap-1.5 rounded-full bg-muted px-2.5 font-mono text-xs text-muted-foreground hover:text-primary"
     >
       <span className="font-sans">{label}</span>
       {value}

@@ -73,7 +73,7 @@ function List({
           <button
             type="button"
             onClick={() => onClick(i.key)}
-            className="flex w-full items-baseline gap-2 rounded-md px-1 py-1 text-left hover:bg-[var(--wh-soft)]"
+            className="flex w-full items-baseline gap-2 rounded-md px-1 py-1 text-left hover:bg-muted"
           >
             <span className="min-w-0 flex-1 truncate">{i.label}</span>
             {i.hint && <span className="shrink-0 text-[11px] text-muted-foreground">{i.hint}</span>}

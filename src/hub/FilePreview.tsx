@@ -14,14 +14,14 @@ export function FilePreview({ id, title }: { id: string; title: string }) {
   const ext = id.split(".").pop()?.toLowerCase();
   return (
     <div className="mt-4">
-      <a href={src} download className="text-sm text-[var(--wh-blue)] hover:underline">
+      <a href={src} download className="text-sm text-primary hover:underline">
         Скачать
       </a>
       {ext === "pdf" && (
         <iframe
           title={title}
           src={src}
-          className="mt-3 h-[75vh] w-full rounded-lg border border-[var(--wh-line)]"
+          className="mt-3 h-[75vh] w-full rounded-lg border border-border"
         />
       )}
       {ext === "xlsx" && <Sheet src={src} />}
@@ -50,9 +50,9 @@ function Sheet({ src }: { src: string }) {
     return <p className="mt-3 text-sm text-muted-foreground">Таблица пустая или не читается.</p>;
   const [head, ...body] = rows.m;
   return (
-    <div className="r-window mt-3 max-h-[75vh] overflow-auto border border-[var(--wh-line)] bg-[var(--wh-tile)]">
+    <div className="rounded-xl mt-3 max-h-[75vh] overflow-auto border border-border bg-card">
       <table className="w-full text-xs">
-        <thead className="sticky top-0 bg-[var(--wh-tile)] text-left text-muted-foreground">
+        <thead className="sticky top-0 bg-card text-left text-muted-foreground">
           <tr className="border-b border-border">
             {head.map((h, i) => (
               <th key={i} className="whitespace-nowrap px-3 py-2 font-normal">
@@ -63,7 +63,7 @@ function Sheet({ src }: { src: string }) {
         </thead>
         <tbody>
           {body.slice(0, MAX_ROWS).map((r, i) => (
-            <tr key={i} className="border-b border-[var(--wh-line)] align-top">
+            <tr key={i} className="border-b border-border align-top">
               {head.map((_, j) => (
                 <td key={j} className="px-3 py-1.5">
                   {r[j] ?? ""}
@@ -94,7 +94,7 @@ function Plain({ src }: { src: string }) {
     };
   }, [src]);
   return (
-    <pre className="mt-3 max-h-[75vh] overflow-auto rounded-lg bg-[var(--wh-soft)] p-3 text-xs">
+    <pre className="mt-3 max-h-[75vh] overflow-auto rounded-lg bg-muted p-3 text-xs">
       {text?.src === src ? text.t : "Открываю…"}
     </pre>
   );

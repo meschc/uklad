@@ -5,6 +5,7 @@ import { coresOf, refOf, tableTitle } from "./core";
 import { demoRows, hasDemo } from "./demoRows";
 import { TablesCore } from "./TablesCore";
 import { Crumbs, FolderTile, SearchBox, TILES } from "./ui";
+import { Button } from "@/components/ui/button";
 
 /**
  * Таблицы базы. Вход — от ядра продукта (товар, люди, склад, продавец) и
@@ -139,7 +140,7 @@ function TableView({
             const ref = refOf(c);
             const target = ref ? byId.get(ref.target) : undefined;
             return (
-              <tr key={c.name} className="border-b border-[var(--wh-line)]">
+              <tr key={c.name} className="border-b border-border">
                 <td className="py-1.5 pr-4 font-mono text-xs">{c.name}</td>
                 <td className="py-1.5 pr-4 text-muted-foreground">{c.type}</td>
                 <td className="py-1.5 pr-4">
@@ -147,7 +148,7 @@ function TableView({
                     <button
                       type="button"
                       onClick={() => onGo(ref.target)}
-                      className="text-[var(--wh-blue)] hover:underline"
+                      className="text-primary hover:underline"
                     >
                       {target ? title(target) : ref.target}
                       {!ref.isDeclared && (
@@ -181,14 +182,15 @@ function CoreChips({ table, onGo }: { table: Table; onGo: (to: string) => void }
     <p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
       <span className="text-xs text-muted-foreground">Ядро:</span>
       {cores.map((c) => (
-        <button
+        <Button
           key={c.id}
           type="button"
+          variant="outline"
+          size="sm"
           onClick={() => onGo(c.tables[0])}
-          className="inline-flex h-8 items-center rounded-full border border-[var(--wh-blue)] px-3 font-medium text-[var(--wh-blue)]"
         >
           {c.title}
-        </button>
+        </Button>
       ))}
     </p>
   );
@@ -206,9 +208,9 @@ function DemoTable({ table }: { table: Table }) {
           · {Math.min(demo.rows.length, demo.total)} из {demo.total}, данные посева, не склада
         </span>
       </h3>
-      <div className="r-window mt-2 overflow-x-auto border border-[var(--wh-line)] bg-[var(--wh-tile)]">
+      <div className="rounded-xl mt-2 overflow-x-auto border border-border bg-card">
         <table className="w-full text-xs">
-          <thead className="bg-[var(--wh-soft)] text-left text-muted-foreground">
+          <thead className="bg-muted text-left text-muted-foreground">
             <tr>
               {demo.columns.map((c) => (
                 <th key={c} className="whitespace-nowrap px-3 py-2 font-mono font-normal">
@@ -219,7 +221,7 @@ function DemoTable({ table }: { table: Table }) {
           </thead>
           <tbody>
             {demo.rows.map((r, i) => (
-              <tr key={i} className="border-t border-[var(--wh-line)]">
+              <tr key={i} className="border-t border-border">
                 {r.map((v, j) => (
                   <td
                     key={demo.columns[j]}

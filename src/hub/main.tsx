@@ -8,6 +8,7 @@ import {
   FolderTree,
   History,
   Languages,
+  Link2,
   Network,
   Rocket,
   Sparkles,
@@ -25,13 +26,14 @@ import { MapNodes } from "./MapNodes";
 import { Sessions } from "./Sessions";
 import { HubNav, type NavGroup } from "./HubNav";
 import { NodeCard } from "./NodeCard";
+import { Links } from "./Links";
 import "../index.css";
-import "../site/site.css";
 
 /**
  * Пульт Уклада — один локальный документ, из которого видно весь продукт:
  * карта, обновления, ссылки. Запуск: `npm run hub` (порт 5178). Стиль — ДС
- * Уклада и витрины (`.wh`), отдельной палитры нет.
+ * кабинета (Кирилл 28.12: хаб, админка и кабинет — одна семья): та же оболочка
+ * (меню на сером, экран белым окном), токены `src/index.css`, примитивы `ui/`.
  */
 
 type Tab =
@@ -44,29 +46,33 @@ type Tab =
   | "texts"
   | "docs"
   | "memory"
-  | "updates";
-/** Меню слева группами, как в кабинете: карта продукта, данные, прочее. */
+  | "updates"
+  | "links";
+/** Меню слева группами, как в кабинете: работа и материалы. */
 const GROUPS: NavGroup<Tab>[] = [
+  // Две группы (28.12, совет проекта «Я»): чем работаешь каждый день и к чему
+  // обращаешься за справкой. «Память» — последней, к ней ходят реже всего.
   {
-    title: "Карта",
+    title: "Работа",
     items: [
       { value: "nodes", label: "Узлы", icon: Network },
       { value: "tree", label: "Карта", icon: FolderTree },
       { value: "board", label: "Доска", icon: Columns3 },
       { value: "launch", label: "До запуска", icon: Rocket },
       { value: "sessions", label: "Сессии", icon: History },
+      { value: "updates", label: "Обновления", icon: Sparkles },
     ],
   },
   {
-    title: "Данные",
+    title: "Материалы",
     items: [
       { value: "tables", label: "Таблицы", icon: Database },
       { value: "texts", label: "Тексты", icon: Languages },
       { value: "docs", label: "Документы", icon: FileText },
+      { value: "links", label: "Ссылки", icon: Link2 },
       { value: "memory", label: "Память", icon: Brain },
     ],
   },
-  { title: "Продукт", items: [{ value: "updates", label: "Обновления", icon: Sparkles }] },
 ];
 const TABS = GROUPS.flatMap((g) => g.items);
 /** Вкладки, которые показывают узел карты: при переходе между ними узел сохраняется. */
@@ -113,14 +119,16 @@ function Hub() {
   const openDoc = (id: string) => nav("docs", id);
 
   return (
-    <div className="wh flex min-h-screen">
+    // Оболочка как у кабинета (`App.tsx`): меню на фоне `shell`, экран — окном.
+    <div className="flex h-screen bg-shell">
       <HubNav
         groups={GROUPS}
         value={tab}
         onChange={(t) => nav(t, MAP_TABS.includes(t) && !PANEL_TABS.includes(t) ? node : "root")}
         status={status}
       />
-      <main className="min-w-0 flex-1 px-6 py-6">
+      <main className="my-2 mr-2 min-w-0 flex-1 overflow-y-auto rounded-2xl border border-border bg-background px-6 py-5">
+        <ScreenTitle tab={tab} />
         {error && <p className="text-sm text-destructive">Карта не загрузилась: {error}</p>}
         {map && tab === "nodes" && <MapNodes map={map} onOpen={peek} />}
         {map && tab === "sessions" && <Sessions map={map} />}
@@ -149,6 +157,7 @@ function Hub() {
           />
         )}
         {tab === "updates" && status && <Updates status={status} />}
+        {tab === "links" && status && <Links links={status.links} />}
       </main>
       {map && isPanel && (
         <DialogShell size="xl" scroll onClose={() => nav(tab, "root")}>
@@ -173,6 +182,31 @@ function Hub() {
   );
 }
 
+/** Заголовок экрана — название пункта меню и строка «что здесь», как у экранов кабинета. */
+const HINTS: Record<Tab, string> = {
+  nodes: "Вся карта продукта одним деревом: слева разработка, справа смысл.",
+  tree: "Узел карты с его ветками, документами и связями.",
+  board: "Узлы по статусам, как публичная дорожная карта.",
+  launch: "Что осталось сделать до запуска.",
+  sessions: "Отсечки сессий: что сделано, что дальше, какие вопросы.",
+  tables: "Таблицы базы из миграций: поля, связи, пример строк.",
+  texts: "Строки интерфейса на русском и английском.",
+  docs: "Документы из репозитория и закрытой папки хаба.",
+  memory: "Копия памяти проекта, только чтение.",
+  updates: "Последние PR и версия продукта.",
+  links: "Сайт, админка, дизайн-система и GitHub — открываются в новой вкладке.",
+};
+
+function ScreenTitle({ tab }: { tab: Tab }) {
+  const label = TABS.find((t) => t.value === tab)?.label ?? "";
+  return (
+    <header className="mb-5">
+      <h1 className="text-xl font-semibold tracking-tight">{label}</h1>
+      <p className="mt-0.5 text-sm text-muted-foreground">{HINTS[tab]}</p>
+    </header>
+  );
+}
+
 function Updates({ status }: { status: HubStatus }) {
   return (
     <div className="grid gap-8 md:grid-cols-[1fr_320px]">
@@ -182,14 +216,14 @@ function Updates({ status }: { status: HubStatus }) {
           {status.pulls.map((p) => (
             <li
               key={p.number}
-              className="flex items-baseline gap-3 border-b border-[var(--wh-line)] py-2 text-sm"
+              className="flex items-baseline gap-3 border-b border-border py-2 text-sm"
             >
               <span className="w-14 shrink-0 tabular-nums text-muted-foreground">#{p.number}</span>
               <a
                 href={p.url}
                 target="_blank"
                 rel="noreferrer"
-                className="min-w-0 flex-1 hover:text-[var(--wh-blue)]"
+                className="min-w-0 flex-1 hover:text-primary"
               >
                 {p.title}
               </a>
@@ -207,10 +241,7 @@ function Updates({ status }: { status: HubStatus }) {
         )}
       </section>
       <aside>
-        <p className="text-xs text-muted-foreground">
-          Ссылки — кнопкой «Ссылки» внизу меню слева, с любой вкладки.
-        </p>
-        <p className="mt-2 text-xs text-muted-foreground">Данные карты: {status.dataDir}</p>
+        <p className="text-xs text-muted-foreground">Данные карты: {status.dataDir}</p>
       </aside>
     </div>
   );

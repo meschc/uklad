@@ -2,6 +2,7 @@ import { ChevronRight, Package, Store, Users, Warehouse } from "lucide-react";
 import type { Table } from "./data";
 import { CORE, coresOf, dependents, tableTitle, type Core } from "./core";
 import { hasDemo } from "./demoRows";
+import { Button } from "@/components/ui/button";
 
 /**
  * Вход в таблицы — от ядра: главная таблица сущности и всё, что на неё
@@ -41,7 +42,7 @@ function CoreCard({ core, all, onGo }: { core: Core; all: Table[]; onGo: (to: st
   return (
     <article
       id={anchor(core.id)}
-      className="scroll-mt-4 r-window border border-[var(--wh-line)] bg-[var(--wh-tile)] p-4 text-sm"
+      className="scroll-mt-4 rounded-xl border border-border bg-card p-4 text-sm"
     >
       <header className="flex items-center gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
@@ -55,29 +56,27 @@ function CoreCard({ core, all, onGo }: { core: Core; all: Table[]; onGo: (to: st
       <ul className="mt-3 flex flex-wrap gap-2">
         {own.map((t, i) => (
           <li key={t.id}>
-            <button
+            {/* Главная таблица ядра — сплошной кнопкой, остальные — с обводкой. */}
+            <Button
               type="button"
+              size="sm"
+              variant={i === 0 ? "default" : "outline"}
               onClick={() => onGo(t.id)}
-              className={
-                i === 0
-                  ? "inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 font-medium text-primary-foreground"
-                  : "inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--wh-blue)] px-3 font-medium text-[var(--wh-blue)]"
-              }
             >
               {tableTitle(t)}
               {hasDemo(t.id) && <span className="text-xs opacity-75">· демо</span>}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
       <h4 className="mt-4 text-xs text-muted-foreground">Внутри · {deps.length}</h4>
-      <ul className="mt-1 divide-y divide-[var(--wh-line)]">
+      <ul className="mt-1 divide-y divide-border">
         {deps.map((d) => (
           <li key={d.table.id} className="flex items-center gap-2 py-1.5">
             <button
               type="button"
               onClick={() => onGo(d.table.id)}
-              className="min-w-0 flex-1 truncate text-left hover:text-[var(--wh-blue)]"
+              className="min-w-0 flex-1 truncate text-left hover:text-primary"
             >
               {tableTitle(d.table)}
             </button>
@@ -89,7 +88,7 @@ function CoreCard({ core, all, onGo }: { core: Core; all: Table[]; onGo: (to: st
                   type="button"
                   onClick={() => jump(c.id)}
                   title={`Тоже ссылается на ядро «${c.title}»`}
-                  className="shrink-0 rounded-full bg-[var(--wh-soft)] px-2 text-xs leading-5 text-muted-foreground hover:text-[var(--wh-blue)]"
+                  className="shrink-0 rounded-full bg-muted px-2 text-xs leading-5 text-muted-foreground hover:text-primary"
                 >
                   {c.title}
                 </button>
