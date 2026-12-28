@@ -136,19 +136,19 @@ export function MapNodes({ map, onOpen }: { map: HubMap; onOpen: (id: string) =>
           />
           Скрыть готовое
         </label>
-        <button type="button" onClick={expandAll} className="text-[var(--wh-blue)] hover:underline">
+        <button type="button" onClick={expandAll} className="text-primary hover:underline">
           Раскрыть всё
         </button>
         <button
           type="button"
           onClick={() => setOpen(new Set())}
-          className="text-[var(--wh-blue)] hover:underline"
+          className="text-primary hover:underline"
         >
           Свернуть
         </button>
         <Legend />
       </div>
-      <div className="r-window mt-3 overflow-auto border border-[var(--wh-line)] bg-[var(--wh-tile)]">
+      <div className="rounded-xl mt-3 overflow-auto border border-border bg-card">
         <div className="relative" style={{ width: W, height: H }}>
           <svg width={W} height={H} className="absolute inset-0" aria-hidden>
             {all.map((p) => (
@@ -222,7 +222,7 @@ function NodeBox(props: {
       type="button"
       onClick={props.onToggle}
       title={props.isOpen ? "Свернуть" : `Раскрыть · ${p.kids}`}
-      className="flex h-full shrink-0 items-center gap-0.5 px-1.5 text-xs tabular-nums text-muted-foreground hover:text-[var(--wh-blue)]"
+      className="flex h-full shrink-0 items-center gap-0.5 px-1.5 text-xs tabular-nums text-muted-foreground hover:text-primary"
     >
       {!dev && !props.isOpen && p.kids}
       <Arrow className="size-3.5" />
@@ -234,7 +234,7 @@ function NodeBox(props: {
       style={{ left: props.x, top: props.y, width: NODE_W, height: NODE_H }}
       className={cn(
         "absolute flex items-center overflow-hidden rounded-lg border bg-background text-xs shadow-sm",
-        p.depth === 1 ? "border-[var(--wh-blue)] font-semibold" : "border-[var(--wh-line)]",
+        p.depth === 1 ? "border-primary font-semibold" : "border-border",
         dev && "flex-row-reverse",
       )}
     >
@@ -244,7 +244,7 @@ function NodeBox(props: {
         onClick={props.onOpen}
         title={`${p.n.title}${p.n.status ? ` · ${STATUS_WORD[p.n.status]}` : ""}`}
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-1.5 px-2 hover:text-[var(--wh-blue)]",
+          "flex min-w-0 flex-1 items-center gap-1.5 px-2 hover:text-primary",
           dev && "flex-row-reverse text-right",
         )}
       >

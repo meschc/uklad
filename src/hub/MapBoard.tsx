@@ -10,6 +10,8 @@ import {
   type HubMap,
   type MapNode,
 } from "./data";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 /**
  * Карта видом доски — один в один как /roadmap на сайте: те же колонки,
@@ -60,11 +62,12 @@ export function MapBoard({ map, onOpen }: { map: HubMap; onOpen: (id: string) =>
             tone={tone(b.id)}
           />
         ))}
-        <input
+        <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Поиск по карте"
-          className="ml-auto h-9 w-64 rounded-full border border-border bg-background px-4 text-sm outline-none focus:border-[var(--wh-blue)]"
+          aria-label="Поиск по карте"
+          className="ml-auto w-64"
         />
       </div>
       <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
@@ -116,13 +119,9 @@ function BoardColumn({
         ))}
       </ul>
       {cut && (
-        <button
-          type="button"
-          onClick={() => setAll(true)}
-          className="mt-3 h-9 rounded-full bg-[var(--wh-soft)] text-sm font-medium transition-colors hover:text-[var(--wh-blue)]"
-        >
+        <Button type="button" variant="secondary" className="mt-3" onClick={() => setAll(true)}>
           Показать все {items.length}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -140,7 +139,7 @@ function Card({
   onOpen: (id: string) => void;
 }) {
   return (
-    <article className="r-window relative h-full border border-[var(--wh-line)] bg-[var(--wh-tile)] p-4 transition-colors hover:border-[var(--wh-blue)]">
+    <article className="rounded-xl relative h-full border border-border bg-card p-4 transition-colors hover:border-primary">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <span>{STATUS_WORD[node.status!]}</span>
         {node.launch === "before" && <span>· до запуска</span>}
@@ -150,7 +149,7 @@ function Card({
         <button
           type="button"
           onClick={() => onOpen(node.id)}
-          className="text-left after:absolute after:inset-0 hover:text-[var(--wh-blue)] focus-visible:outline-none"
+          className="text-left after:absolute after:inset-0 hover:text-primary focus-visible:outline-none"
         >
           {node.title}
         </button>
@@ -187,9 +186,7 @@ function Chip({
       aria-pressed={on}
       className={cn(
         "inline-flex h-8 items-center rounded-full px-3 text-sm font-medium transition-colors",
-        on
-          ? (tone ?? "bg-[var(--wh-ink)] text-[var(--wh-ground)]")
-          : "text-[var(--wh-ink)] hover:bg-[var(--wh-soft)]",
+        on ? (tone ?? "bg-foreground text-background") : "text-foreground hover:bg-muted",
       )}
     >
       {label}

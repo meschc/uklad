@@ -1,5 +1,6 @@
 import { ChevronRight, Folder } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
 
 /** Путь сверху, как в папках: каждый шаг — кнопка назад до него. */
 export function Crumbs({
@@ -18,8 +19,8 @@ export function Crumbs({
             type="button"
             onClick={() => onGo(p.to)}
             className={cn(
-              "hover:text-[var(--wh-blue)]",
-              i === path.length - 1 && "font-medium text-[var(--wh-ink)]",
+              "hover:text-primary",
+              i === path.length - 1 && "font-medium text-foreground",
             )}
           >
             {p.label}
@@ -41,9 +42,9 @@ export function FolderTile(props: {
     <button
       type="button"
       onClick={props.onOpen}
-      className="r-window flex w-full items-start gap-3 border border-[var(--wh-line)] bg-[var(--wh-tile)] p-4 text-left transition-colors hover:border-[var(--wh-blue)]"
+      className="rounded-xl flex w-full items-start gap-3 border border-border bg-card p-4 text-left transition-colors hover:border-primary"
     >
-      <Folder className="mt-0.5 size-4 shrink-0 text-[var(--wh-blue)]" />
+      <Folder className="mt-0.5 size-4 shrink-0 text-primary" />
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-heading leading-snug">{props.title}</span>
         {props.hint && (
@@ -63,13 +64,20 @@ export function SearchBox(props: {
   placeholder: string;
 }) {
   return (
-    <input
+    <Input
       value={props.value}
       onChange={(e) => props.onChange(e.target.value)}
       placeholder={props.placeholder}
-      className="h-9 w-64 rounded-full border border-border bg-background px-4 text-sm outline-none focus:border-[var(--wh-blue)]"
+      aria-label={props.placeholder}
+      className="w-64"
     />
   );
 }
+
+/** Строка меню пульта — как `NavRow` кабинета: 36 px, иконка 18 px, тихий цвет меню. */
+export const NAV_ROW =
+  "flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium transition-colors";
+export const NAV_IDLE = "text-menu-muted hover:bg-menu-hover hover:text-menu-foreground";
+export const NAV_ROW_IDLE = `${NAV_ROW} ${NAV_IDLE}`;
 
 export const TILES = "mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3";

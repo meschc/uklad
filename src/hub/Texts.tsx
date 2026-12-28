@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { loadTexts, type TextRow } from "./data";
 import { Crumbs, FolderTile, SearchBox, TILES } from "./ui";
+import { Button } from "@/components/ui/button";
 
 /**
  * Тексты сайта и кабинета — папками: лист → раздел → подраздел → строки.
@@ -50,15 +51,11 @@ export function Texts({ at, onGo }: { at: string; onGo: (to: string) => void }) 
         <Crumbs path={path} onGo={onGo} />
         <span className="ml-auto text-xs text-muted-foreground">{rows.length} строк</span>
         <SearchBox value={q} onChange={setQ} placeholder="Текст по-русски или по-английски" />
-        <a
-          href={EDITOR}
-          target="_blank"
-          rel="noreferrer"
-          title="Сначала npm run texts:edit"
-          className="inline-flex h-9 items-center rounded-full bg-[var(--wh-soft)] px-4 text-sm font-medium hover:text-[var(--wh-blue)]"
-        >
-          Править тексты
-        </a>
+        <Button asChild variant="secondary">
+          <a href={EDITOR} target="_blank" rel="noreferrer" title="Сначала npm run texts:edit">
+            Править тексты
+          </a>
+        </Button>
       </div>
       {s ? (
         <Rows list={found} showPath />
@@ -96,7 +93,7 @@ function Rows({ list, showPath }: { list: TextRow[]; showPath?: boolean }) {
       </thead>
       <tbody>
         {list.map((r) => (
-          <tr key={`${r.where}:${r.id}`} className="border-b border-[var(--wh-line)] align-top">
+          <tr key={`${r.where}:${r.id}`} className="border-b border-border align-top">
             <td className="py-1.5 pr-4">{r.ru}</td>
             <td className="py-1.5 pr-4 text-muted-foreground">{r.en || "—"}</td>
             <td className="py-1.5 font-mono text-[11px] text-muted-foreground">

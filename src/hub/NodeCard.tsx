@@ -67,11 +67,7 @@ export function NodeCard({
         {path.map((p, i) => (
           <span key={p.id} className="flex items-center gap-1">
             {i > 0 && <ChevronRight className="size-3" />}
-            <button
-              type="button"
-              onClick={() => onOpen(p.id)}
-              className="hover:text-[var(--wh-blue)]"
-            >
+            <button type="button" onClick={() => onOpen(p.id)} className="hover:text-primary">
               {p.title}
             </button>
           </span>
@@ -102,7 +98,7 @@ export function NodeCard({
             href={node.url}
             target="_blank"
             rel="noreferrer"
-            className="text-[var(--wh-blue)] hover:underline"
+            className="text-primary hover:underline"
           >
             ссылка
           </a>
@@ -141,7 +137,7 @@ export function NodeCard({
               <button
                 type="button"
                 onClick={() => onOpen(k.id)}
-                className="flex w-full items-center gap-2 rounded-lg border border-[var(--wh-line)] px-3 py-2 text-left text-sm hover:border-[var(--wh-blue)]"
+                className="flex w-full items-center gap-2 rounded-lg border border-border px-3 py-2 text-left text-sm hover:border-primary"
               >
                 <Dot s={k.status} />
                 <span className="truncate">{k.title}</span>
@@ -176,7 +172,7 @@ function Links(props: {
               <button
                 type="button"
                 onClick={() => onOpen(other.id)}
-                className="text-[var(--wh-ink)] hover:text-[var(--wh-blue)]"
+                className="text-foreground hover:text-primary"
               >
                 {other.title}
               </button>

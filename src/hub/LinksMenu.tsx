@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Link2 } from "lucide-react";
+import { NAV_ROW_IDLE } from "./ui";
 
 /**
  * Ссылки продукта — кнопкой внизу меню слева, поэтому доступны с любой вкладки;
@@ -30,13 +31,13 @@ export function LinksMenu({ links }: { links: { title: string; url: string }[] }
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={isOpen}
-        className="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--wh-soft)] px-4 text-sm font-medium hover:text-[var(--wh-blue)]"
+        className={NAV_ROW_IDLE}
       >
-        <Link2 className="size-4" />
+        <Link2 className="size-[1.15rem] shrink-0" />
         Ссылки
       </button>
       {isOpen && (
-        <ul className="r-window absolute bottom-11 left-0 z-20 w-72 border border-[var(--wh-line)] bg-background p-1.5 text-sm shadow-lg">
+        <ul className="absolute bottom-11 left-0 z-20 w-72 rounded-xl border border-border bg-background p-1.5 text-sm shadow-lg">
           {links.map((l) => (
             <li key={l.url}>
               <a
@@ -44,7 +45,7 @@ export function LinksMenu({ links }: { links: { title: string; url: string }[] }
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setOpen(false)}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-[var(--wh-soft)] hover:text-[var(--wh-blue)]"
+                className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-muted hover:text-primary"
               >
                 <span className="min-w-0 flex-1 truncate">{l.title}</span>
                 <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" />

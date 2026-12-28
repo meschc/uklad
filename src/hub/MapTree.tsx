@@ -36,7 +36,7 @@ export function MapTree({
 
   return (
     <div className="grid gap-6 md:grid-cols-[minmax(260px,340px)_1fr]">
-      <aside className="r-window self-start border border-[var(--wh-line)] bg-[var(--wh-tile)] p-3 text-sm">
+      <aside className="rounded-xl self-start border border-border bg-card p-3 text-sm">
         <label className="mb-2 flex items-center gap-2 px-1 text-xs text-muted-foreground">
           <input
             type="checkbox"
@@ -55,7 +55,7 @@ export function MapTree({
 function List({ parent, tree, nested }: { parent: string; tree: Tree; nested?: boolean }) {
   const list = (tree.kids.get(parent) ?? []).filter((n) => !tree.hideDone || n.status !== "done");
   return (
-    <ul className={cn(nested && "ml-3 border-l border-[var(--wh-line)] pl-2")}>
+    <ul className={cn(nested && "ml-3 border-l border-border pl-2")}>
       {list.map((n) => (
         <Leaf key={n.id} n={n} tree={tree} />
       ))}
@@ -71,9 +71,7 @@ function Leaf({ n, tree }: { n: MapNode; tree: Tree }) {
       <div
         className={cn(
           "flex items-center gap-1.5 rounded-md px-1 py-1",
-          tree.selected === n.id
-            ? "bg-[var(--wh-soft)] text-[var(--wh-blue)]"
-            : "hover:bg-[var(--wh-soft)]",
+          tree.selected === n.id ? "bg-muted text-primary" : "hover:bg-muted",
         )}
       >
         <button
@@ -116,9 +114,9 @@ export function LaunchLeft({ map, onOpen }: { map: HubMap; onOpen: (id: string) 
             className={cn(
               "rounded-full border px-3 py-1 text-xs",
               s.status === "done"
-                ? "border-transparent bg-[var(--wh-soft)] text-muted-foreground"
-                : "border-[var(--wh-line)]",
-              s.status === "now" && "border-[var(--wh-blue)] text-[var(--wh-blue)]",
+                ? "border-transparent bg-muted text-muted-foreground"
+                : "border-border",
+              s.status === "now" && "border-primary text-primary",
             )}
           >
             {s.title}
@@ -139,7 +137,7 @@ export function LaunchLeft({ map, onOpen }: { map: HubMap; onOpen: (id: string) 
                   <button
                     type="button"
                     onClick={() => onOpen(n.id)}
-                    className="flex w-full items-baseline gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-[var(--wh-soft)]"
+                    className="flex w-full items-baseline gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-muted"
                   >
                     <Dot s={n.status} />
                     <span className="min-w-0 flex-1">{n.title}</span>
