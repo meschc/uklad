@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HubMap, Task } from "../data";
-import { dueWord, openTasks } from "../tasks";
+import { dueWord, openTasks } from "../taskRules";
 
 const now = new Date(2026, 11, 28, 23, 30);
 const task = (id: string, more: Partial<Task> = {}): Task => ({

@@ -3,7 +3,7 @@ import { Check, ChevronLeft, Copy, ExternalLink, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { markStep, type HubMap, type Task } from "./data";
-import { daysLeft, doneSteps, dueWord, isDone, openTasks, waits } from "./tasks";
+import { daysLeft, doneSteps, dueWord, isDone, openTasks, waits } from "./taskRules";
 
 /**
  * «Задачи» — что Кирилл делает руками, по шагам: что открыть, что скопировать,
