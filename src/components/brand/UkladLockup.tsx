@@ -5,22 +5,18 @@ import { UkladIcon } from "./UkladLogo";
  * Знак с подписью для кабинета: справа — имя склада, прямым шрифтом. Логотип
  * «Уклад» целиком, для витрины, — `UkladWordmark`.
  *
- * Знак синий, фон под ним светлый (Кирилл 25 дек: «фон белый, акцент внутри
- * синий»). На светлом он стоит без подложки, на чёрном меню (`onMenu`) — в
- * белой плитке, как иконка приложения. `wordless` — один знак, для свёрнутой
- * боковой панели.
+ * Знак без слова «Уклад» — всегда иконка: белый на градиенте `brand-glow`, со
+ * скруглением как у приложений iOS (Кирилл 28 дек). На светлом и на чёрном меню
+ * она одна и та же. `wordless` — одна иконка, для свёрнутой боковой панели.
  */
 export function UkladAppTile({
-  tone = "blue",
   className,
   image,
 }: {
-  tone?: "blue" | "white";
   className?: string;
   /** Свой логотип вместо знака Уклада (логотип компании из профиля). */
   image?: string;
 }) {
-  const tile = tone === "white";
   if (image) {
     return (
       <img
@@ -35,12 +31,11 @@ export function UkladAppTile({
     <span
       aria-hidden
       className={cn(
-        "grid size-9 shrink-0 place-items-center rounded-[10px]",
-        tile && "bg-[#FFFFFF]",
+        "brand-mark brand-icon brand-glow flex size-9 shrink-0 items-center justify-center",
         className,
       )}
     >
-      <UkladIcon className={tile ? "h-[70%]" : "h-[92%]"} />
+      <UkladIcon tone="white" className="h-[62%]" />
     </span>
   );
 }
@@ -67,7 +62,7 @@ export function UkladLockup({
 }) {
   return (
     <span className={cn("flex min-w-0 items-center gap-2.5", className)}>
-      <UkladAppTile tone={onMenu ? "white" : "blue"} image={image} />
+      <UkladAppTile image={image} />
       {!wordless && (
         <span
           className={cn(

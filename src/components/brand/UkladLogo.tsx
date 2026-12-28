@@ -13,24 +13,40 @@ import mark from "./mark.json";
  */
 
 const LOGO_BLUE = "#2563EB";
+
+/** Плитки по отдельности — при наведении они расходятся (`.brand-tile`). */
+const TILES = mark.path
+  .split("Z")
+  .filter(Boolean)
+  .map((d) => `${d}Z`);
+const tiles = (fill: string) =>
+  TILES.map((d) => <path key={d} d={d} fill={fill} className="brand-tile" />);
+
 type LogoProps = { className?: string; label?: string };
 
 function a11y(label?: string) {
   return label ? { role: "img", "aria-label": label } : { "aria-hidden": true };
 }
 
-/** Знак: синий на светлом. На чёрном меню кабинета — внутри белой плитки `UkladAppTile`. */
-export function UkladIcon({ className, label }: LogoProps) {
+/**
+ * Голый знак — для мелких мест, до 24 px: вкладки, фильтры. Крупнее знак без
+ * слова показываем иконкой, `UkladAppTile` (там он белый).
+ */
+export function UkladIcon({
+  className,
+  label,
+  tone = "blue",
+}: LogoProps & { tone?: "blue" | "white" }) {
   return (
     <svg
       viewBox={mark.viewBox}
       width={64}
       height={64}
       focusable="false"
-      className={cn("h-8 w-auto shrink-0", className)}
+      className={cn("brand-mark h-8 w-auto shrink-0 overflow-visible", className)}
       {...a11y(label)}
     >
-      <path d={mark.path} fill={LOGO_BLUE} />
+      {tiles(tone === "white" ? "#FFFFFF" : LOGO_BLUE)}
     </svg>
   );
 }
@@ -56,10 +72,15 @@ export function UkladWordmark({
       width={122}
       height={28}
       focusable="false"
-      className={cn("h-7 w-auto shrink-0", className)}
+      className={cn(
+        "h-7 w-auto shrink-0",
+        // Логотип-фон в подвале обрезан краем экрана и стоит неподвижно.
+        tone !== "ghost" && "brand-mark overflow-visible",
+        className,
+      )}
       {...a11y(label)}
     >
-      <path d={mark.path} fill={signFill} />
+      {tiles(signFill)}
       <path d={latin ? mark.wordEn : mark.word} transform={mark.wordAt} fill={wordFill} />
     </svg>
   );

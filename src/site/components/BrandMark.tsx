@@ -35,12 +35,16 @@ export function BrandMark({ brand, className }: { brand: MarketplaceRef; classNa
   const t = useT();
   const [failed, setFailed] = useState(false);
   const showLogo = Boolean(brand.logo) && !failed;
+  // Чисто белая или чёрная плитка пропадает на фоне того же цвета, поэтому у
+  // неё узкая серая каёмка (Кирилл 28 дек). Цветным она не нужна.
+  const edged = /^#(fff(fff)?|000(000)?)$/i.test(brand.bg);
 
   return (
     <span
       title={t(brand.title)}
       className={cn(
         "flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full",
+        edged && "outline outline-1 -outline-offset-1 outline-muted-foreground/35",
         className,
       )}
       style={{ backgroundColor: brand.bg }}

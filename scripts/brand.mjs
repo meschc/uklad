@@ -15,13 +15,15 @@ const file = (path) => new URL(path, root);
 const mark = JSON.parse(readFileSync(file("src/components/brand/mark.json"), "utf8"));
 
 const BLUE = "#2563EB";
+/** Каёмка иконок с белым фоном: видна и на белой, и на чёрной вкладке. */
+const EDGE = "#C3C9D2";
 const [minX, minY, side] = mark.viewBox.split(" ").map(Number);
 
 /** Знак по центру квадрата: `size` — сторона холста, `share` — доля под знак. */
-function centered(size, share, path = mark.path) {
+function centered(size, share, path = mark.path, fill = BLUE) {
   const k = +((size * share) / side).toFixed(4);
   const shift = (min) => +(size / 2 - (min + side / 2) * k).toFixed(3);
-  return `<path transform="translate(${shift(minX)} ${shift(minY)}) scale(${k})" d="${path}" fill="${BLUE}"/>`;
+  return `<path transform="translate(${shift(minX)} ${shift(minY)}) scale(${k})" d="${path}" fill="${fill}"/>`;
 }
 
 const svg = (size, body, attrs = "") =>
@@ -30,7 +32,13 @@ const NOTE = "<!-- Собрано `npm run brand` из src/components/brand/mark
 
 // Сетка 32×32: в ней рисует счётчик непрочитанного `src/lib/tabBadge.ts`.
 // Мелкая форма — с широкими швами: обычные на 16 px слипаются.
-const favicon = svg(32, centered(32, 1, mark.small), ' width="32" height="32"');
+// В таком размере градиент — грязь, поэтому фон белый, а чтобы белая плитка не
+// пропадала на светлой вкладке, вокруг узкая серая каёмка (Кирилл 28 дек).
+const favicon = svg(
+  32,
+  `<rect x="0.75" y="0.75" width="30.5" height="30.5" rx="7.5" fill="#FFFFFF" stroke="${EDGE}" stroke-width="1.5"/>${centered(32, 0.72, mark.small)}`,
+  ' width="32" height="32"',
+);
 writeFileSync(file("public/favicon.svg"), `${NOTE}${favicon}\n`);
 writeFileSync(
   file("server/api/src/admin/assets/logo.svg"),
@@ -39,8 +47,8 @@ writeFileSync(
 
 // Превью ссылки: знак и слово стоят между метками, остальное не трогаем.
 const lockup = `<!-- знак -->
-  <g transform="translate(72 56)">${centered(64, 1)}</g>
-  <path transform="translate(133.3 106.5) scale(0.52)" d="${mark.word}" fill="#1B1E23"/>
+  <g transform="translate(72 56)">${centered(64, 1, mark.path, "#FFFFFF")}</g>
+  <path transform="translate(133.3 106.5) scale(0.52)" d="${mark.word}" fill="#FFFFFF"/>
   <!-- /знак -->`;
 const og = readFileSync(file("public/og.svg"), "utf8").replace(
   /<!-- знак -->[\s\S]*<!-- \/знак -->/,
@@ -68,16 +76,27 @@ async function shoot(markup, width, height, transparent = false) {
   return png;
 }
 
-// Иконку айфона скругляет сама система: углы закрашены, фон белый.
+// Иконка телефона — белый знак на фирменном градиенте. Углы закрашены: их
+// скругляет сама система. Стили берём из `index.css`, второй копии градиента нет.
+const glow = /\.brand-glow \{[\s\S]*?\n\}\n\.brand-glow::before \{[\s\S]*?\n\}/.exec(
+  readFileSync(file("src/index.css"), "utf8"),
+)[0];
 writeFileSync(
   file("public/apple-touch-icon.png"),
   await shoot(
-    svg(180, `<rect width="180" height="180" fill="#FFFFFF"/>${centered(180, 0.64)}`),
+    `<style>${glow}</style><div class="brand-glow" style="width:180px;height:180px">${svg(180, centered(180, 0.62, mark.path, "#FFFFFF"))}</div>`,
     180,
     180,
   ),
 );
-writeFileSync(file("public/og.png"), await shoot(og, 1200, 630));
+writeFileSync(
+  file("public/og.png"),
+  await shoot(
+    `<style>${glow}</style><div class="brand-glow" style="width:1200px;height:630px">${og}</div>`,
+    1200,
+    630,
+  ),
+);
 
 // ICO — заголовок из 22 байт и PNG 32×32 внутри.
 const png = await shoot(favicon, 32, 32, true);

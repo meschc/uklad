@@ -118,7 +118,7 @@ export function LoginScreen() {
         <div className="flex w-full max-w-sm flex-col items-center gap-6">
           <div className="flex flex-col items-center gap-2 text-center">
             {/* Тот же знак, что в боковой панели и на витрине. */}
-            <UkladAppTile className="size-12 rounded-2xl" />
+            <UkladAppTile className="size-12" />
             <h1 className="text-xl font-semibold tracking-tight">Уклад</h1>
           </div>
 

@@ -846,3 +846,64 @@ button:hover .wh-roll-ch {
     animation: none;
   }
 }
+
+/*
+ * Фон первого экрана: тот же свет, что на иконке (`brand-glow`), только
+ * медленно плывёт под полем знаков и на курсор не отвечает (Кирилл 28 дек).
+ * Пятна — радиальные градиенты без `filter`, двигается один `transform`:
+ * такую анимацию ведёт видеокарта, и прокрутке она не мешает. Свет держится
+ * ниже вкладок: белый текст стоит на тёмном и среднем синем.
+ */
+.wh-glow,
+.wh-glow::before,
+.wh-glow::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.wh-glow {
+  background: linear-gradient(165deg, #1536a8 0%, #2563eb 52%, #1f55de 78%, #2f78f5 100%);
+}
+.wh-glow::before,
+.wh-glow::after {
+  content: "";
+  will-change: transform;
+}
+.wh-glow::before {
+  inset: 58% -30% -34%;
+  background: radial-gradient(closest-side, #a9d6ff 0%, #5cb2ffb3 38%, #5cb2ff00 100%);
+  animation: wh-glow-light 26s ease-in-out infinite alternate;
+}
+.wh-glow::after {
+  inset: -45% -25% 48%;
+  background: radial-gradient(closest-side, #122e95 0%, #1536a899 45%, #1536a800 100%);
+  animation: wh-glow-dark 34s ease-in-out infinite alternate;
+}
+/* Узкий экран: вкладки стоят почти у нижнего края, свет уходит ниже них. */
+@media (max-width: 1023px) {
+  .wh-glow::before {
+    inset: 86% -30% -26%;
+  }
+}
+@keyframes wh-glow-light {
+  from {
+    transform: translate3d(24%, 6%, 0) rotate(-9deg);
+  }
+  to {
+    transform: translate3d(-24%, -2%, 0) rotate(-3deg);
+  }
+}
+@keyframes wh-glow-dark {
+  from {
+    transform: translate3d(-18%, 0, 0) rotate(-12deg);
+  }
+  to {
+    transform: translate3d(20%, 8%, 0) rotate(-4deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wh-glow::before,
+  .wh-glow::after {
+    animation: none;
+  }
+}

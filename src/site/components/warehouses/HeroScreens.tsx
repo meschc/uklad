@@ -106,6 +106,7 @@ export function HeroScreens() {
         style={{ marginTop: -SITE_NAV_H }}
         className="relative overflow-hidden rounded-b-[24px] bg-[var(--wh-blue)] text-white sm:rounded-b-[32px]"
       >
+        <div aria-hidden className="wh-glow" />
         <AsciiField quiet={quiet} />
         <div ref={navRef} style={{ height: SITE_NAV_H }} aria-hidden />
 
