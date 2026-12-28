@@ -40,10 +40,19 @@ const favicon = svg(
   ' width="32" height="32"',
 );
 writeFileSync(file("public/favicon.svg"), `${NOTE}${favicon}\n`);
-writeFileSync(
-  file("server/api/src/admin/assets/logo.svg"),
-  `${svg(36, `<rect width="36" height="36" rx="10" fill="#FFFFFF"/>${centered(36, 0.78)}`, ' width="36" height="36"')}\n`,
+
+// Логотип админки — та же иконка, что `UkladAppTile`: белый знак на градиенте.
+// Админка отдаёт его картинкой и стилей сайта не видит, поэтому `.brand-glow`
+// пересказан здесь градиентами SVG. Сменили его в `index.css` — правим и тут.
+const shape = /\.brand-icon \{[\s\S]*?d='(M[^']+Z)'/.exec(
+  readFileSync(file("src/index.css"), "utf8"),
+)[1];
+const admin = svg(
+  36,
+  `<defs><linearGradient id="a" x1=".342" y1="-.091" x2=".658" y2="1.091"><stop offset=".14" stop-color="#1536A8"/><stop offset=".5" stop-color="#2563EB"/><stop offset=".78" stop-color="#1F55DE"/></linearGradient><radialGradient id="b" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(70 104) rotate(-13) scale(92 38)"><stop stop-color="#D3ECFF"/><stop offset=".45" stop-color="#5CB2FF"/><stop offset="1" stop-color="#5CB2FF" stop-opacity="0"/></radialGradient></defs><g transform="scale(.36)"><path d="${shape}" fill="url(#a)"/><path d="${shape}" fill="url(#b)"/></g>${centered(36, 0.62, mark.path, "#FFFFFF")}`,
+  ' width="36" height="36"',
 );
+writeFileSync(file("server/api/src/admin/assets/logo.svg"), `${admin}\n`);
 
 // Превью ссылки: знак и слово стоят между метками, остальное не трогаем.
 const lockup = `<!-- знак -->
