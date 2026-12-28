@@ -13,6 +13,9 @@ import {
   readSchema,
   readTexts,
 } from "./src/hub/api";
+import { readFacts } from "./src/hub/codeFacts";
+import { PROCESSES } from "./src/hub/flows";
+import { DATA as DOMAINS, NOT_A_STEP, VALUES } from "./src/hub/flows/values";
 import { setMark, sync, update } from "./src/hub/sync";
 import { buildArchive } from "./src/hub/zip";
 
@@ -186,6 +189,10 @@ function hubApi(): Plugin {
         const roots = { repo: ROOT, hub: DATA, mac: path.join(os.homedir(), ".claude/projects") };
         if (url.pathname === "/api/map") return send(readMap());
         if (url.pathname === "/api/schema") return send(readSchema(ROOT));
+        if (url.pathname === "/api/processes")
+          return send(
+            readFacts(ROOT, PROCESSES, VALUES, Object.keys(DOMAINS), Object.keys(NOT_A_STEP)),
+          );
         if (url.pathname === "/api/texts") return send(await readTexts(ROOT));
         if (url.pathname === "/api/docs") return send(listDocs(roots));
         if (url.pathname === "/api/grep")

@@ -14,11 +14,13 @@ function twins(dir: string): string[] {
   const seen = new Map<string, string>();
   const out: string[] = [];
   for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (f.name === "node_modules") continue;
     if (f.isDirectory()) {
-      if (f.name !== "node_modules") out.push(...twins(path.join(dir, f.name)));
-      continue;
-    }
-    if (!CODE.test(f.name)) continue;
+      const inner = path.join(dir, f.name);
+      out.push(...twins(inner));
+      // Папка с index — та же ловушка: "./processes" брал Processes.tsx.
+      if (!fs.readdirSync(inner).some((x) => /^index\.(tsx?|jsx?)$/.test(x))) continue;
+    } else if (!CODE.test(f.name)) continue;
     const name = f.name.replace(CODE, "");
     const twin = seen.get(name.toLowerCase());
     if (twin && twin !== name) out.push(`${path.relative(ROOT, dir)}: ${twin} и ${name}`);

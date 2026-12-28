@@ -31,9 +31,16 @@ async function fontCss(): Promise<string> {
   return out.join("\n");
 }
 
-export async function savePng(svg: SVGSVGElement, name: string) {
-  const { width, height } = svg.viewBox.baseVal;
+/** `box` — что попадёт в картинку: вся схема, даже если на экране её часть. */
+export async function savePng(
+  svg: SVGSVGElement,
+  name: string,
+  box: { x: number; y: number; w: number; h: number },
+) {
+  const { w: width, h: height } = box;
   const copy = svg.cloneNode(true) as SVGSVGElement;
+  copy.setAttribute("viewBox", `${box.x} ${box.y} ${width} ${height}`);
+  copy.querySelector("[data-world]")?.removeAttribute("transform");
   copy.setAttribute("width", String(width));
   copy.setAttribute("height", String(height));
   const live = getComputedStyle(svg);

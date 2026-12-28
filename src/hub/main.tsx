@@ -8,18 +8,20 @@ import {
   Languages,
   Link2,
   Network,
-  Package,
   ListChecks,
   Target,
+  Workflow,
   X,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { DialogHeader, DialogShell } from "@/components/ui/dialog-shell";
 import { loadMap, loadStatus, type HubMap, type HubStatus } from "./data";
 import { Segmented } from "@/components/ui/segmented";
 import { Goals } from "./Goals";
-import { GoodsParts, GoodsPath } from "./Goods";
 import { Home } from "./Home";
+import { isFlow } from "./flows";
+import { Processes } from "./Processes";
 import { Tasks } from "./Tasks";
 import { MapBoard } from "./MapBoard";
 import { LaunchLeft } from "./LaunchLeft";
@@ -47,8 +49,7 @@ type Tab =
   | "launch"
   | "board"
   | "nodes"
-  | "goods"
-  | "parts"
+  | "processes"
   | "docs"
   | "memory"
   | "trash"
@@ -69,7 +70,7 @@ const GROUPS: NavGroup<Tab>[] = [
       { value: "tasks", label: "Задачи", icon: ListChecks },
       { value: "board", label: "Доска", icon: Columns3 },
       { value: "nodes", label: "Карта", icon: Network },
-      { value: "goods", label: "Товар", icon: Package },
+      { value: "processes", label: "Процессы", icon: Workflow },
     ],
   },
   {
@@ -89,10 +90,6 @@ const INNER: Partial<Record<Tab, { value: Tab; label: string }[]>> = {
     { value: "tasks", label: "Мои" },
     { value: "launch", label: "До запуска" },
   ],
-  goods: [
-    { value: "goods", label: "Путь" },
-    { value: "parts", label: "Из чего состоит" },
-  ],
   docs: [
     { value: "docs", label: "Документы" },
     { value: "memory", label: "Память" },
@@ -109,6 +106,9 @@ const TRASH = "hub:trash/";
 /** Вкладки, где узел открывается панелью справа поверх обзора. */
 const PANEL_TABS: Tab[] = ["home", "goals", "nodes", "board", "launch"];
 
+/** Прежние адреса вкладок: старая ссылка открывает то, что её заменило. */
+const OLD: Record<string, Tab> = { tree: "nodes", goods: "processes", parts: "processes" };
+
 function readHash(): { tab: Tab; node: string } {
   // Узел может содержать «/» (путь документа), поэтому делим только по первому.
   const raw = location.hash.slice(1);
@@ -116,7 +116,7 @@ function readHash(): { tab: Tab; node: string } {
   const tab = cut < 0 ? raw : raw.slice(0, cut);
   const node = cut < 0 ? "" : decodeURIComponent(raw.slice(cut + 1));
   return {
-    tab: (tab === "tree" ? "nodes" : tab in HINTS ? tab : "home") as Tab,
+    tab: (OLD[tab] ?? (tab in HINTS ? tab : "home")) as Tab,
     node: node || "root",
   };
 }
@@ -148,6 +148,8 @@ function Hub() {
   const peek = (id: string) => nav(tab, id);
   const isPanel = PANEL_TABS.includes(tab) && node !== "root";
   const openTask = (id: string) => nav("tasks", id);
+  /** Схема занимает весь экран: ни полей, ни заголовка вкладки. */
+  const isWide = tab === "processes" && isFlow(node);
   const openDoc = (id: string) => nav("docs", id);
 
   return (
@@ -160,8 +162,13 @@ function Hub() {
         status={status}
         onUpdated={refresh}
       />
-      <main className="my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-y-auto rounded-2xl border border-border bg-background px-6 py-5">
-        <ScreenTitle tab={tab} onTab={(t) => nav(t, "root")} />
+      <main
+        className={cn(
+          "relative my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-y-auto rounded-2xl border border-border bg-background",
+          !isWide && "px-6 py-5",
+        )}
+      >
+        {!isWide && <ScreenTitle tab={tab} onTab={(t) => nav(t, "root")} />}
         {error && <p className="text-sm text-destructive">Карта не загрузилась: {error}</p>}
         {map && tab === "home" && (
           <Home
@@ -176,8 +183,15 @@ function Hub() {
         )}
         {map && tab === "goals" && <Goals map={map} onTask={openTask} onNode={peek} />}
         {map && tab === "tasks" && <Tasks map={map} at={node} onGo={openTask} />}
-        {tab === "goods" && <GoodsPath />}
-        {tab === "parts" && <GoodsParts />}
+        {tab === "processes" && (
+          <Processes
+            map={map}
+            onNode={open}
+            at={node}
+            onGo={(n) => nav("processes", n)}
+            onTable={(t) => nav("tables", t)}
+          />
+        )}
         {map && tab === "nodes" && <MapNodes map={map} selected={node} onOpen={peek} />}
         {map && tab === "sessions" && <Sessions map={map} />}
         {map && tab === "board" && <MapBoard map={map} onOpen={peek} />}
@@ -236,8 +250,7 @@ const HINTS: Record<Tab, string> = {
   launch: "Всё, что осталось закрыть до запуска.",
   board: "Узлы по статусам, как публичная дорожная карта.",
   nodes: "Весь продукт одной схемой: слева разработка, справа смысл.",
-  goods: "Как товар идёт от продавца до площадки и кто с ним работает.",
-  parts: "Что в чём лежит и за что отвечает каждая часть склада.",
+  processes: "Как всё устроено на самом деле: связи, права и сроки читаются из кода.",
   docs: "Документы из репозитория и закрытой папки хаба.",
   memory: "Копия памяти проекта, только чтение.",
   trash: "Устаревшее, у каждого написано, почему убрано.",
