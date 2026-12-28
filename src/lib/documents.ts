@@ -102,12 +102,11 @@ export function buildPickDoc(
   requests: FulfillmentRequest[],
   products: Product[],
   warehouse: Warehouse,
-  placements: Record<string, CellAddress>,
   boxes: Box[],
   sourceId: string,
   now = nowMs(),
 ): DocModel {
-  const stock = stockByProduct(placements, boxes);
+  const stock = stockByProduct(boxes);
   const lines: DocLine[] = requests.map((r, i) => ({
     no: i + 1,
     sku: skuOf(products, r.productId),
@@ -151,11 +150,10 @@ export function buildPickDocFromProducts(
   productIds: string[],
   products: Product[],
   warehouse: Warehouse,
-  placements: Record<string, CellAddress>,
   boxes: Box[],
   now = nowMs(),
 ): DocModel {
-  const stock = stockByProduct(placements, boxes);
+  const stock = stockByProduct(boxes);
   // Номер считаем от состава, а не от порядка отметки: тот же набор товаров
   // должен перепечатываться тем же номером, в каком бы порядке его ни отметили.
   const sourceId = [...productIds].sort().join(",");

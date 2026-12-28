@@ -32,7 +32,6 @@ export function InventoryStation() {
   const now = useNow(60_000);
   const boxes = useEditor((s) => s.boxes);
   const pallets = useEditor((s) => s.pallets);
-  const placements = useEditor((s) => s.placements);
   const products = useEditor((s) => s.products);
   const warehouse = useEditor((s) => s.warehouse);
   const count = useCommand(workstationRepository.countBox);
@@ -90,7 +89,7 @@ export function InventoryStation() {
       const here = boxes.filter((b) => b.address && !b.sealed && addressKey(b.address) === key);
       if (here.length === 1) return open(here[0]);
       if (here.length === 0) {
-        if (cellTaken({ boxes, pallets, placements }, addr)) {
+        if (cellTaken({ boxes, pallets }, addr)) {
           setStatus("error");
           setTaken(true);
           return;

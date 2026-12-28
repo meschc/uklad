@@ -66,7 +66,6 @@ export function PickingScreen({ autoStart = false }: { autoStart?: boolean } = {
   const requests = useEditor((s) => s.requests);
   const products = useEditor((s) => s.products);
   const warehouse = useEditor((s) => s.warehouse);
-  const placements = useEditor((s) => s.placements);
   const boxes = useEditor((s) => s.boxes);
   const startPicking = useEditor((s) => s.startPicking);
   const goToView = useEditor((s) => s.goToView);
@@ -99,8 +98,8 @@ export function PickingScreen({ autoStart = false }: { autoStart?: boolean } = {
   const disputes = useEditor((s) => s.disputes);
   // Куда вести сборщика — только туда, откуда можно взять (`pickableBoxes`).
   const stock = useMemo(
-    () => stockByProduct(placements, pickableBoxes(boxes, disputes ?? [])),
-    [placements, boxes, disputes],
+    () => stockByProduct(pickableBoxes(boxes, disputes ?? [])),
+    [boxes, disputes],
   );
 
   const [skipped, setSkipped] = useState<string[]>([]);
@@ -286,13 +285,12 @@ export function PickingScreen({ autoStart = false }: { autoStart?: boolean } = {
     if (!active || !addr) return;
     const here = stock
       .get(active.productId)
-      ?.locations.find((l) => l.boxId && addressKey(l.addr) === addressKey(addr));
+      ?.locations.find((l) => addressKey(l.addr) === addressKey(addr));
     const res = await workstationRepository.pickMissing(active.id, active.productId, addr);
     if (!res.ok) return fail(res.error);
     const st = useEditor.getState();
-    const left = stockByProduct(st.placements, pickableBoxes(st.boxes, st.disputes ?? [])).get(
-      active.productId,
-    )?.locations.length;
+    const left = stockByProduct(pickableBoxes(st.boxes, st.disputes ?? [])).get(active.productId)
+      ?.locations.length;
     signal("ok");
     setScan({
       status: "ok",

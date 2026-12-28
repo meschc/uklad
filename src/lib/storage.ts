@@ -62,7 +62,6 @@ export interface StorageFacts {
   floors: readonly Floor[];
   boxes: readonly Box[];
   products: readonly Product[];
-  placements: Readonly<Record<string, CellAddress>>;
 }
 
 /** Занятость склада сейчас — строка на продавца, у которого что-то лежит. */
@@ -86,15 +85,6 @@ export function storageTally(f: StorageFacts): Omit<StorageRow, "day">[] {
       b.lines.filter((l) => l.qty > 0).map((l) => partnerOf.get(l.productId) ?? ""),
     );
     for (const partner of partners) put(partner, b.address);
-  }
-  const loose = new Set<string>();
-  for (const [productId, a] of Object.entries(f.placements)) {
-    const partner = partnerOf.get(productId);
-    if (partner === undefined || !floorIds.has(a.floorId)) continue;
-    const key = `${partner}\u0000${cellKey(a)}`;
-    if (loose.has(key)) continue;
-    loose.add(key);
-    put(partner, a);
   }
   return [...new Set([...pallets.keys(), ...boxes.keys()])].sort().map((partner) => ({
     partner,

@@ -27,7 +27,7 @@ function scene() {
 }
 
 describe("buildPickDocFromProducts", () => {
-  it("считает количество суммой прямого размещения и тары", () => {
+  it("считает количество по таре на местах", () => {
     // Arrange
     const { warehouse, moduleId } = scene();
     const product = makeProduct({ sku: "SKU-A", name: "Коробка А" });
@@ -37,18 +37,12 @@ describe("buildPickDocFromProducts", () => {
     });
 
     // Act
-    const doc = buildPickDocFromProducts(
-      [product.id],
-      [product],
-      warehouse,
-      { [product.id]: cell(0, moduleId) },
-      [box],
-    );
+    const doc = buildPickDocFromProducts([product.id], [product], warehouse, [box]);
 
     // Assert
     expect(doc.lines).toHaveLength(1);
-    expect(doc.lines[0].qty).toBe(8); // 1 штука в ячейке + 7 в таре
-    expect(doc.totalQty).toBe(8);
+    expect(doc.lines[0].qty).toBe(7);
+    expect(doc.totalQty).toBe(7);
   });
 
   it("оставляет в листе позицию, которой нет на складе", () => {
@@ -59,7 +53,7 @@ describe("buildPickDocFromProducts", () => {
     const missing = makeProduct({ sku: "SKU-NONE", name: "Нет на складе" });
 
     // Act
-    const doc = buildPickDocFromProducts([missing.id], [missing], warehouse, {}, []);
+    const doc = buildPickDocFromProducts([missing.id], [missing], warehouse, []);
 
     // Assert
     expect(doc.lines).toHaveLength(1);
@@ -71,19 +65,12 @@ describe("buildPickDocFromProducts", () => {
     // Arrange
     const { warehouse, moduleId } = scene();
     const product = makeProduct();
-    const box = makeBox({
-      address: cell(2, moduleId),
-      lines: [{ productId: product.id, qty: 3 }],
-    });
+    const boxes = [0, 2].map((i) =>
+      makeBox({ address: cell(i, moduleId), lines: [{ productId: product.id, qty: 3 }] }),
+    );
 
     // Act
-    const doc = buildPickDocFromProducts(
-      [product.id],
-      [product],
-      warehouse,
-      { [product.id]: cell(0, moduleId) },
-      [box],
-    );
+    const doc = buildPickDocFromProducts([product.id], [product], warehouse, boxes);
 
     // Assert
     expect(doc.lines[0].address?.split(", ")).toHaveLength(2);
@@ -99,8 +86,8 @@ describe("buildPickDocFromProducts", () => {
     const at = Date.UTC(2026, 7, 30);
 
     // Act
-    const straight = buildPickDocFromProducts([a.id, b.id], [a, b], warehouse, {}, [], at);
-    const reversed = buildPickDocFromProducts([b.id, a.id], [a, b], warehouse, {}, [], at);
+    const straight = buildPickDocFromProducts([a.id, b.id], [a, b], warehouse, [], at);
+    const reversed = buildPickDocFromProducts([b.id, a.id], [a, b], warehouse, [], at);
 
     // Assert
     expect(straight.number).toBe(reversed.number);
@@ -114,7 +101,7 @@ describe("buildPickDocFromProducts", () => {
     const b = makeProduct({ sku: "SKU-B" });
 
     // Act
-    const doc = buildPickDocFromProducts([b.id, a.id], [a, b], warehouse, {}, []);
+    const doc = buildPickDocFromProducts([b.id, a.id], [a, b], warehouse, []);
 
     // Assert
     expect(doc.lines.map((l) => [l.no, l.sku])).toEqual([

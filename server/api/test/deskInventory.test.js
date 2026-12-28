@@ -307,18 +307,17 @@ test("найденное — только в свободную тару: без
   );
 });
 
-test("ячейка с паллетой или товаром без тары — не пустая; тара с паллеты — не свободная", () => {
+test("ячейка с паллетой — не пустая, с одним назначением — пустая; тара с паллеты — не свободная", () => {
   const found = [{ productId: "p1", qty: 1 }];
   const pallet = (over) => ({ id: "pl1", barcode: "UK-PLT-1", boxIds: [], ...over });
   // Паллета стоит в этой ячейке.
   const withPallet = { ...withPlan(), pallets: [pallet({ address: FREE })] };
   assert.equal(applyInvCell(withPallet, cellCount([]), "stf-ivan").flag, "busy");
-  // Товар положен прямо в ячейку: по учёту он здесь, излишком не станет.
-  const withPlaced = { ...withPlan(), placements: { p1: FREE } };
-  assert.equal(
-    applyInvCell(withPlaced, cellCount(found, { boxId: "b4" }), "stf-ivan").flag,
-    "busy",
-  );
+  // Ячейка только назначена товару: тары нет — найденное и есть излишек.
+  const assigned = { ...withPlan(), placements: { p1: FREE } };
+  const counted = applyInvCell(assigned, cellCount(found, { boxId: "b4" }), "stf-ivan");
+  assert.equal(counted.flag, undefined);
+  assert.equal(counted.data.disputes.at(-1).kind, "inventory_over");
   // Короб на паллете в другой ячейке: адреса у него нет, но он не свободен.
   const onPallet = withPlan();
   onPallet.boxes = onPallet.boxes.map((b) => (b.id === "b4" ? { ...b, palletId: "pl1" } : b));

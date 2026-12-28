@@ -30,7 +30,6 @@ export function PickListDialog({ ids, onClose }: { ids: string[]; onClose: () =>
   const t = useT();
   const warehouse = useEditor((s) => s.warehouse);
   const products = useWarehouseProducts();
-  const placements = useEditor((s) => s.placements);
   const boxes = useEditor((s) => s.boxes);
   useOwnPrint();
 
@@ -38,8 +37,8 @@ export function PickListDialog({ ids, onClose }: { ids: string[]; onClose: () =>
   // пересчёт на каждый рендер менял бы её под руками — предпросмотр и
   // распечатка разъехались бы номерами.
   const base = useMemo(
-    () => buildPickDocFromProducts(ids, products, warehouse, placements, boxes),
-    [ids, products, warehouse, placements, boxes],
+    () => buildPickDocFromProducts(ids, products, warehouse, boxes),
+    [ids, products, warehouse, boxes],
   );
   const [counterparty, setCounterparty] = useState("");
   const [responsible, setResponsible] = useState("");

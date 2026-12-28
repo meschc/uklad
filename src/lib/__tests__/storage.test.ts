@@ -52,15 +52,9 @@ describe("storageTally", () => {
       box("b5", undefined, "p2"),
       box("b6", at(1, 1), "p2", 0),
     ];
-    expect(storageTally({ floors, boxes, products, placements: {} })).toEqual([
+    expect(storageTally({ floors, boxes, products })).toEqual([
       { partner: "romashka", pallets: 1, boxes: 1 },
       { partner: "vasilek", pallets: 0, boxes: 1 },
-    ]);
-  });
-
-  it("товар без тары в ячейке — один короб на ячейку", () => {
-    expect(storageTally({ floors, boxes: [], products, placements: { p1: at(1, 2) } })).toEqual([
-      { partner: "romashka", pallets: 0, boxes: 1 },
     ]);
   });
 });

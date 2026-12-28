@@ -132,13 +132,14 @@ test("короб с принятым товаром без заявок — не
   assert.equal(applyPickUnit(d, unit(), "stf-ivan").flag, undefined);
 });
 
-test("прямое размещение снимается, если в ячейке нет короба", () => {
+test("назначенная товару ячейка — не штука: без тары собирать нечего", () => {
   const d = data();
   d.boxes[0].lines = [];
   d.placements = { p1: CELL };
-  const r = applyPickUnit(d, unit(), "stf-ivan");
-  assert.deepEqual(r.data.placements, {});
-  assert.deepEqual(r.data.boxes[1].lines, [{ productId: "p1", qty: 1 }]);
+  assert.equal(applyPickUnit(d, unit(), "stf-ivan").flag, "stock");
+  // Тара в той же ячейке — собирается, назначение остаётся.
+  const full = { ...data(), placements: { p1: CELL } };
+  assert.deepEqual(applyPickUnit(full, unit(), "stf-ivan").data.placements, { p1: CELL });
 });
 
 test("собрана: целиком — только всё, частично — хоть одну", () => {
@@ -199,7 +200,7 @@ test("повтор отмены ничего не меняет, чужой ск�
   assert.equal(applyPickUndo(gone, undo(), "stf-ivan").flag, "late");
 });
 
-test("короб уехал с места или заморожен пересчётом — «moved», с размещения — «place»", () => {
+test("короб уехал с места или заморожен пересчётом — «moved», снято не из короба — «place»", () => {
   const d = applyPickUnit(data(), unit(), "stf-ivan").data;
   const moved = structuredClone(d);
   moved.boxes[0].address = { ...CELL, cellIndex: 5 };
@@ -207,10 +208,8 @@ test("короб уехал с места или заморожен пересч
   const frozen = structuredClone(d);
   frozen.disputes = [{ id: "d1", kind: "inventory_short", boxId: "b1" }];
   assert.equal(applyPickUndo(frozen, undo(), "stf-ivan").flag, "moved");
-  const p = data();
-  p.boxes[0].lines = [];
-  p.placements = { p1: CELL };
-  const placed = applyPickUnit(p, unit(), "stf-ivan").data;
+  const placed = structuredClone(d);
+  delete placed.staffEvents[0].boxId;
   assert.equal(applyPickUndo(placed, undo(), "stf-ivan").flag, "place");
   const old = structuredClone(d);
   delete old.staffEvents[0].requestId;
@@ -287,14 +286,14 @@ test("«нет на месте»: недостача на короб, короб
   assert.equal(applyPickMissing(r.data, missing({ eventId: "ev-m2" }), "stf-ivan").flag, "stock");
 });
 
-test("«нет на месте»: только открытая своя заявка, с размещения — «place»", () => {
+test("«нет на месте»: только открытая своя заявка и товар в таре", () => {
   assert.equal(applyPickMissing(data(), missing({ requestId: "zz" }), "stf-ivan").flag, "bad");
   assert.equal(applyPickMissing(data(), missing({ productId: "p9" }), "stf-ivan").flag, "bad");
   assert.equal(applyPickMissing(data(), missing({ cell: { x: 1 } }), "stf-ivan").flag, "bad");
   const placed = data();
   placed.boxes[0].lines = [];
   placed.placements = { p1: CELL };
-  assert.equal(applyPickMissing(placed, missing(), "stf-ivan").flag, "place");
+  assert.equal(applyPickMissing(placed, missing(), "stf-ivan").flag, "stock");
   // Карантин: брак в коробе не «пропал» — недостача только на свободное.
   const held = data();
   held.disputes = [
