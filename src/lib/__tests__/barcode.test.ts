@@ -1,5 +1,6 @@
 import { fixKeyboardLayout } from "../emailTyping";
 import { describe, expect, it } from "vitest";
+import { makeProduct } from "./fixtures";
 import {
   findByCode,
   findProduct,
