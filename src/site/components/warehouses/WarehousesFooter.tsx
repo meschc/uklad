@@ -91,6 +91,14 @@ export function WarehousesFooter({ away = false }: { away?: boolean }) {
 
   return (
     <footer className="relative bg-[var(--wh-blue)] text-white">
+      {/* Свой градиент (Кирилл 28 дек: «пускай отличается от херо»): на первом
+          экране свет поднимается снизу, здесь синий уходит в ночь, а светится
+          сам логотип. Слой один с блоком заявки, как и сцена ниже. */}
+      <div
+        aria-hidden
+        className={cn("wh-dusk", reach > 0 && "rounded-t-[24px] sm:rounded-t-[32px]")}
+        style={reach ? { top: -reach } : undefined}
+      />
       {/* Свой рисунок, не поле первого экрана: стеллажи из знаков плывут
           вверх (Кирилл 31 окт: «в подвал тоже ascii, но другую»). Сцена одна
           на весь синий низ — от блока «Подключить склад» до конца подвала:
@@ -219,7 +227,7 @@ export function WarehousesFooter({ away = false }: { away?: boolean }) {
       {/* Логотип нарочно вылезает за край (Кирилл 25 дек): снизу срез идёт
           по черте «д», ножки уже не видны, справа край срезает её правую
           часть. Доли от ширины блока, поэтому срез один на любом экране. */}
-      <div aria-hidden className="mt-10 aspect-[100/23.9] overflow-hidden text-white/[0.16]">
+      <div aria-hidden className="mt-10 aspect-[100/23.9] wh-dusk-logo relative overflow-hidden">
         <UkladWordmark
           latin={useLang() === "en"}
           tone="ghost"

@@ -536,6 +536,62 @@ input[type="search"]::-webkit-search-cancel-button {
 .wh-muted {
   color: var(--wh-muted);
 }
+/* Микроиллюстрации блока «в одном кабинете» (`InsideArt.tsx`). */
+.wh-art-card {
+  background: var(--wh-tile);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--wh-ink) 5%, transparent),
+    0 1px 2px rgb(13 14 17 / 0.04),
+    0 12px 28px -10px rgb(13 14 17 / 0.16);
+}
+.dark .wh-art-card {
+  background: #24262c;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.07),
+    0 14px 30px -10px rgb(0 0 0 / 0.6);
+}
+.dark .wh-art-card .bg-\[var\(--wh-line\)\] {
+  background-color: #3a3d45;
+}
+.wh-art-glow {
+  background:
+    radial-gradient(90% 120% at 78% 128%, #d3ecff 0%, #5cb2ff 40%, #5cb2ff00 75%),
+    linear-gradient(165deg, #1f4fd6, #2563eb 55%);
+  color: #ffffff;
+  box-shadow: 0 16px 30px -12px rgb(37 99 235 / 0.55);
+}
+.wh-iso {
+  --iso-top: #ffffff;
+  --iso-left: #f4f5f7;
+  --iso-right: #e8eaee;
+  --iso-edge: #ffffff;
+  --iso-empty: #f6f6f8;
+  mask-image: radial-gradient(75% 80% at 50% 48%, #000 45%, transparent 100%);
+}
+.dark .wh-iso {
+  --iso-top: #2b2d34;
+  --iso-left: #202228;
+  --iso-right: #1a1b20;
+  --iso-edge: #3c3f48;
+  --iso-empty: #1c1d22;
+}
+.wh-iso-top {
+  fill: var(--iso-top);
+}
+.wh-iso-left {
+  fill: var(--iso-left);
+}
+.wh-iso-right {
+  fill: var(--iso-right);
+}
+.wh-iso-edge {
+  fill: none;
+  stroke: var(--iso-edge);
+}
+.wh-iso-empty {
+  fill: var(--iso-empty);
+  stroke: var(--wh-line);
+}
 .wh-tile {
   background: var(--wh-tile);
   border-radius: 22px;
@@ -906,4 +962,36 @@ button:hover .wh-roll-ch {
   .wh-glow::after {
     animation: none;
   }
+}
+
+/*
+ * Синий низ страницы — заявка и подвал: сверху обычный синий, к концу ночь.
+ * Светится только большой логотип, будто свет идёт из-за края.
+ */
+.wh-dusk {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(70% 46% at 0% 0%, #4c92ff99 0%, #4c92ff00 100%),
+    linear-gradient(180deg, #2563eb 0%, #1f55de 34%, #163a9f 68%, #0c1f5c 100%);
+}
+.wh-dusk-logo {
+  color: #6db6ff;
+  mask-image: linear-gradient(180deg, #000 0%, rgb(0 0 0 / 0.25) 100%);
+}
+
+/* Карточка заявки — ярлык: у линии отрыва по краям вырезаны полукруги. */
+.wh-ticket-top,
+.wh-ticket-bottom {
+  --notch-y: 100%;
+  mask:
+    radial-gradient(circle 12px at 0 var(--notch-y), transparent 11.5px, #000 12px) 0 0 / 51% 100%
+      no-repeat,
+    radial-gradient(circle 12px at 100% var(--notch-y), transparent 11.5px, #000 12px) 100% 0 / 51%
+      100% no-repeat;
+}
+.wh-ticket-bottom {
+  --notch-y: 0%;
 }

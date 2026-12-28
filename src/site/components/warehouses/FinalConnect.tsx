@@ -166,11 +166,8 @@ export function FinalConnect() {
               </ol>
             </Reveal>
 
-            <Reveal
-              delay={120}
-              className="min-w-0 overflow-hidden rounded-[22px] bg-background text-foreground"
-            >
-              <div className="flex items-center justify-between gap-4 px-5 py-6 sm:px-8">
+            <Reveal delay={120} className="min-w-0 text-foreground">
+              <div className="wh-ticket-top flex items-center justify-between gap-4 rounded-t-[22px] bg-background px-5 py-6 sm:px-8">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                     {t(mode === "demo" ? T.demoLabel : T.label)}
@@ -192,12 +189,14 @@ export function FinalConnect() {
                   <path fill="currentColor" d={CELL_QR_PATH} />
                 </svg>
               </div>
-              {/* Линия отрыва с вырезами по краям, как у ярлыка тары. */}
-              <div aria-hidden className="relative mx-5 border-t-2 border-dashed border-border">
-                <span className="absolute -left-8 -top-[13px] block size-6 rounded-full bg-[var(--wh-blue)]" />
-                <span className="absolute -right-8 -top-[13px] block size-6 rounded-full bg-[var(--wh-blue)]" />
-              </div>
-              <div className="px-5 pb-8 pt-7 sm:px-8">
+              {/* Линия отрыва с вырезами по краям, как у ярлыка тары. Вырезы —
+                  настоящие (маска): под карточкой градиент, круг одного цвета
+                  на нём был бы виден. */}
+              <div className="wh-ticket-bottom relative rounded-b-[22px] bg-background px-5 pb-8 pt-7 sm:px-8">
+                <span
+                  aria-hidden
+                  className="absolute inset-x-5 -top-px border-t-2 border-dashed border-border"
+                />
                 <Segmented
                   size="md"
                   grow

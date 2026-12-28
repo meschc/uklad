@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { OFFER, monthsRu } from "../../data/offer";
 import { cn } from "@/lib/utils";
 import { Reveal } from "../Reveal";
+import { AddressesScheme, GoodsScheme, StaffScheme } from "./ConnectArt";
 import { ru, useT, type Copy } from "../../lib/copy";
 
 const T = {
@@ -56,31 +57,6 @@ function useStill() {
 }
 
 /**
- * Вошёл ли блок в кадр. `once` — запомнить первое вхождение (путь заполняется
- * один раз); без него флаг гаснет, когда блок уходит, и циклы схем не крутятся
- * вхолостую за краем экрана.
- */
-function useInView(ref: RefObject<Element | null>, once: boolean) {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting) {
-          setOn(true);
-          if (once) io.disconnect();
-        } else if (!once) setOn(false);
-      },
-      { rootMargin: "0px 0px -15% 0px", threshold: 0.2 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [ref, once]);
-  return on;
-}
-
-/**
  * Насколько путь прокручен: 0 — ряд шагов только показался снизу (на 85 %
  * высоты окна), 1 — дошёл до 45 %. Шаги загораются по мере прокрутки, а не
  * по таймеру (Кирилл 31 окт): человек сам ведёт путь колесом.
@@ -116,21 +92,10 @@ function useScrollProgress(ref: RefObject<Element | null>, off: boolean) {
   return progress;
 }
 
-/** Шаг цикла схемы: растёт раз в `ms`, пока схема в кадре. */
-function useTick(active: boolean, ms: number) {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (!active) return;
-    const id = window.setInterval(() => setTick((v) => v + 1), ms);
-    return () => window.clearInterval(id);
-  }, [active, ms]);
-  return tick;
-}
-
 /**
  * Путь подключения: пять шагов на одной горизонтальной линии и под ними три
- * схемы внедрения. Схемы нарисованы линиями, а не скриншотами: схема не
- * устаревает, когда меняются экраны кабинета.
+ * картинки внедрения (`ConnectArt.tsx`). Это рисунки, а не скриншоты: они не
+ * устаревают, когда меняются экраны кабинета.
  *
  * На узком экране шаги встают в колонку, и линия-путь прячется: разорванная
  * на переносе, она перестаёт быть путём.
@@ -229,236 +194,11 @@ export function ConnectPath() {
 
 function Scheme({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <figure className="rounded-[18px] bg-[var(--wh-soft)] p-5">
-      <div className="wh-muted">{children}</div>
-      <figcaption className="mt-3 text-sm font-medium">{title}</figcaption>
+    <figure className="overflow-hidden rounded-3xl bg-[var(--wh-soft)]">
+      <div aria-hidden className="relative h-[200px] overflow-hidden text-[13px]">
+        {children}
+      </div>
+      <figcaption className="relative px-5 pb-5 pt-4 text-base font-medium">{title}</figcaption>
     </figure>
-  );
-}
-
-/*
- * Схемы рисуются линиями в цветах темы: `currentColor` берёт приглушённый
- * цвет текста, акцент — `--wh-blue`. Своих цветов у схем нет, иначе в тёмной
- * теме они выпадали бы из страницы.
- */
-const PRIMARY = "var(--wh-blue)";
-const MONO = "var(--font-mono, monospace)";
-
-/** Цвет и обводка меняются плавно: подсветка переходит, а не перескакивает. */
-const EASE = { transition: "fill 450ms ease, stroke 450ms ease, stroke-opacity 450ms ease" };
-
-/** Склад сверху: два ряда стеллажей, подсветка обходит ячейки по адресам. */
-function AddressesScheme({ still }: { still: boolean }) {
-  const ref = useRef<SVGSVGElement>(null);
-  const on = useInView(ref, false) && !still;
-  const tick = useTick(on, 1100);
-  const cols = [0, 1, 2, 3];
-  // Без движения подсвечена вторая ячейка — как на статичной схеме.
-  const cur = still ? 1 : (tick + 1) % 8;
-  return (
-    <svg ref={ref} viewBox="0 0 200 110" className="w-full" aria-hidden>
-      {[14, 64].map((y, row) => (
-        <g key={y}>
-          {cols.map((col) => {
-            const x = 14 + col * 44;
-            const marked = row * 4 + col === cur;
-            return (
-              <g key={col}>
-                <rect
-                  x={x}
-                  y={y}
-                  width={40}
-                  height={30}
-                  rx={4}
-                  fill={marked ? "var(--wh-soft)" : "transparent"}
-                  stroke={marked ? PRIMARY : "currentColor"}
-                  strokeOpacity={marked ? 1 : 0.5}
-                  style={EASE}
-                />
-                <text
-                  x={x + 20}
-                  y={y + 19}
-                  textAnchor="middle"
-                  fontSize="8"
-                  fontFamily={MONO}
-                  fill={marked ? PRIMARY : "currentColor"}
-                  style={EASE}
-                >
-                  {`А-0${row + 1}-0${col + 1}`}
-                </text>
-              </g>
-            );
-          })}
-        </g>
-      ))}
-      {/* Проход между рядами. */}
-      <line x1="14" y1="54" x2="186" y2="54" stroke="currentColor" strokeOpacity="0.3" />
-    </svg>
-  );
-}
-
-/** Остатки в списке товаров после переноса. */
-const STOCK = [120, 45, 8];
-
-/** Число набегает от нуля до `to`, когда `run` включился. */
-function CountUp({ to, run, delay }: { to: number; run: boolean; delay: number }) {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (!run) return;
-    let raf = 0;
-    let start = 0;
-    const step = (now: number) => {
-      if (!start) start = now + delay;
-      const p = Math.min(1, Math.max(0, (now - start) / 900));
-      setN(Math.round(to * (1 - (1 - p) ** 3)));
-      if (p < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [run, to, delay]);
-  return <>{n}</>;
-}
-
-/**
- * Таблица переходит стрелкой в список товаров с остатками: строки по одной
- * выезжают со стороны таблицы, остатки набегают от нуля. Один раз — при
- * первом входе в кадр.
- */
-function GoodsScheme({ still }: { still: boolean }) {
-  const ref = useRef<SVGSVGElement>(null);
-  const seen = useInView(ref, true);
-  const run = seen && !still;
-  return (
-    <svg ref={ref} viewBox="0 0 200 110" className="w-full" aria-hidden>
-      {/* Таблица узнаётся по клеткам, содержимое ей не нужно. */}
-      <rect
-        x="10"
-        y="20"
-        width="70"
-        height="70"
-        rx="4"
-        fill="none"
-        stroke="currentColor"
-        strokeOpacity="0.5"
-      />
-      {[37.5, 55, 72.5].map((y) => (
-        <line key={y} x1="10" y1={y} x2="80" y2={y} stroke="currentColor" strokeOpacity="0.3" />
-      ))}
-      <line x1="40" y1="20" x2="40" y2="90" stroke="currentColor" strokeOpacity="0.3" />
-      <text x="45" y="14" textAnchor="middle" fontSize="8" fontFamily={MONO} fill="currentColor">
-        .xlsx
-      </text>
-
-      <path
-        d="M90 55h22m-6-6 6 6-6 6"
-        fill="none"
-        stroke={PRIMARY}
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-
-      {/* Список товаров: строка названия и остаток справа. */}
-      {[24, 46, 68].map((y, i) => {
-        const delay = 250 + i * 220;
-        return (
-          <g
-            key={y}
-            style={
-              still
-                ? undefined
-                : {
-                    transform: seen ? "none" : "translateX(-44px)",
-                    opacity: seen ? 1 : 0,
-                    transition: `transform 700ms cubic-bezier(0.16,1,0.3,1) ${delay}ms, opacity 500ms ease ${delay}ms`,
-                  }
-            }
-          >
-            <rect
-              x="122"
-              y={y}
-              width="68"
-              height="16"
-              rx="3"
-              fill="none"
-              stroke="currentColor"
-              strokeOpacity="0.5"
-            />
-            <line
-              x1="128"
-              y1={y + 8}
-              x2="160"
-              y2={y + 8}
-              stroke="currentColor"
-              strokeOpacity="0.5"
-            />
-            <text x="184" y={y + 11} textAnchor="end" fontSize="8" fontFamily={MONO} fill={PRIMARY}>
-              {still ? STOCK[i] : <CountUp to={STOCK[i]} run={run} delay={delay + 200} />}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
-/** Карточки сотрудников с ролями; подсветка переходит от одной к другой. */
-function StaffScheme({ still }: { still: boolean }) {
-  const ref = useRef<SVGSVGElement>(null);
-  const on = useInView(ref, false) && !still;
-  const tick = useTick(on, 1400);
-  const cur = still ? 0 : tick % 3;
-  const people = [
-    { x: 10, role: "Кладовщик" },
-    { x: 72, role: "Приёмщик" },
-    { x: 134, role: "Сборщик" },
-  ];
-  return (
-    <svg ref={ref} viewBox="0 0 200 110" className="w-full" aria-hidden>
-      {people.map((p, i) => {
-        const marked = i === cur;
-        return (
-          <g key={p.role}>
-            <rect
-              x={p.x}
-              y="18"
-              width="56"
-              height="74"
-              rx="5"
-              fill={marked ? "var(--wh-soft)" : "transparent"}
-              stroke={marked ? PRIMARY : "currentColor"}
-              strokeOpacity={marked ? 1 : 0.5}
-              style={EASE}
-            />
-            <circle
-              cx={p.x + 28}
-              cy="42"
-              r="10"
-              fill="none"
-              stroke={marked ? PRIMARY : "currentColor"}
-              strokeOpacity={marked ? 1 : 0.6}
-              style={EASE}
-            />
-            <path
-              d={`M${p.x + 12} 72c3-9 9-13 16-13s13 4 16 13`}
-              fill="none"
-              stroke={marked ? PRIMARY : "currentColor"}
-              strokeOpacity={marked ? 1 : 0.6}
-              style={EASE}
-            />
-            <text
-              x={p.x + 28}
-              y="86"
-              textAnchor="middle"
-              fontSize="7"
-              fill={marked ? PRIMARY : "currentColor"}
-              style={EASE}
-            >
-              {p.role}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
   );
 }

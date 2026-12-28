@@ -71,7 +71,11 @@ const faces = ["cyrillic", "latin"]
     (set) =>
       `@font-face{font-family:Medeo-${set};src:url(data:font/woff2;base64,${font(set)});font-weight:100 900}`,
   )
-  .join("");
+  .join("")
+  // Адрес ячейки на превью набран моноширинным, как в кабинете.
+  .concat(
+    `@font-face{font-family:Medeo-mono;src:url(data:font/woff2;base64,${readFileSync(file("public/fonts/medeo-mono-latin.woff2")).toString("base64")});font-weight:100 900}`,
+  );
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 async function shoot(markup, width, height, transparent = false) {
