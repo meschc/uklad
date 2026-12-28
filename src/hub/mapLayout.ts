@@ -1,4 +1,4 @@
-import { branchOf, byOrder, type HubMap, type MapNode, type NodeStatus } from "./data";
+import { branchOf, byOrder, type HubMap, type MapNode } from "./data";
 
 /**
  * Раскладка «Карты» — как была в артефакте: «Уклад» в центре, разработка слева,
@@ -44,12 +44,13 @@ export function indexMap(map: HubMap): Index {
   return { byId: new Map(map.nodes.map((n) => [n.id, n])), kids };
 }
 
-/** Узел виден, если показан его статус или виден кто-то под ним: открытое под готовым не теряется. */
-function visibleKids(ix: Index, show: Set<NodeStatus>, id: string): MapNode[] {
+/** Подходит ли узел под фильтр: статус и тег «До запуска». */
+export type Filter = (n: MapNode) => boolean;
+
+/** Узел виден, если подходит сам или виден кто-то под ним: открытое под готовым не теряется. */
+function visibleKids(ix: Index, show: Filter, id: string): MapNode[] {
   const shown = (n: MapNode, depth: number): boolean =>
-    !n.status ||
-    show.has(n.status) ||
-    (depth < DEEP && (ix.kids.get(n.id) ?? []).some((k) => shown(k, depth + 1)));
+    show(n) || (depth < DEEP && (ix.kids.get(n.id) ?? []).some((k) => shown(k, depth + 1)));
   return (ix.kids.get(id) ?? []).filter((n) => shown(n, 0));
 }
 
@@ -81,7 +82,7 @@ function stack(blocks: Block[]): Block & { at: number[] } {
  * Раскрытая ветка не раздвигает соседей: её дети стоят в своей колонке напротив
  * неё, а соседние ветки остаются рядом, пока две раскрытые не столкнутся.
  */
-function laySide(ix: Index, show: Set<NodeStatus>, open: Set<string>, side: Side): SideRows {
+function laySide(ix: Index, show: Filter, open: Set<string>, side: Side): SideRows {
   const block = (n: MapNode, depth: number): Block => {
     const all = visibleKids(ix, show, n.id);
     const self = { n, depth, row: 0, kids: all.length };
@@ -111,7 +112,7 @@ function laySide(ix: Index, show: Set<NodeStatus>, open: Set<string>, side: Side
 }
 
 /** Координаты — от центра «Уклада»: раскрытие ветки не сдвигает саму систему отсчёта. */
-export function layoutMap(ix: Index, show: Set<NodeStatus>, open: Set<string>): Layout {
+export function layoutMap(ix: Index, show: Filter, open: Set<string>): Layout {
   const L = laySide(ix, show, open, "dev");
   const R = laySide(ix, show, open, "sense");
   const width = (depth: number) => (depth ? GAP + (depth - 1) * COL_W + NODE_MAX : 0) + PAD;
