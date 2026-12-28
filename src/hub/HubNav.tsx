@@ -1,7 +1,6 @@
 import { Download, Terminal, type LucideIcon } from "lucide-react";
 import { UkladLockup } from "@/components/brand/UkladLockup";
 import { cn } from "@/lib/utils";
-import { LinksMenu } from "./LinksMenu";
 import { NAV_IDLE, NAV_ROW, NAV_ROW_IDLE } from "./ui";
 import { openTerminal, type HubStatus } from "./data";
 
@@ -10,7 +9,7 @@ export type NavGroup<T extends string> = { title: string; items: NavItem<T>[] };
 
 /**
  * Меню пульта слева — как `SideNav` кабинета (Кирилл 05.12): те же токены
- * `menu`, высота строки 36, активный пункт «неоном». Внизу — ссылки, экспорт
+ * `menu`, высота строки 36, активный пункт «неоном». Внизу — экспорт
  * и терминал такими же строками, как «Настройки» и «Выйти» у кабинета.
  */
 
@@ -56,7 +55,6 @@ export function HubNav<T extends string>({
         </div>
       ))}
       <div className="mt-auto flex flex-col gap-0.5 pt-2">
-        {status && <LinksMenu links={status.links} />}
         <a
           href="/api/export"
           title="Карта, таблицы и список документов одним файлом"

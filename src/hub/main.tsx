@@ -8,6 +8,7 @@ import {
   FolderTree,
   History,
   Languages,
+  Link2,
   Network,
   Rocket,
   Sparkles,
@@ -25,6 +26,7 @@ import { MapNodes } from "./MapNodes";
 import { Sessions } from "./Sessions";
 import { HubNav, type NavGroup } from "./HubNav";
 import { NodeCard } from "./NodeCard";
+import { Links } from "./Links";
 import "../index.css";
 
 /**
@@ -44,7 +46,8 @@ type Tab =
   | "texts"
   | "docs"
   | "memory"
-  | "updates";
+  | "updates"
+  | "links";
 /** Меню слева группами, как в кабинете: карта продукта, данные, прочее. */
 const GROUPS: NavGroup<Tab>[] = [
   {
@@ -66,7 +69,13 @@ const GROUPS: NavGroup<Tab>[] = [
       { value: "memory", label: "Память", icon: Brain },
     ],
   },
-  { title: "Продукт", items: [{ value: "updates", label: "Обновления", icon: Sparkles }] },
+  {
+    title: "Продукт",
+    items: [
+      { value: "updates", label: "Обновления", icon: Sparkles },
+      { value: "links", label: "Ссылки", icon: Link2 },
+    ],
+  },
 ];
 const TABS = GROUPS.flatMap((g) => g.items);
 /** Вкладки, которые показывают узел карты: при переходе между ними узел сохраняется. */
@@ -151,6 +160,7 @@ function Hub() {
           />
         )}
         {tab === "updates" && status && <Updates status={status} />}
+        {tab === "links" && status && <Links links={status.links} />}
       </main>
       {map && isPanel && (
         <DialogShell size="xl" scroll onClose={() => nav(tab, "root")}>
@@ -187,6 +197,7 @@ const HINTS: Record<Tab, string> = {
   docs: "Документы из репозитория и закрытой папки хаба.",
   memory: "Копия памяти проекта, только чтение.",
   updates: "Последние PR и версия продукта.",
+  links: "Сайт, админка, дизайн-система и GitHub — открываются в новой вкладке.",
 };
 
 function ScreenTitle({ tab }: { tab: Tab }) {
@@ -233,10 +244,7 @@ function Updates({ status }: { status: HubStatus }) {
         )}
       </section>
       <aside>
-        <p className="text-xs text-muted-foreground">
-          Ссылки — кнопкой «Ссылки» внизу меню слева, с любой вкладки.
-        </p>
-        <p className="mt-2 text-xs text-muted-foreground">Данные карты: {status.dataDir}</p>
+        <p className="text-xs text-muted-foreground">Данные карты: {status.dataDir}</p>
       </aside>
     </div>
   );
