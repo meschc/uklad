@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AppWindow, ArrowLeft, ArrowRight, CircleDashed, Database, Sheet } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ConsentChecks, type ConsentState } from "../ConsentChecks";
 import { ContactField } from "../ContactField";
@@ -9,7 +9,7 @@ import { ru, useT, type Copy } from "../../lib/copy";
 import { useLeadSend } from "../../lib/useLeadSend";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
-import { WH_FIELD } from "./formStyle";
+import { WH_ASK, WH_FIELD } from "./formStyle";
 
 const T = {
   name: ru("Имя"),
@@ -34,20 +34,18 @@ const T = {
 
 type Accounting = "excel" | "1c" | "other" | "none";
 
-const OPTIONS: { value: Accounting; label: Copy; icon: React.ReactNode }[] = [
-  { value: "excel", label: ru("Excel и таблицы"), icon: <Sheet /> },
-  { value: "1c", label: ru("1С"), icon: <Database /> },
-  { value: "other", label: ru("Другая программа"), icon: <AppWindow /> },
-  { value: "none", label: ru("Пока никак"), icon: <CircleDashed /> },
+const OPTIONS: { value: Accounting; label: Copy }[] = [
+  { value: "excel", label: ru("Excel и таблицы") },
+  { value: "1c", label: ru("1С") },
+  { value: "other", label: ru("Другая программа") },
+  { value: "none", label: ru("Пока никак") },
 ];
 
 const STEPS = 3;
 const EMPTY_CONSENT: ConsentState = { data: false, ads: false };
-const ASK = "block text-[26px] font-normal leading-tight tracking-[-0.03em] outline-none";
 
 /**
- * Заявка на подключение склада: стоит в финальном блоке страницы, в карточке
- * в виде складского ярлыка.
+ * Заявка на подключение склада: стоит в финальном блоке страницы.
  *
  * По одному вопросу за раз (Кирилл 29 дек): имя, контакт, как ведут учёт.
  * Согласие стоит рядом с контактом — там, где человек даёт свои данные, и
@@ -57,7 +55,16 @@ const ASK = "block text-[26px] font-normal leading-tight tracking-[-0.03em] outl
  * `idPrefix` разводит `id` полей: если форма встанет на страницу второй
  * раз, одинаковые `id` сломали бы связь подписи с полем.
  */
-export function ConnectForm({ idPrefix, className }: { idPrefix: string; className?: string }) {
+export function ConnectForm({
+  idPrefix,
+  onStart,
+  className,
+}: {
+  idPrefix: string;
+  /** Первый шаг пройден (или к нему вернулись): карточка прячет выбор «заявка / демо». */
+  onStart?: (started: boolean) => void;
+  className?: string;
+}) {
   const t = useT();
   const lead = useLeadSend();
   const [step, setStep] = useState(0);
@@ -82,6 +89,7 @@ export function ConnectForm({ idPrefix, className }: { idPrefix: string; classNa
   const go = (to: number) => {
     setTried(false);
     setStep(to);
+    onStart?.(to > 0);
   };
 
   const nameMissing = name.trim() === "";
@@ -111,31 +119,27 @@ export function ConnectForm({ idPrefix, className }: { idPrefix: string; classNa
     });
   };
 
-  return (
-    <form
-      noValidate
-      onSubmit={submit}
-      className={cn("flex min-h-[376px] sm:min-h-[340px] flex-col gap-5", className)}
-    >
-      <div className="flex items-center gap-3">
-        <span aria-hidden className="flex flex-1 gap-1.5">
-          {Array.from({ length: STEPS }, (_, i) => (
-            <i key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-border">
-              <i
-                className={cn(
-                  "block h-full origin-left rounded-full bg-primary transition-transform duration-300 motion-reduce:transition-none",
-                  i > step && "scale-x-0",
-                )}
-              />
-            </i>
-          ))}
+  if (done) {
+    return (
+      <div
+        ref={panel}
+        className="wh-step-in flex flex-1 flex-col items-center justify-center gap-4 text-center"
+      >
+        <span
+          aria-hidden
+          className="mb-2 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground"
+        >
+          <Check className="size-6" />
         </span>
-        <span aria-live="polite" className="text-xs text-muted-foreground">
-          {t(T.step, { n: step + 1, all: STEPS })}
-        </span>
+        <p className={WH_ASK}>{t(T.thanks, { name: name.trim() })}</p>
+        <LeadSubmit lead={lead} idle="" noteOnly className="max-w-[340px]" />
       </div>
+    );
+  }
 
-      {step > 0 && !done && (
+  return (
+    <form noValidate onSubmit={submit} className={cn("flex flex-1 flex-col gap-5", className)}>
+      {step > 0 && (
         <div className="-mb-1 flex flex-wrap gap-1.5">
           {[name.trim(), contact.trim()].slice(0, step).map((value, i) => (
             <button
@@ -154,11 +158,11 @@ export function ConnectForm({ idPrefix, className }: { idPrefix: string; classNa
       <div
         key={step}
         ref={panel}
-        className={cn("flex flex-col gap-5", !done && "flex-1", step > 0 && "wh-step-in")}
+        className={cn("flex flex-1 flex-col gap-5", step > 0 && "wh-step-in")}
       >
         {step === 0 && (
           <div>
-            <label htmlFor={`${idPrefix}-name`} className={ASK}>
+            <label htmlFor={`${idPrefix}-name`} className={WH_ASK}>
               {t(T.nameAsk)}
             </label>
             <input
@@ -187,7 +191,7 @@ export function ConnectForm({ idPrefix, className }: { idPrefix: string; classNa
             <ContactField
               id={`${idPrefix}-contact`}
               label={t(T.contactAsk)}
-              labelClassName={ASK}
+              labelClassName={WH_ASK}
               placeholder={t(T.contactPh)}
               value={contact}
               onChange={setContact}
@@ -205,55 +209,42 @@ export function ConnectForm({ idPrefix, className }: { idPrefix: string; classNa
 
         {step === 2 && (
           <div>
-            <p id={`${idPrefix}-accounting`} data-ask tabIndex={-1} className={ASK}>
-              {done ? t(T.thanks, { name: name.trim() }) : t(T.accountingAsk)}
+            <p id={`${idPrefix}-accounting`} data-ask tabIndex={-1} className={WH_ASK}>
+              {t(T.accountingAsk)}
             </p>
-            {!done && (
-              <>
-                {/* Повторный клик снимает выбор: шаг необязательный. */}
-                <div
-                  role="group"
-                  aria-labelledby={`${idPrefix}-accounting`}
-                  className="mt-4 grid grid-cols-2 gap-2"
-                >
-                  {OPTIONS.map((o) => {
-                    const on = accounting === o.value;
-                    return (
-                      <button
-                        key={o.value}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => setAccounting(on ? null : o.value)}
-                        className={cn(
-                          "flex min-h-14 items-center gap-2.5 rounded-2xl px-3 py-2 text-left text-sm font-medium leading-tight transition-colors sm:px-3.5 [&_svg]:size-[18px]",
-                          on
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-[var(--wh-soft,#fafafa)] hover:bg-muted dark:bg-muted dark:hover:bg-border",
-                        )}
-                      >
-                        <span
-                          aria-hidden
-                          className={cn(
-                            "grid size-6 shrink-0 place-items-center",
-                            !on && "text-primary",
-                          )}
-                        >
-                          {o.icon}
-                        </span>
-                        {t(o.label)}
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="mt-3 text-[13px] text-muted-foreground">{t(T.optional)}</p>
-              </>
-            )}
+            {/* Повторный клик снимает выбор: шаг необязательный. */}
+            <div
+              role="group"
+              aria-labelledby={`${idPrefix}-accounting`}
+              className="mt-4 grid grid-cols-2 gap-2 sm:mt-6"
+            >
+              {OPTIONS.map((o) => {
+                const on = accounting === o.value;
+                return (
+                  <button
+                    key={o.value}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setAccounting(on ? null : o.value)}
+                    className={cn(
+                      "min-h-14 rounded-2xl px-4 py-2 text-left text-[15px] sm:min-h-[72px] sm:px-6 sm:text-[17px] font-medium leading-tight",
+                      on
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-[var(--wh-soft,#fafafa)] hover:bg-muted dark:bg-muted dark:hover:bg-border",
+                    )}
+                  >
+                    {t(o.label)}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-3 text-[13px] text-muted-foreground">{t(T.optional)}</p>
           </div>
         )}
       </div>
 
       <div className="flex items-end gap-2">
-        {step > 0 && !done && (
+        {step > 0 && (
           <Button
             type="button"
             size="lg"
@@ -273,6 +264,20 @@ export function ConnectForm({ idPrefix, className }: { idPrefix: string; classNa
         ) : (
           <LeadSubmit lead={lead} idle={t(T.send)} type="submit" className="flex-1" />
         )}
+      </div>
+
+      {/* Где мы — полоской под кнопкой. Счёт словами слышит только скринридер. */}
+      <div className="flex gap-1.5">
+        {Array.from({ length: STEPS }, (_, i) => (
+          <i
+            key={i}
+            aria-hidden
+            className={cn("h-1 flex-1 rounded-full", i <= step ? "bg-primary" : "bg-border")}
+          />
+        ))}
+        <span aria-live="polite" className="sr-only">
+          {t(T.step, { n: step + 1, all: STEPS })}
+        </span>
       </div>
     </form>
   );

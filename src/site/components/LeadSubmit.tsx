@@ -52,6 +52,7 @@ export function LeadSubmit({
   type = "button",
   onClick,
   icon = false,
+  noteOnly = false,
   className,
 }: {
   lead: LeadSend;
@@ -74,6 +75,8 @@ export function LeadSubmit({
   type?: "button" | "submit";
   onClick?: () => void;
   icon?: boolean;
+  /** Заявка ушла, и форма показывает свой итог: нужна только подпись, без кнопки. */
+  noteOnly?: boolean;
   className?: string;
 }) {
   const t = useT();
@@ -102,6 +105,17 @@ export function LeadSubmit({
   };
 
   const text = note();
+
+  if (noteOnly) {
+    return (
+      <p
+        role="status"
+        className={cn("text-[15px] leading-relaxed text-muted-foreground", className)}
+      >
+        {text}
+      </p>
+    );
+  }
 
   return (
     <div className={className}>

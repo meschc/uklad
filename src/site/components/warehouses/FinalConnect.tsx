@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { ru, useT, type Copy } from "../../lib/copy";
 import { UkladAppTile } from "@/components/brand/UkladLockup";
 import { Reveal } from "../Reveal";
-import { CELL_QR_PATH, CELL_QR_SIZE } from "./cellQr";
 import { ConnectForm } from "./ConnectForm";
 import { DemoForm } from "./DemoForm";
 import { Segmented } from "@/components/ui/segmented";
@@ -18,14 +17,9 @@ const T = {
   now: ru("В Москве {time} · {status}"),
   open: ru(`на связи до ${CHAT_HOURS.to}:00`),
   closed: ru(`ответим в рабочее время с ${CHAT_HOURS.from}:00`),
-  label: ru("Заявка на подключение"),
-  demoLabel: ru("Заявка на демо"),
   modes: ru("Что нужно"),
   modeConnect: ru("Подключить склад"),
   modeDemo: ru("Демо-кабинет"),
-  cell: ru("A-01-01-01"),
-  cellNote: ru("Первая ячейка вашего склада в Укладе"),
-  qr: ru("QR-код ячейки A-01-01-01"),
 };
 
 const STEPS: { title: Copy; body: Copy }[] = [
@@ -57,7 +51,7 @@ function moscowNow() {
 
 /**
  * Конец страницы (19 окт): бегущая строка, синий блок с живым статусом связи,
- * шагами после заявки и формой в виде складского ярлыка. Подвал страницы
+ * шагами после заявки и формой. Подвал страницы
  * продолжает этот синий блок отдельным компонентом (`WarehousesFooter`).
  *
  * Статус считается в браузере после монтирования: при предрендере время
@@ -69,6 +63,7 @@ export function FinalConnect() {
   // Кнопки «Демо» на странице ведут сюда же, якорем `#demo`: демо открывает
   // только ссылка из письма, поэтому вместо кабинета — заявка на неё.
   const [mode, setMode] = useState<"connect" | "demo">("connect");
+  const [started, setStarted] = useState(false);
   const [expired, setExpired] = useState(false);
 
   useEffect(() => {
@@ -166,42 +161,18 @@ export function FinalConnect() {
               </ol>
             </Reveal>
 
-            <Reveal delay={120} className="min-w-0 text-foreground">
-              <div className="wh-ticket-top flex items-center justify-between gap-4 rounded-t-[22px] bg-background px-5 py-6 sm:px-8">
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                    {t(mode === "demo" ? T.demoLabel : T.label)}
-                  </p>
-                  <p className="mt-1.5 font-mono text-[22px] font-medium text-[var(--wh-blue)]">
-                    {t(T.cell)}
-                  </p>
-                  <p className="mt-1 text-[13px] text-muted-foreground">{t(T.cellNote)}</p>
-                </div>
-                <svg
-                  role="img"
-                  aria-label={t(T.qr)}
-                  viewBox={`-2 -2 ${CELL_QR_SIZE + 4} ${CELL_QR_SIZE + 4}`}
-                  shapeRendering="crispEdges"
-                  className="size-[84px] shrink-0 text-foreground sm:size-[92px]"
-                >
-                  {/* Без подложки, цветом текста (Кирилл 19 окт): на светлой карточке
-                      код чёрный, на тёмной — инверсный белый. */}
-                  <path fill="currentColor" d={CELL_QR_PATH} />
-                </svg>
-              </div>
-              {/* Линия отрыва с вырезами по краям, как у ярлыка тары. Вырезы —
-                  настоящие (маска): под карточкой градиент, круг одного цвета
-                  на нём был бы виден. */}
-              <div className="wh-ticket-bottom relative rounded-b-[22px] bg-background px-5 pb-8 pt-7 sm:px-8">
-                <span
-                  aria-hidden
-                  className="absolute inset-x-5 -top-px border-t-2 border-dashed border-border"
-                />
+            <Reveal
+              delay={120}
+              className="flex min-h-[430px] min-w-0 flex-col rounded-[28px] bg-background p-5 text-foreground sm:p-8"
+            >
+              {/* Начал заявку — выбор убираем (Кирилл 29 дек): он уже сделан,
+                  а место нужно вопросу. Вернулся к первому шагу — он снова тут. */}
+              {!started && (
                 <Segmented
                   size="md"
                   grow
                   ariaLabel={t(T.modes)}
-                  className="mb-5"
+                  className="mb-7 shrink-0"
                   value={mode}
                   onChange={setMode}
                   options={[
@@ -209,12 +180,12 @@ export function FinalConnect() {
                     { value: "demo", label: t(T.modeDemo) },
                   ]}
                 />
-                {mode === "demo" ? (
-                  <DemoForm idPrefix="final-demo" expired={expired} />
-                ) : (
-                  <ConnectForm idPrefix="final" />
-                )}
-              </div>
+              )}
+              {mode === "demo" ? (
+                <DemoForm idPrefix="final-demo" expired={expired} />
+              ) : (
+                <ConnectForm idPrefix="final" onStart={setStarted} />
+              )}
             </Reveal>
           </div>
         </div>

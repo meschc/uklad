@@ -983,20 +983,6 @@ button:hover .wh-roll-ch {
   mask-image: linear-gradient(180deg, #000 0%, rgb(0 0 0 / 0.25) 100%);
 }
 
-/* Карточка заявки — ярлык: у линии отрыва по краям вырезаны полукруги. */
-.wh-ticket-top,
-.wh-ticket-bottom {
-  --notch-y: 100%;
-  mask:
-    radial-gradient(circle 12px at 0 var(--notch-y), transparent 11.5px, #000 12px) 0 0 / 51% 100%
-      no-repeat,
-    radial-gradient(circle 12px at 100% var(--notch-y), transparent 11.5px, #000 12px) 100% 0 / 51%
-      100% no-repeat;
-}
-.wh-ticket-bottom {
-  --notch-y: 0%;
-}
-
 /* Новый вопрос заявки въезжает на полшага: видно, что форма пошла дальше. */
 @media (prefers-reduced-motion: no-preference) {
   .wh-step-in {

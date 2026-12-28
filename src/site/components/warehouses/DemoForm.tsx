@@ -6,7 +6,7 @@ import { contactKind } from "../../lib/contact";
 import { LeadSubmit } from "../LeadSubmit";
 import { ru, useT } from "../../lib/copy";
 import { useLeadSend } from "../../lib/useLeadSend";
-import { WH_FIELD } from "./formStyle";
+import { WH_ASK, WH_FIELD } from "./formStyle";
 import { FieldError } from "@/components/ui/field";
 
 const T = {
@@ -69,14 +69,11 @@ export function DemoForm({
   };
 
   return (
-    <form
-      onSubmit={submit}
-      className={cn("flex min-h-[376px] sm:min-h-[340px] flex-col gap-4", className)}
-    >
+    <form onSubmit={submit} className={cn("flex flex-1 flex-col gap-4", className)}>
       <ContactField
         id={`${idPrefix}-mail`}
         label={t(T.ask)}
-        labelClassName="block text-[26px] font-normal leading-tight tracking-[-0.03em]"
+        labelClassName={WH_ASK}
         placeholder={t(T.mailPh)}
         value={mail}
         onChange={setMail}
