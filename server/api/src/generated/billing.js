@@ -246,6 +246,15 @@ function liveReceipts(events) {
   return events.filter((e) => !e.undoes && !e.opening && !gone.has(e.id));
 }
 
+// src/lib/emailTyping.ts
+var RU = "йцукенгшщзхъфывапролджэячсмитьбюё";
+var EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
+var KEYS = /* @__PURE__ */ new Map();
+for (let i = 0; i < RU.length; i++) {
+  KEYS.set(RU[i], EN[i]);
+  KEYS.set(RU[i].toUpperCase(), EN[i].toUpperCase());
+}
+
 // src/lib/barcode.ts
 var PALLET_PREFIX = "UK-PLT-";
 function normalizeCode(raw) {
