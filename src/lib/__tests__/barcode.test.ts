@@ -1,3 +1,4 @@
+import { fixKeyboardLayout } from "../emailTyping";
 import { describe, expect, it } from "vitest";
 import {
   findByCode,
@@ -63,6 +64,15 @@ describe("findByCode", () => {
 });
 
 describe("findProduct", () => {
+  it("артикул с русскими буквами находится и набранным, и после поля скана", () => {
+    const products = [makeProduct({ sku: "УК-1001" }), makeProduct({ sku: "ФУТ-7" })];
+
+    expect(findProduct(products, "УК-1001")).toBe(products[0]);
+    // Поле скана переводит раскладку по клавишам: «УК» → «ER», «ФУТ» → «AEN».
+    expect(findProduct(products, fixKeyboardLayout("УК-1001"))).toBe(products[0]);
+    expect(findProduct(products, fixKeyboardLayout("фут-7"))).toBe(products[1]);
+  });
+
   it("находит товар по штрихкоду", () => {
     // Arrange
     const products = [product("4600000000018", "SKU-1")];
