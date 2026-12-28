@@ -20,6 +20,7 @@ export function ContactField({
   onChange,
   tried,
   inputClassName,
+  labelClassName,
 }: {
   id: string;
   label: string;
@@ -29,6 +30,8 @@ export function ContactField({
   /** Нажимали «Отправить» — показываем ошибку и у нетронутого поля. */
   tried: boolean;
   inputClassName: string;
+  /** Подпись крупным вопросом, без звёздочки: в форме по шагам поле одно. */
+  labelClassName?: string;
 }) {
   const t = useT();
   const [left, setLeft] = useState(false);
@@ -38,9 +41,9 @@ export function ContactField({
 
   return (
     <div>
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className={labelClassName ?? "text-sm font-medium"}>
         {label}
-        <span className="ml-0.5 text-primary">*</span>
+        {!labelClassName && <span className="ml-0.5 text-primary">*</span>}
       </label>
       <input
         id={id}

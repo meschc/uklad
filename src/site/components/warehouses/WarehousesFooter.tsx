@@ -92,8 +92,7 @@ export function WarehousesFooter({ away = false }: { away?: boolean }) {
   return (
     <footer className="relative bg-[var(--wh-blue)] text-white">
       {/* Свой градиент (Кирилл 28 дек: «пускай отличается от херо»): на первом
-          экране свет поднимается снизу, здесь синий уходит в ночь, а светится
-          сам логотип. Слой один с блоком заявки, как и сцена ниже. */}
+          экране свет поднимается снизу, здесь синий уходит в ночь. Слой один с блоком заявки, как и сцена ниже. */}
       <div
         aria-hidden
         className={cn("wh-dusk", reach > 0 && "rounded-t-[24px] sm:rounded-t-[32px]")}

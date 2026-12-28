@@ -966,7 +966,7 @@ button:hover .wh-roll-ch {
 
 /*
  * Синий низ страницы — заявка и подвал: сверху обычный синий, к концу ночь.
- * Светится только большой логотип, будто свет идёт из-за края.
+ * Большой логотип проступает на ней тихо, верхом к свету.
  */
 .wh-dusk {
   position: absolute;
@@ -978,7 +978,8 @@ button:hover .wh-roll-ch {
     linear-gradient(180deg, #2563eb 0%, #1f55de 34%, #163a9f 68%, #0c1f5c 100%);
 }
 .wh-dusk-logo {
-  color: #6db6ff;
+  /* Едва заметный: последний штрих страницы, а не её герой (Кирилл 29 дек). */
+  color: rgb(109 182 255 / 0.2);
   mask-image: linear-gradient(180deg, #000 0%, rgb(0 0 0 / 0.25) 100%);
 }
 
@@ -994,4 +995,17 @@ button:hover .wh-roll-ch {
 }
 .wh-ticket-bottom {
   --notch-y: 0%;
+}
+
+/* Новый вопрос заявки въезжает на полшага: видно, что форма пошла дальше. */
+@media (prefers-reduced-motion: no-preference) {
+  .wh-step-in {
+    animation: wh-step-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@keyframes wh-step-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
 }

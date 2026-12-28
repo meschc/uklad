@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
  * Три картинки внедрения в «Как проходит подключение» — в одном стиле с
  * `InsideArt` и `FamiliarArt` (Кирилл 28 дек): белые карточки с мягкой тенью,
  * один предмет на фирменном градиенте, остальное тихое. Движение прежнее:
- * подсветка обходит ячейки и бейджи, остатки набегают один раз. При «меньше
+ * адрес собирается по уровням, подсветка обходит бейджи, остатки набегают один раз. При «меньше
  * движения» (`still`) всё стоит в конечном виде.
  */
 
@@ -76,48 +76,103 @@ function Glow({ on }: { on: boolean }) {
   );
 }
 
-/** Порядок обхода: соседние ячейки не загораются подряд, глаз видит скачок. */
-const ROUTE = [4, 2, 3, 1];
+/**
+ * Из чего складывается адрес в кабинете («Как устроена адресация»): каждый
+ * уровень сужает место на складе и красит его плотнее.
+ */
+const LEVELS = [
+  { name: "ряд", value: "B", tone: "bg-[var(--wh-line)]" },
+  { name: "секция", value: "01", tone: "bg-[#2563EB]/20" },
+  { name: "полка", value: "02", tone: "bg-[#2563EB]/50" },
+  { name: "ячейка", value: "03", tone: "wh-art-glow" },
+];
+const LAST = LEVELS.length - 1;
 
-/** Стеллаж спереди: ярлыки ячеек уходят за края, один подсвечен. */
+/** Уровень ячейки: 0 — только ряд, дальше ещё секция, полка и сама ячейка. */
+function cellLevel(section: number, shelf: number, cell: number) {
+  if (section !== 0) return 0;
+  if (shelf !== 1) return 1;
+  return cell === 2 ? 3 : 2;
+}
+
+/**
+ * Адрес собирается на глазах: ряд, секция, полка, ячейка — и на стеллаже
+ * остаётся одно место. Прежние ярлыки с номерами красивы, но не показывали,
+ * как адрес настраивают (Кирилл 29 дек: «иллюстрация должна иллюстрировать»).
+ */
 export function AddressesScheme({ still }: { still: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const on = useInView(ref, false) && !still;
-  const current = ROUTE[useTick(on, 1800) % ROUTE.length];
+  const tick = useTick(on, 900);
+  // Четыре шага сборки, потом готовый адрес стоит ещё пять тактов.
+  const step = still ? LAST : Math.min(tick % (LEVELS.length + 5), LAST);
   return (
-    <div
-      ref={ref}
-      className="absolute left-1/2 top-5 grid w-[452px] -translate-x-1/2 grid-cols-3 gap-2.5 md:max-lg:w-[400px]"
-    >
-      {Array.from({ length: 6 }, (_, i) => {
-        const marked = i === current;
-        return (
-          <div key={i} className="wh-art-card relative h-[84px] rounded-2xl px-4 py-3.5">
-            <Glow on={marked} />
+    <div ref={ref} className="absolute inset-0">
+      <div className="absolute inset-x-5 top-5 flex gap-1.5">
+        {LEVELS.map((level, i) => (
+          <span
+            key={level.name}
+            className="wh-art-card relative flex h-[58px] flex-1 flex-col items-center justify-center overflow-hidden rounded-xl"
+          >
+            <i
+              className={cn(
+                "absolute inset-0 transition-opacity duration-500",
+                level.tone,
+                i > step && "opacity-0",
+              )}
+            />
             <span
               className={cn(
-                "relative block font-mono text-[15px] font-medium transition-colors duration-500",
-                marked ? "text-[#fff]" : "wh-muted",
+                "relative font-mono text-lg font-medium leading-none transition-opacity duration-500",
+                i > step && "opacity-0",
+                i === LAST && "text-[#fff]",
               )}
             >
-              {`A-0${i < 3 ? 1 : 2}-0${(i % 3) + 1}`}
+              {level.value}
             </span>
-            <span className="relative mt-4 flex gap-1.5">
-              {[0, 1, 2].map((n) => (
-                <i
-                  key={n}
-                  className={cn(
-                    "h-4 w-5 rounded-[5px] transition-colors duration-500",
-                    marked ? "bg-white/40" : "bg-[var(--wh-line)]",
-                    // Наполненность разная: на складе ровных рядов не бывает.
-                    n > (i * 2) % 3 && "opacity-40",
-                  )}
-                />
-              ))}
+            <span
+              className={cn(
+                "relative mt-1.5 text-[11px] leading-none transition-colors duration-500",
+                i === LAST && step === LAST ? "text-[#fff]" : i > step && "wh-muted",
+              )}
+            >
+              {level.name}
             </span>
+          </span>
+        ))}
+      </div>
+      <div className="absolute left-5 top-[94px] flex gap-1.5">
+        {[0, 1, 2, 3].map((section) => (
+          <div
+            key={section}
+            className="wh-art-card grid w-[122px] shrink-0 grid-cols-3 gap-1 rounded-xl p-1.5"
+          >
+            {/* Полки считаются снизу, поэтому верхняя рисуется первой. */}
+            {[2, 1, 0].flatMap((shelf) =>
+              [0, 1, 2].map((cell) => {
+                const level = Math.min(cellLevel(section, shelf, cell), step);
+                return (
+                  <span
+                    key={`${shelf}-${cell}`}
+                    className="relative h-[30px] overflow-hidden rounded-md bg-[var(--wh-soft)]"
+                  >
+                    {LEVELS.map((l, i) => (
+                      <i
+                        key={l.name}
+                        className={cn(
+                          "absolute inset-0 transition-opacity duration-500",
+                          l.tone,
+                          i !== level && "opacity-0",
+                        )}
+                      />
+                    ))}
+                  </span>
+                );
+              }),
+            )}
           </div>
-        );
-      })}
+        ))}
+      </div>
     </div>
   );
 }

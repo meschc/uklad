@@ -22,7 +22,7 @@ const T = {
   demoLabel: ru("Заявка на демо"),
   modes: ru("Что нужно"),
   modeConnect: ru("Подключить склад"),
-  modeDemo: ru("Посмотреть демо"),
+  modeDemo: ru("Демо-кабинет"),
   cell: ru("A-01-01-01"),
   cellNote: ru("Первая ячейка вашего склада в Укладе"),
   qr: ru("QR-код ячейки A-01-01-01"),
