@@ -37,7 +37,7 @@ export function LinksMenu({ links }: { links: { title: string; url: string }[] }
         Ссылки
       </button>
       {isOpen && (
-        <ul className="absolute bottom-11 left-0 z-20 w-72 rounded-xl border border-border bg-background p-1.5 text-sm shadow-lg">
+        <ul className="absolute inset-x-0 bottom-11 z-20 rounded-xl border border-border bg-background p-1.5 text-sm shadow-lg">
           {links.map((l) => (
             <li key={l.url}>
               <a
