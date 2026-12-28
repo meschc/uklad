@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Minus, Plus } from "lucide-react";
+import { ExternalLink, Flag, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
 import { STATUS_WORD, type HubMap, type NodeStatus } from "./data";
+import { LaunchTag } from "./LaunchTag";
 import { Dot } from "./NodeCard";
 import { useCanvas } from "./useCanvas";
 import "./map.css";
@@ -17,6 +18,7 @@ import {
   layoutMap,
   pickLinks,
   touches,
+  type Filter,
   type LinkKind,
   type LinkMode,
   type Placed,
@@ -67,6 +69,7 @@ export function MapNodes({
   onOpen: (id: string) => void;
 }) {
   const [show, setShow] = useState(() => new Set<NodeStatus>(STATUSES.filter((s) => s !== "done")));
+  const [before, setBefore] = useState(false);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [mode, setMode] = useState<LinkMode>("sel");
   const { box, view, grabbing, zoomBy, shift, fit, reveal } = useCanvas();
@@ -82,18 +85,25 @@ export function MapNodes({
     setOpen((s) => new Set([...s, ...up]));
     const status = node?.parent ? node.status : undefined;
     if (status) setShow((s) => new Set([...s, status]));
+    if (node?.parent && node.launch !== "before") setBefore(false);
   }
 
-  const lay = useMemo(() => layoutMap(ix, show, open), [ix, show, open]);
+  const filter = useMemo<Filter>(
+    () => (n) => (!before || n.launch === "before") && (!n.status || show.has(n.status)),
+    [show, before],
+  );
+  const lay = useMemo(() => layoutMap(ix, filter, open), [ix, filter, open]);
   const links = useMemo(
     () => pickLinks(map, ix, lay.items, mode, selected),
     [map, ix, lay, mode, selected],
   );
   const counts = useMemo(() => {
     const m = new Map<string, number>();
-    for (const n of map.nodes) if (n.status) m.set(n.status, (m.get(n.status) ?? 0) + 1);
+    for (const n of map.nodes)
+      if (n.status && (!before || n.launch === "before"))
+        m.set(n.status, (m.get(n.status) ?? 0) + 1);
     return m;
-  }, [map]);
+  }, [map, before]);
 
   // Ширину узла задаёт текст, поэтому концы линий меряем уже в DOM.
   const els = useRef(new Map<string, HTMLElement>());
@@ -127,7 +137,7 @@ export function MapNodes({
     return () => clearTimeout(t);
   }, [gliding]);
   const glide = (next: Set<string>) => {
-    const stay = new Set(layoutMap(ix, show, next).items.map((i) => i.n.id));
+    const stay = new Set(layoutMap(ix, filter, next).items.map((i) => i.n.id));
     setGliding(lay.items.filter((i) => !stay.has(i.n.id)));
     setOpen(next);
   };
@@ -141,7 +151,7 @@ export function MapNodes({
     if (next.has(p.n.id))
       for (const i of lay.items)
         if (i.side === p.side && i.n.parent === p.n.parent && i !== p) next.delete(i.n.id);
-    const after = layoutMap(ix, show, next).items.find((i) => i.n.id === p.n.id);
+    const after = layoutMap(ix, filter, next).items.find((i) => i.n.id === p.n.id);
     if (after) shift(0, (p.cy - after.cy) * view.k);
     glide(next);
   };
@@ -191,6 +201,7 @@ export function MapNodes({
             <span className="tabular-nums text-muted-foreground">{counts.get(s) ?? 0}</span>
           </button>
         ))}
+        <LaunchTag map={map} on={before} onChange={setBefore} />
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <Segmented
             value={mode}
@@ -394,6 +405,9 @@ function NodeBox({
       >
         <Dot s={p.n.status} />
         <span className="truncate">{p.n.title}</span>
+        {p.n.launch === "before" && p.n.status !== "done" && (
+          <Flag aria-label="До запуска" className="size-3 shrink-0 text-primary" />
+        )}
         {p.n.url && <ExternalLink className="size-3 shrink-0 text-muted-foreground" />}
         {links > 0 && (
           <span

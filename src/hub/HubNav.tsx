@@ -1,8 +1,9 @@
-import { Download, Terminal, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { Download, RefreshCw, Terminal, type LucideIcon } from "lucide-react";
 import { UkladLockup } from "@/components/brand/UkladLockup";
 import { cn } from "@/lib/utils";
 import { NAV_IDLE, NAV_ROW, NAV_ROW_IDLE } from "./ui";
-import { openTerminal, type HubStatus } from "./data";
+import { openTerminal, updateHub, type HubStatus } from "./data";
 
 type NavItem<T extends string> = { value: T; label: string; icon: LucideIcon };
 export type NavGroup<T extends string> = { title: string; items: NavItem<T>[] };
@@ -18,12 +19,28 @@ export function HubNav<T extends string>({
   value,
   onChange,
   status,
+  onUpdated,
 }: {
   groups: NavGroup<T>[];
   value: T;
   onChange: (v: T) => void;
   status: HubStatus | null;
+  onUpdated: () => void;
 }) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const refresh = async () => {
+    setBusy(true);
+    setNote(await updateHub());
+    setBusy(false);
+    onUpdated();
+  };
+  // После нажатия — его итог, иначе — как идёт сверка, которая раз в минуту сама.
+  const isBad = note ? !note.ok : !!status?.stale.length;
+  const line = isBad
+    ? (note?.text ?? "Свежее не приходит, нажми «Обновить»")
+    : [note?.text, status?.fresh && `Сверено в ${status.fresh}`].filter(Boolean).join(". ");
+
   return (
     <nav
       aria-label="Разделы пульта"
@@ -59,9 +76,30 @@ export function HubNav<T extends string>({
         </div>
       ))}
       <div className="mt-auto flex flex-col gap-0.5 border-t border-menu-border pt-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void refresh()}
+          title="Забрать с GitHub свежие данные и новую версию хаба"
+          className={NAV_ROW_IDLE}
+        >
+          <RefreshCw
+            className={cn("size-[1.15rem] shrink-0", busy && "motion-safe:animate-spin")}
+          />
+          {busy ? "Обновляю…" : "Обновить"}
+        </button>
+        <p
+          role="status"
+          className={cn(
+            "text-pretty px-3 text-xs empty:hidden",
+            isBad ? "text-destructive" : "text-menu-muted",
+          )}
+        >
+          {!busy && line}
+        </p>
         <a
           href="/api/export"
-          title="Карта, таблицы и список документов одним файлом"
+          title="Все данные одним архивом. Внутри финансы и договоры, целиком не пересылай"
           className={NAV_ROW_IDLE}
         >
           <Download className="size-[1.15rem] shrink-0" />

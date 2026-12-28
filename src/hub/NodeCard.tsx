@@ -13,6 +13,7 @@ import {
 /** Файл узла — документ репозитория? Тогда его можно открыть во вкладке «Документы». */
 function docIdOf(file: string) {
   const m = /(?:^|\/Сервис уклад\/)((?:docs\/.+|CLAUDE|README)\.(?:md|html))$/.exec(file);
+  if (/^(?:files|trash)\/.+\.\w+$/.test(file)) return `hub:${file}`;
   return m ? `repo:${m[1].replace(/^(CLAUDE|README)$/, "$1.md")}` : "";
 }
 

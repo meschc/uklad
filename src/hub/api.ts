@@ -240,7 +240,7 @@ export function readRaw(roots: Roots, id: string): { type: string; body: Buffer 
   return file && RAW_TYPE[ext] ? { type: RAW_TYPE[ext], body: fs.readFileSync(file) } : null;
 }
 
-// ── Экспорт: весь пульт одним Markdown-файлом ───────────────────────────────
+// ── Экспорт: «карта.md» в архиве (`zip.ts`) ─────────────────────────────────
 
 type ExpNode = {
   id: string;

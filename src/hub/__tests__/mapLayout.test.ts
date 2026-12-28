@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { HubMap, NodeStatus } from "../data";
+import type { HubMap, MapNode } from "../data";
 import { indexMap, layoutMap, pickLinks } from "../mapLayout";
 
 const map: HubMap = {
@@ -19,7 +19,7 @@ const map: HubMap = {
   meta: {},
 };
 const ix = indexMap(map);
-const show = new Set<NodeStatus>(["now", "later", "next"]);
+const show = (n: MapNode) => ["now", "later", "next"].includes(n.status ?? "");
 const ids = (open: string[]) =>
   layoutMap(ix, show, new Set(open))
     .items.map((p) => p.n.id)
@@ -35,6 +35,11 @@ describe("раскладка карты", () => {
 
   it("готовый узел виден, пока под ним есть незакрытое, а пустой готовый скрыт", () => {
     expect(ids(["a", "a1", "b"])).toEqual(["a", "a1", "a2", "b"]);
+  });
+
+  it("тег «До запуска» оставляет помеченное вместе с его направлением", () => {
+    const tagged = layoutMap(ix, (n) => n.id === "a2", new Set(["a", "a1", "b"]));
+    expect(tagged.items.map((p) => p.n.id).sort()).toEqual(["a", "a1", "a2"]);
   });
 
   it("раскрытая ветка не раздвигает соседние, а две раскрытые не наезжают", () => {

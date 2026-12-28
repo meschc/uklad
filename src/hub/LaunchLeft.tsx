@@ -1,13 +1,11 @@
 import { cn } from "@/lib/utils";
-import { STATUS_WORD, branchOf, byOrder, type HubMap, type MapNode } from "./data";
+import { STATUS_WORD, branchOf, byOrder, leftBefore, type HubMap, type MapNode } from "./data";
 import { Dot } from "./NodeCard";
 
 /** «Осталось до запуска» — карточки по веткам, без сплошного текста; этапы — одной строкой. */
 export function LaunchLeft({ map, onOpen }: { map: HubMap; onOpen: (id: string) => void }) {
   const byId = new Map(map.nodes.map((n) => [n.id, n]));
-  const left = map.nodes.filter(
-    (n) => n.launch === "before" && n.status && n.status !== "done" && n.id !== "launch",
-  );
+  const left = leftBefore(map);
   const groups = new Map<string, MapNode[]>();
   for (const n of left) {
     const b = branchOf(n, byId)?.title ?? "Прочее";

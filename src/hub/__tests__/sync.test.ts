@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { setMark, sync } from "../sync";
+import { setMark, sync, update } from "../sync";
 
 let tmp = "";
 const at = (...p: string[]) => path.join(tmp, ...p);
@@ -67,5 +67,36 @@ describe("отметки задач хаба", () => {
     git(at("mac"), "add", "-A");
     git(at("mac"), "commit", "-qm", "своё");
     await expect(sync(at("mac"))).rejects.toThrow("неотправленные");
+  });
+});
+
+describe("кнопка «Обновить»", () => {
+  it("забирает и данные, и сам хаб", async () => {
+    clone("repo");
+    put("tred", "package-lock.json", "{}");
+    push("tred");
+    expect(await update(at("repo"), at("mac"))).toEqual({
+      ok: true,
+      text: "Обновлено: данные и сам хаб",
+      deps: true,
+    });
+    expect((await update(at("repo"), at("mac"))).text).toBe("Уже самое свежее");
+  });
+
+  it("свои правки не затирает и говорит, что не обновилось", async () => {
+    clone("repo");
+    put("repo", "map/tasks/rkn.json", "моё");
+    put("tred", "map/tasks/rkn.json", "{}");
+    push("tred");
+    const res = await update(at("repo"), at("mac"));
+    expect(res.ok).toBe(false);
+    expect(res.text).toBe("Хаб не обновился: в папке свои правки, они остались на месте");
+    expect(fs.readFileSync(at("repo/map/tasks/rkn.json"), "utf8")).toBe("моё");
+  });
+
+  it("на чужой ветке код не трогает", async () => {
+    clone("repo");
+    git(at("repo"), "checkout", "-qb", "proba");
+    expect((await update(at("repo"), at("mac"))).text).toContain("папка стоит на ветке proba");
   });
 });

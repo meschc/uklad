@@ -106,6 +106,8 @@ export type HubStatus = {
   changed: string;
   /** Папки, которые при запуске не подтянули main. */
   stale: string[];
+  /** Время последней удачной сверки данных с GitHub; пусто — ещё не удавалось. */
+  fresh: string;
 };
 
 async function getJson<T>(url: string): Promise<T> {
@@ -129,6 +131,15 @@ export const loadDoc = (id: string) =>
   getJson<{ text: string }>(`/api/doc?id=${encodeURIComponent(id)}`);
 export const markStep = (task: string, step: string, on: boolean) =>
   fetch("/api/mark", { method: "POST", body: JSON.stringify({ task, step, on }) });
+export const updateHub = async () => {
+  try {
+    const res = await fetch("/api/update", { method: "POST" });
+    return (await res.json()) as { ok: boolean; text: string };
+  } catch {
+    // Пришёл новый конфиг: сервер хаба перезапускается и обрывает ответ.
+    return { ok: true, text: "Хаб обновился и перезапускается" };
+  }
+};
 export const openTerminal = () => fetch("/api/terminal", { method: "POST" });
 
 /** Колонки — те же, что на /roadmap сайта: статус узла → колонка доски. */
@@ -164,6 +175,10 @@ export function branchOf(node: MapNode, byId: Map<string, MapNode>): MapNode | u
   }
   return cur;
 }
+
+/** Что осталось закрыть до запуска: по тегу узла, из любой ветки карты. */
+export const leftBefore = (map: HubMap) =>
+  map.nodes.filter((n) => n.launch === "before" && n.status && n.status !== "done");
 
 export const byOrder = (a: MapNode, b: MapNode) =>
   (a.order ?? 999) - (b.order ?? 999) || a.title.localeCompare(b.title, "ru");

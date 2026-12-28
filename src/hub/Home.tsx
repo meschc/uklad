@@ -5,7 +5,7 @@ import type { NavGroup } from "./HubNav";
 import { Dot } from "./NodeCard";
 import { TaskList } from "./Tasks";
 import { openTasks, stagesOf } from "./tasks";
-import type { HubMap, HubStatus, MapNode } from "./data";
+import { leftBefore, type HubMap, type HubStatus, type MapNode } from "./data";
 
 /**
  * Главная «Пульт» (Кирилл 28.12): где мы на пути к запуску, что делать Кириллу,
@@ -36,11 +36,9 @@ export function Home<T extends string>({
   const mine = openTasks(map);
   const by = (...s: string[]) => map.nodes.filter((n) => s.includes(n.status ?? "")).sort(fresh);
   const stuck = by("blocked", "question");
-  const now = by("now").filter((n) => n.id !== "launch");
+  const now = by("now");
   const check = map.nodes.filter((n) => n.status === "check" && n.launch === "before").length;
-  const left = map.nodes.filter(
-    (n) => n.launch === "before" && n.status && n.status !== "done" && n.id !== "launch",
-  ).length;
+  const left = leftBefore(map).length;
   const last = [...map.checkpoints]
     .filter((c) => (c.date ?? "") <= new Date().toISOString().slice(0, 10))
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))[0];
@@ -114,7 +112,7 @@ export function Home<T extends string>({
       {groups.map((g) => (
         <section key={g.title}>
           <h2 className="mb-2 text-xs text-muted-foreground">{g.title}</h2>
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             {g.items.map(({ value, label, icon: Icon }) => (
               <li key={value}>
                 <button
