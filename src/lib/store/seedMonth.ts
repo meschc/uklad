@@ -14,7 +14,16 @@ import type {
   StaffMember,
   Warehouse,
 } from "../types";
-import { DAY, DESTINATIONS, SUPPLIERS, VEHICLES, dayStart, fmtDate, rng } from "./seedHistory";
+import {
+  DAY,
+  DESTINATIONS,
+  SUPPLIERS,
+  goodsOf,
+  VEHICLES,
+  dayStart,
+  fmtDate,
+  rng,
+} from "./seedHistory";
 
 /**
  * Месяц работы демо-склада (Кирилл 24.11: «наполним его, прям такой хороший,
@@ -110,10 +119,11 @@ export function seedMonth(
   for (const day of days) {
     for (let n = 0; n < perDay && used < budget; n++) {
       const supplier = pick(SUPPLIERS);
+      const goods = goodsOf(supplier.title, warehouse, products);
       const createdAt = day + between(8, 11) * 3_600_000;
       const lines: ExpectedShipmentLine[] = [];
       for (let i = 0, count = between(4, 7); i < count; i++) {
-        const product = pick(products);
+        const product = pick(goods);
         if (lines.some((l) => l.productId === product.id)) continue;
         lines.push({
           id: uid("expl"),

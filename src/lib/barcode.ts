@@ -1,3 +1,5 @@
+import { fixKeyboardLayout } from "./emailTyping";
+
 /**
  * Номера и коды склада.
  *
@@ -402,7 +404,11 @@ export function findProduct<T extends Coded>(
   const byCode = items.filter((p) => hasBarcode(p, code));
   if (byCode.length > 0) return pick(byCode);
   const bySku = items.filter((p) => normalizeCode(p.sku) === code);
-  return bySku.length > 0 ? pick(bySku) : undefined;
+  if (bySku.length > 0) return pick(bySku);
+  // Поле скана переводит русскую раскладку в латиницу по клавишам, и артикул
+  // с русскими буквами («УК-1001») приходит как «ER-1001».
+  const byKeys = items.filter((p) => normalizeCode(fixKeyboardLayout(p.sku)) === code);
+  return byKeys.length > 0 ? pick(byKeys) : undefined;
 }
 
 /** Товары каталога с тем же кодом, кроме `self` — чтобы предупредить о совпадении. */

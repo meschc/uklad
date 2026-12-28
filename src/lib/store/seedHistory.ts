@@ -59,6 +59,13 @@ export const SUPPLIERS: { title: string; source: ShipmentSource }[] = [
   { title: "Ковалёв А. С.", source: "moysklad" },
 ];
 
+/** Товары поставщика: в партии одного продавца чужого товара не бывает. */
+export function goodsOf(title: string, warehouse: Warehouse, products: Product[]): Product[] {
+  const owner = (warehouse.partners ?? []).find((p) => p.name.includes(title));
+  const own = products.filter((p) => owner && p.partnerId === owner.id);
+  return own.length ? own : products;
+}
+
 /** Куда уезжают собранные заявки — реальные точки выдачи и магазины. */
 export const DESTINATIONS = [
   "ПВЗ Ozon, Москва, Дмитровское ш. 100",
@@ -152,13 +159,14 @@ export function seedHistory(
 
   for (const plan of PLAN) {
     const supplier = pick(SUPPLIERS);
+    const goods = goodsOf(supplier.title, warehouse, products);
     const createdAt = now - plan.daysAgo * DAY - between(2, 9) * 3_600_000;
     const lineCount = between(4, 8);
     const lines: ExpectedShipmentLine[] = [];
     const shipmentId = uid("exp");
 
     for (let i = 0; i < lineCount; i++) {
-      const product = pick(products);
+      const product = pick(goods);
       if (lines.some((l) => l.productId === product.id)) continue;
       const expectedQty = between(6, 40);
       lines.push({

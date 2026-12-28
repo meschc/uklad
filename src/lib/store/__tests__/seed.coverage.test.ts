@@ -186,4 +186,17 @@ describe("версия посева", () => {
     expect(useEditor.getState().products.length).toBeGreaterThan(0);
     expect(localStorage.getItem(DEMO_SEED_KEY)).toBe(String(DEMO_SEED_VERSION));
   });
+
+  it("в поставке товар одного продавца — того, чьё имя в её названии", async () => {
+    const { useEditor } = await freshStore();
+    const { products, warehouse, expectedShipments } = useEditor.getState();
+    const owner = new Map(products.map((p) => [p.id, p.partnerId]));
+    expect(expectedShipments.length).toBeGreaterThan(0);
+    for (const shipment of expectedShipments) {
+      const owners = [...new Set(shipment.lines.map((l) => owner.get(l.productId)))];
+      expect(owners, shipment.title).toHaveLength(1);
+      const name = warehouse.partners?.find((p) => p.id === owners[0])?.name ?? "—";
+      expect(name).toContain(shipment.title?.split(" · ")[1]);
+    }
+  });
 });

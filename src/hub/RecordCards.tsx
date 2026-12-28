@@ -78,6 +78,9 @@ function Shell(
   );
 }
 
+/** У кого журнал ждут всегда: пустой называем словами, а не прячем строку. */
+const ACTORS = new Set(["staff", "products", "boxes"]);
+
 export function RecordCard(props: Frame & { g: Graph; id: string; open: Open }) {
   const { g, id, open } = props;
   const [isFull, setFull] = useState(false);
@@ -114,6 +117,11 @@ export function RecordCard(props: Frame & { g: Graph; id: string; open: Open }) 
         <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
           Последнее действие: {titleOf(g, last.type, g.byId.get(last.id)!.row).toLowerCase()},{" "}
           {when(timeOf(g.byId.get(last.id)!.row))}
+        </p>
+      )}
+      {!last && ACTORS.has(type) && (
+        <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
+          Журнал действий пуст
         </p>
       )}
       <Links title="Связано с" groups={outOf(g, row)} g={g} of={id} open={open} />
