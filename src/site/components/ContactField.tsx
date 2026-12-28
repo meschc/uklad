@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { CONTACT_ERROR, contactKind, domainHints, maskContact } from "../lib/contact";
+import {
+  CONTACT_ERROR,
+  CONTACT_MAX_LENGTH,
+  EMAIL_ERROR,
+  contactKind,
+  domainHints,
+  maskContact,
+} from "../lib/contact";
 import { useT } from "../lib/copy";
 import { FieldError } from "@/components/ui/field";
 
@@ -21,6 +28,7 @@ export function ContactField({
   tried,
   inputClassName,
   labelClassName,
+  emailOnly = false,
 }: {
   id: string;
   label: string;
@@ -32,10 +40,14 @@ export function ContactField({
   inputClassName: string;
   /** Подпись крупным вопросом, без звёздочки: в форме по шагам поле одно. */
   labelClassName?: string;
+  /** Нужна именно почта (ссылка на демо приходит письмом): телефон — ошибка. */
+  emailOnly?: boolean;
 }) {
   const t = useT();
   const [left, setLeft] = useState(false);
-  const bad = (tried || (left && value.trim() !== "")) && contactKind(value) === null;
+  const kind = contactKind(value);
+  const wrong = emailOnly ? kind !== "email" : kind === null;
+  const bad = (tried || (left && value.trim() !== "")) && wrong;
   const hints = domainHints(value.trim());
   const local = value.trim().split("@")[0];
 
@@ -50,10 +62,11 @@ export function ContactField({
         name="contact"
         required
         inputMode="email"
-        autoComplete="on"
+        autoComplete={emailOnly ? "email" : "on"}
+        maxLength={CONTACT_MAX_LENGTH}
         placeholder={placeholder}
         value={value}
-        onChange={(e) => onChange(maskContact(e.target.value))}
+        onChange={(e) => onChange(emailOnly ? e.target.value : maskContact(e.target.value))}
         onBlur={() => setLeft(true)}
         aria-invalid={bad || undefined}
         aria-describedby={bad ? `${id}-error` : undefined}
@@ -78,7 +91,7 @@ export function ContactField({
       )}
       {bad && (
         <FieldError id={`${id}-error`} className="mt-1.5">
-          {t(CONTACT_ERROR)}
+          {t(emailOnly ? EMAIL_ERROR : CONTACT_ERROR)}
         </FieldError>
       )}
     </div>

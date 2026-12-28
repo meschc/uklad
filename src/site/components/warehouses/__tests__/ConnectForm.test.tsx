@@ -32,7 +32,12 @@ describe("ConnectForm", () => {
     await user.click(next());
     expect(screen.getByText(/Напишите имя/)).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/Как к вам обращаться/), "Анна{Enter}");
+    const field = screen.getByLabelText(/Как к вам обращаться/);
+    await user.type(field, "12345{Enter}");
+    expect(screen.getByText(/не бывает цифр/)).toBeInTheDocument();
+    await user.clear(field);
+
+    await user.type(field, "Анна{Enter}");
     // Фокус уже в новом поле: печатать можно сразу.
     expect(screen.getByLabelText(/Как с вами связаться/)).toHaveFocus();
     await user.keyboard("anna@example.ru{Enter}");

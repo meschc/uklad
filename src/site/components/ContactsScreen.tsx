@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { AtSign, Building2, Clock, Phone, ShieldCheck } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { telHref } from "@/lib/phone";
 import { ORG } from "../data/org";
 import { href } from "../lib/route";
 import { ConsentChecks, type ConsentState } from "./ConsentChecks";
 import { ContactField } from "./ContactField";
-import { contactKind } from "../lib/contact";
+import { NAME_MAX_LENGTH, contactKind, nameError } from "../lib/contact";
 import { LeadSubmit } from "./LeadSubmit";
 import { Reveal } from "./Reveal";
 import { AsciiBanner } from "./frame/AsciiBanner";
@@ -181,6 +182,10 @@ function Card({
   );
 }
 
+/** Приёмник не берёт поле длиннее 2000 знаков (`server/leads/lead.js`). */
+const MESSAGE_MAX_LENGTH = 2000;
+const COMPANY_MAX_LENGTH = 120;
+
 /** Поле формы: белое на сером, без рамки — как в форме склада. */
 const FIELD =
   "mt-1.5 w-full rounded-xl bg-[var(--wh-ground)] px-4 text-base outline-none ring-1 ring-transparent transition-shadow placeholder:text-[var(--wh-muted)]/70 focus:ring-2 focus:ring-[var(--wh-blue)]";
@@ -200,6 +205,7 @@ function ContactForm() {
   const [consent, setConsent] = useState<ConsentState>(EMPTY_CONSENT);
   const [tried, setTried] = useState(false);
   const [contact, setContact] = useState("");
+  const [nameBad, setNameBad] = useState<Copy | null>(null);
   const lead = useLeadSend();
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -208,9 +214,11 @@ function ContactForm() {
     // напоминаем только тому, кто нажал без него (Кирилл 26 окт: подпись
     // «Кнопка активна…» заранее не нужна).
     setTried(true);
-    if (!consent.data || contactKind(contact) === null) return;
-
     const data = new FormData(e.currentTarget);
+    const badName = nameError(String(data.get("name") ?? ""));
+    setNameBad(badName);
+    if (badName || !consent.data || contactKind(contact) === null) return;
+
     const field = (name: string, label: Copy): LeadField => ({
       label: t(label),
       value: String(data.get(name) ?? ""),
@@ -240,7 +248,14 @@ function ContactForm() {
     >
       <h2 className="text-[22px] font-medium tracking-tight">{t(T.formTitle)}</h2>
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <Field label={t(T.fName)} name="name" required placeholder={t(T.fNamePh)} />
+        <Field
+          label={t(T.fName)}
+          name="name"
+          required
+          placeholder={t(T.fNamePh)}
+          maxLength={NAME_MAX_LENGTH}
+          error={nameBad}
+        />
         <ContactField
           id="contact"
           label={t(T.fContact)}
@@ -251,7 +266,12 @@ function ContactForm() {
           inputClassName={`${FIELD} h-12`}
         />
         <div className="sm:col-span-2">
-          <Field label={t(T.fCompany)} name="company" placeholder={t(T.fCompanyPh)} />
+          <Field
+            label={t(T.fCompany)}
+            name="company"
+            placeholder={t(T.fCompanyPh)}
+            maxLength={COMPANY_MAX_LENGTH}
+          />
         </div>
         <div className="sm:col-span-2">
           <label htmlFor="message" className="text-sm font-medium">
@@ -261,6 +281,7 @@ function ContactForm() {
             id="message"
             name="message"
             rows={4}
+            maxLength={MESSAGE_MAX_LENGTH}
             required
             placeholder={t(T.fNeedPh)}
             className={`${FIELD} resize-y py-3`}
@@ -281,12 +302,17 @@ function Field({
   name,
   required,
   placeholder,
+  maxLength,
+  error,
 }: {
   label: string;
   name: string;
   required?: boolean;
   placeholder?: string;
+  maxLength: number;
+  error?: Copy | null;
 }) {
+  const t = useT();
   return (
     <div>
       <label htmlFor={name} className="text-sm font-medium">
@@ -298,8 +324,16 @@ function Field({
         name={name}
         required={required}
         placeholder={placeholder}
-        className={`${FIELD} h-12`}
+        maxLength={maxLength}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${name}-error` : undefined}
+        className={cn(FIELD, "h-12", error && "!ring-destructive")}
       />
+      {error && (
+        <FieldError id={`${name}-error`} className="mt-1.5">
+          {t(error)}
+        </FieldError>
+      )}
     </div>
   );
 }
