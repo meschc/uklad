@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { STATUS_WORD, type HubMap, type NodeStatus } from "./data";
 import { Dot } from "./NodeCard";
 import { TaskList } from "./Tasks";
-import { isDone, stagesOf } from "./tasks";
+import { isDone, stagesOf } from "./taskRules";
 
 /**
  * «Цели» — путь к запуску по этапам (`map/stages`): что считается сделанным и

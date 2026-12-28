@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import type { NavGroup } from "./HubNav";
 import { Dot } from "./NodeCard";
 import { TaskList } from "./Tasks";
-import { openTasks, stagesOf } from "./tasks";
+import { openTasks, stagesOf } from "./taskRules";
 import { leftBefore, type HubMap, type HubStatus, type MapNode } from "./data";
 
 /**
