@@ -10,7 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 import { ConsentChecks, type ConsentState } from "../ConsentChecks";
 import { ContactField } from "../ContactField";
-import { contactKind } from "../../lib/contact";
+import { NAME_MAX_LENGTH, contactKind, nameError } from "../../lib/contact";
 import { LeadSubmit } from "../LeadSubmit";
 import { ru, useT, type Copy } from "../../lib/copy";
 import { useLeadSend } from "../../lib/useLeadSend";
@@ -22,7 +22,6 @@ const T = {
   name: ru("Имя"),
   nameAsk: ru("Как к вам обращаться?"),
   namePh: ru("Имя"),
-  nameError: ru("Напишите имя, чтобы мы знали, как к вам обращаться."),
   contact: ru("Как с вами связаться"),
   contactAsk: ru("Как с вами связаться?"),
   contactPh: ru("Телефон или почта"),
@@ -107,8 +106,8 @@ export function ConnectForm({
     onStart?.(to > 0);
   };
 
-  const nameMissing = name.trim() === "";
-  const ready = [!nameMissing, consent.data && contactKind(contact) !== null, true];
+  const nameBad = nameError(name);
+  const ready = [nameBad === null, consent.data && contactKind(contact) !== null, true];
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -186,16 +185,17 @@ export function ConnectForm({
               required
               autoComplete="given-name"
               enterKeyHint="next"
+              maxLength={NAME_MAX_LENGTH}
               placeholder={t(T.namePh)}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              aria-invalid={(tried && nameMissing) || undefined}
-              aria-describedby={tried && nameMissing ? `${idPrefix}-name-error` : undefined}
-              className={WH_FIELD}
+              aria-invalid={(tried && nameBad !== null) || undefined}
+              aria-describedby={tried && nameBad ? `${idPrefix}-name-error` : undefined}
+              className={cn(WH_FIELD, tried && nameBad && "!border-destructive !ring-destructive")}
             />
-            {tried && nameMissing && (
+            {tried && nameBad && (
               <FieldError id={`${idPrefix}-name-error`} className="mt-1.5">
-                {t(T.nameError)}
+                {t(nameBad)}
               </FieldError>
             )}
           </div>

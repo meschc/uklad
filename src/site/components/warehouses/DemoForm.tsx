@@ -17,7 +17,6 @@ const T = {
     "Пришлём на почту личную ссылку на демо-кабинет. Она работает 14 дней, склад в демо — учебный, ломайте что угодно.",
   ),
   expired: ru("Ссылка на демо устарела. Оставьте почту — пришлём новую."),
-  notMail: ru("Нужна почта: ссылка на демо приходит письмом."),
   send: ru("Получить ссылку"),
   sent: ru(
     "Письмо со ссылкой уже в пути. Если его нет через пару минут — загляните в «Спам» и проверьте адрес.",
@@ -52,12 +51,11 @@ export function DemoForm({
   const [mail, setMail] = useState("");
   const [tried, setTried] = useState(false);
   const lead = useLeadSend();
-  const kind = contactKind(mail);
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setTried(true);
-    if (!consent.data || kind !== "email") return;
+    if (!consent.data || contactKind(mail) !== "email") return;
     const value = mail.trim();
     lead.send({
       kind: "demo",
@@ -69,7 +67,7 @@ export function DemoForm({
   };
 
   return (
-    <form onSubmit={submit} className={cn("flex flex-1 flex-col gap-4", className)}>
+    <form noValidate onSubmit={submit} className={cn("flex flex-1 flex-col gap-4", className)}>
       <ContactField
         id={`${idPrefix}-mail`}
         label={t(T.ask)}
@@ -78,14 +76,17 @@ export function DemoForm({
         value={mail}
         onChange={setMail}
         tried={tried}
+        emailOnly
         inputClassName={WH_FIELD}
       />
-      {tried && kind === "phone" && <FieldError className="-mt-2">{t(T.notMail)}</FieldError>}
 
       <p className="text-[13px] leading-relaxed text-muted-foreground">
         {t(expired ? T.expired : T.note)}
       </p>
-      <ConsentChecks value={consent} onChange={setConsent} />
+      <div>
+        <ConsentChecks value={consent} onChange={setConsent} />
+        {tried && !consent.data && <FieldError className="mt-2">{t(T.consentNote)}</FieldError>}
+      </div>
 
       <LeadSubmit
         lead={lead}
@@ -94,7 +95,6 @@ export function DemoForm({
         type="submit"
         className="mt-auto"
       />
-      {tried && !consent.data && <FieldError className="-mt-1">{t(T.consentNote)}</FieldError>}
     </form>
   );
 }
