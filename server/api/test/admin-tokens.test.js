@@ -26,6 +26,7 @@ const MAP = {
   primary: "primary",
   "primary-text": "primary-text",
   danger: "destructive",
+  "danger-text": "destructive-text",
   ok: "success",
   warn: "warning",
   "warn-ink": "warning-ink",

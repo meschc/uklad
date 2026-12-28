@@ -1,0 +1,30 @@
+/* Раскрытие «Карты»: новый узел выезжает от своей ветки, свёрнутый гаснет на месте. */
+@keyframes map-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from));
+  }
+}
+@keyframes map-out {
+  to {
+    opacity: 0;
+  }
+}
+.map-node-in,
+.map-node-in-dev {
+  --from: -28px;
+  animation: map-in 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.map-node-in-dev {
+  --from: 28px;
+}
+.map-node-out {
+  animation: map-out 120ms ease-out forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-node-in,
+  .map-node-in-dev,
+  .map-node-out {
+    animation-duration: 1ms;
+  }
+}

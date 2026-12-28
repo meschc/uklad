@@ -5,7 +5,6 @@ import {
   Columns3,
   Database,
   FileText,
-  FolderTree,
   History,
   Languages,
   Link2,
@@ -18,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { DialogHeader, DialogShell } from "@/components/ui/dialog-shell";
 import { loadMap, loadStatus, type HubMap, type HubStatus } from "./data";
 import { MapBoard } from "./MapBoard";
-import { LaunchLeft, MapTree } from "./MapTree";
+import { LaunchLeft } from "./LaunchLeft";
 import { Tables } from "./Tables";
 import { Texts } from "./Texts";
 import { Docs } from "./Docs";
@@ -38,7 +37,6 @@ import "../index.css";
 
 type Tab =
   | "nodes"
-  | "tree"
   | "board"
   | "launch"
   | "sessions"
@@ -55,8 +53,7 @@ const GROUPS: NavGroup<Tab>[] = [
   {
     title: "Работа",
     items: [
-      { value: "nodes", label: "Узлы", icon: Network },
-      { value: "tree", label: "Карта", icon: FolderTree },
+      { value: "nodes", label: "Карта", icon: Network },
       { value: "board", label: "Доска", icon: Columns3 },
       { value: "launch", label: "До запуска", icon: Rocket },
       { value: "sessions", label: "Сессии", icon: History },
@@ -75,10 +72,8 @@ const GROUPS: NavGroup<Tab>[] = [
   },
 ];
 const TABS = GROUPS.flatMap((g) => g.items);
-/** Вкладки, которые показывают узел карты: при переходе между ними узел сохраняется. */
 const MEMORY_HOME = "hub:memory/MEMORY.md";
-const MAP_TABS: Tab[] = ["nodes", "tree", "board", "launch"];
-/** Вкладки-обзоры: узел открывается панелью справа, а не уводит на «Карту». */
+/** Вкладки, где узел открывается панелью справа поверх обзора. */
 const PANEL_TABS: Tab[] = ["nodes", "board", "launch"];
 
 function readHash(): { tab: Tab; node: string } {
@@ -112,7 +107,7 @@ function Hub() {
   }, []);
 
   const nav = (t: Tab, n = node) => (location.hash = `${t}/${encodeURIComponent(n)}`);
-  const open = (id: string) => nav("tree", id);
+  const open = (id: string) => nav("nodes", id);
   // На обзорах узел — панелью справа поверх, обзор остаётся на месте.
   const peek = (id: string) => nav(tab, id);
   const isPanel = PANEL_TABS.includes(tab) && node !== "root";
@@ -121,20 +116,12 @@ function Hub() {
   return (
     // Оболочка как у кабинета (`App.tsx`): меню на фоне `shell`, экран — окном.
     <div className="flex h-screen bg-shell">
-      <HubNav
-        groups={GROUPS}
-        value={tab}
-        onChange={(t) => nav(t, MAP_TABS.includes(t) && !PANEL_TABS.includes(t) ? node : "root")}
-        status={status}
-      />
-      <main className="my-2 mr-2 min-w-0 flex-1 overflow-y-auto rounded-2xl border border-border bg-background px-6 py-5">
+      <HubNav groups={GROUPS} value={tab} onChange={(t) => nav(t, "root")} status={status} />
+      <main className="my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-y-auto rounded-2xl border border-border bg-background px-6 py-5">
         <ScreenTitle tab={tab} />
         {error && <p className="text-sm text-destructive">Карта не загрузилась: {error}</p>}
-        {map && tab === "nodes" && <MapNodes map={map} onOpen={peek} />}
+        {map && tab === "nodes" && <MapNodes map={map} selected={node} onOpen={peek} />}
         {map && tab === "sessions" && <Sessions map={map} />}
-        {map && tab === "tree" && (
-          <MapTree map={map} selected={node} onOpen={open} onDoc={openDoc} />
-        )}
         {map && tab === "board" && <MapBoard map={map} onOpen={peek} />}
         {map && tab === "launch" && <LaunchLeft map={map} onOpen={peek} />}
         {tab === "tables" && (
@@ -184,8 +171,7 @@ function Hub() {
 
 /** Заголовок экрана — название пункта меню и строка «что здесь», как у экранов кабинета. */
 const HINTS: Record<Tab, string> = {
-  nodes: "Вся карта продукта одним деревом: слева разработка, справа смысл.",
-  tree: "Узел карты с его ветками, документами и связями.",
+  nodes: "Весь продукт одной схемой: слева разработка, справа смысл.",
   board: "Узлы по статусам, как публичная дорожная карта.",
   launch: "Что осталось сделать до запуска.",
   sessions: "Отсечки сессий: что сделано, что дальше, какие вопросы.",

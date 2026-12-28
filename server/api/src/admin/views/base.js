@@ -153,7 +153,7 @@ function layout({ title, body, session, active, badges = {} }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>${esc(title)} · ${BRAND.name} админка</title>
-<link rel="icon" href="${BRAND.logo}">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/admin.css">
 </head><body class="${session ? "app" : "bare"}">${nav}<main>${body}</main></body></html>`;
 }
