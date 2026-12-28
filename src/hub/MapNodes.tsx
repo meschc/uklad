@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { STATUS_WORD, type HubMap, type NodeStatus } from "./data";
 import { LaunchTag } from "./LaunchTag";
 import { Dot } from "./NodeCard";
-import { useCanvas } from "./useCanvas";
+import { dots, useCanvas } from "./useCanvas";
 import "./map.css";
 import {
   GAP,
@@ -213,6 +213,7 @@ export function MapNodes({
       </div>
       <div
         ref={box}
+        style={dots(view)}
         className={cn(
           "relative min-h-[420px] flex-1 touch-none select-none overflow-hidden rounded-xl border border-border bg-card",
           grabbing ? "cursor-grabbing" : "cursor-grab",

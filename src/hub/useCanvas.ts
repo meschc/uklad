@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const ZMIN = 0.3;
+const ZMIN = 0.2;
 const ZMAX = 2.2;
-type View = { x: number; y: number; k: number };
+export type View = { x: number; y: number; k: number };
 
 /**
  * Свободный холст: тянуть — сдвиг, колесо — сдвиг, Ctrl/⌘ + колесо или щипок
@@ -34,6 +34,16 @@ export function useCanvas() {
     const k = Math.min(1, Math.max(0.5, Math.min(w / 2 / Math.max(-l.left, l.right), h / tall)));
     setView({ k, x: w / 2, y: tall * k > h ? h / 2 : (h - (l.top + l.bottom) * k) / 2 });
   }, []);
+  /** Вписать прямоугольник. `min` — мельче не делаем: длинная схема видна с начала. */
+  const fitBox = useCallback((b: { x: number; y: number; w: number; h: number }, min = ZMIN) => {
+    const el = box.current;
+    if (!el) return;
+    const { clientWidth: w, clientHeight: h } = el;
+    const k = Math.min(1, Math.max(min, Math.min(w / b.w, h / b.h)));
+    const x = b.w * k > w ? 0 : (w - b.w * k) / 2;
+    const y = b.h * k > h ? 0 : (h - b.h * k) / 2;
+    setView({ k, x: x - b.x * k, y: y - b.y * k });
+  }, []);
   /** Точка за краем окна — подвести к ней; видимую не трогаем. */
   const reveal = useCallback((x: number, y: number) => {
     const el = box.current;
@@ -54,7 +64,8 @@ export function useCanvas() {
     let last: { x: number; y: number } | null = null;
     let moved = 0;
     const down = (e: PointerEvent) => {
-      if (e.button !== 0) return;
+      // Карточку, которую тянут саму (`data-grab`), и кнопки поверх холст не ведёт.
+      if (e.button !== 0 || (e.target as Element).closest("[data-grab]")) return;
       last = { x: e.clientX, y: e.clientY };
       moved = 0;
     };
@@ -101,5 +112,12 @@ export function useCanvas() {
     };
   }, [shift, zoomAt]);
 
-  return { box, view, grabbing, zoomBy, shift, fit, reveal };
+  return { box, view, grabbing, zoomBy, shift, fit, fitBox, reveal };
 }
+
+/** Точки на фоне: знак, что холст двигается. Едут и растут вместе с ним. */
+export const dots = ({ x, y, k }: View) => ({
+  backgroundImage: "radial-gradient(hsl(var(--foreground) / 0.13) 1px, transparent 1.4px)",
+  backgroundSize: `${24 * k}px ${24 * k}px`,
+  backgroundPosition: `${x}px ${y}px`,
+});
