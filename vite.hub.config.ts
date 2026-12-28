@@ -211,7 +211,8 @@ function hubApi(): Plugin {
           if (!["http://localhost:5178", "http://127.0.0.1:5178"].includes(origin))
             return send({ ok: false }, 403);
           if (process.platform !== "darwin") return send({ ok: false }, 501);
-          execFile("open", ["-a", "Terminal", ROOT]);
+          // Файл .command macOS открывает в Терминале и сразу запускает.
+          execFile("open", ["-a", "Terminal", path.join(ROOT, "scripts/hub/terminal.command")]);
           return send({ ok: true });
         }
         next();

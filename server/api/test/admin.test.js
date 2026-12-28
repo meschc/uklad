@@ -450,6 +450,7 @@ test("все страницы открываются и экранируют в�
     "/errors?state=done",
     "/money",
     "/logo.svg",
+    "/favicon.svg",
     "/chevron.svg",
     "/managers",
     "/audit",

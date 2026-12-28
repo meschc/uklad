@@ -7,6 +7,7 @@
     "scripts/*.mjs",
     "src/lib/billing.ts",
     "scripts/staging/run.mjs",
+    "scripts/hub/terminal.mjs",
     "e2e/**/*.ts",
     "hub/index.html"
   ],

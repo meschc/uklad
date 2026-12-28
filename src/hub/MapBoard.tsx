@@ -33,7 +33,13 @@ export function MapBoard({ map, onOpen }: { map: HubMap; onOpen: (id: string) =>
   const [q, setQ] = useState("");
   const [branch, setBranch] = useState<string | null>(null);
   const byId = useMemo(() => new Map(map.nodes.map((n) => [n.id, n])), [map]);
-  const branches = useMemo(() => map.nodes.filter((n) => n.parent === "root").sort(byOrder), [map]);
+  // Тема с карточками — вкладка; тема, внутри которой ничего нет, сама карточка,
+  // иначе вкладка открывалась бы пустой (Кирилл 28.12).
+  const parents = useMemo(() => new Set(map.nodes.map((n) => n.parent)), [map]);
+  const branches = useMemo(
+    () => map.nodes.filter((n) => n.parent === "root" && parents.has(n.id)).sort(byOrder),
+    [map, parents],
+  );
   const tone = (id?: string) =>
     TONES[
       Math.max(
@@ -43,7 +49,8 @@ export function MapBoard({ map, onOpen }: { map: HubMap; onOpen: (id: string) =>
     ];
 
   const leaves = map.nodes.filter((n) => {
-    if (!n.status || n.id === "root" || n.parent === "root") return false;
+    if (!n.status || n.id === "root") return false;
+    if (n.parent === "root" && parents.has(n.id)) return false;
     if (branch && branchOf(n, byId)?.id !== branch) return false;
     const s = q.trim().toLowerCase();
     return !s || `${n.title} ${n.note ?? ""}`.toLowerCase().includes(s);
@@ -159,7 +166,7 @@ function Card({
           {node.note}
         </p>
       )}
-      {branch && (
+      {branch && branch.id !== node.id && (
         <div className="mt-3 flex flex-wrap gap-1.5">
           <span className={tone}>{branch.title}</span>
         </div>
