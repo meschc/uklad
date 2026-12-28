@@ -28,7 +28,7 @@ describe("DemoForm", () => {
     sent.length = 0;
     const user = userEvent.setup();
     render(<DemoForm idPrefix="t" />);
-    await user.type(screen.getByLabelText(/Почта/), "kir@example.ru");
+    await user.type(screen.getByLabelText(/Куда прислать ссылку/), "kir@example.ru");
     await user.click(screen.getByRole("button", { name: /Получить ссылку/ }));
     expect(sent).toHaveLength(0);
   });
@@ -37,7 +37,7 @@ describe("DemoForm", () => {
     sent.length = 0;
     const user = userEvent.setup();
     render(<DemoForm idPrefix="t" />);
-    await user.type(screen.getByLabelText(/Почта/), "+7 900 123-45-67");
+    await user.type(screen.getByLabelText(/Куда прислать ссылку/), "+7 900 123-45-67");
     await user.click(screen.getAllByRole("checkbox")[0]);
     await user.click(screen.getByRole("button", { name: /Получить ссылку/ }));
     expect(sent).toHaveLength(0);
@@ -48,7 +48,7 @@ describe("DemoForm", () => {
     sent.length = 0;
     const user = userEvent.setup();
     render(<DemoForm idPrefix="t" />);
-    await user.type(screen.getByLabelText(/Почта/), "kir@example.ru");
+    await user.type(screen.getByLabelText(/Куда прислать ссылку/), "kir@example.ru");
     await user.click(screen.getAllByRole("checkbox")[0]);
     await user.click(screen.getByRole("button", { name: /Получить ссылку/ }));
     expect(sent).toHaveLength(1);

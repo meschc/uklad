@@ -1,168 +1,312 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  AppWindow,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  FileSpreadsheet,
+  NotebookPen,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ConsentChecks, type ConsentState } from "../ConsentChecks";
 import { ContactField } from "../ContactField";
 import { contactKind } from "../../lib/contact";
 import { LeadSubmit } from "../LeadSubmit";
-import { ru, useT } from "../../lib/copy";
+import { ru, useT, type Copy } from "../../lib/copy";
 import { useLeadSend } from "../../lib/useLeadSend";
+import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
+import { WH_ASK, WH_FIELD } from "./formStyle";
 
 const T = {
   name: ru("Имя"),
-  namePh: ru("Как к вам обращаться"),
+  nameAsk: ru("Как к вам обращаться?"),
+  namePh: ru("Имя"),
+  nameError: ru("Напишите имя, чтобы мы знали, как к вам обращаться."),
   contact: ru("Как с вами связаться"),
+  contactAsk: ru("Как с вами связаться?"),
   contactPh: ru("Телефон или почта"),
   accounting: ru("Как сейчас ведёте учёт"),
-  optional: ru("необязательно"),
-  excel: ru("Excel и таблицы"),
-  oneC: ru("1С"),
-  other: ru("Другая программа"),
-  none: ru("Пока никак"),
+  accountingAsk: ru("Как сейчас ведёте учёт?"),
+  optional: ru("Можно пропустить: просто отправьте заявку."),
+  step: ru("Шаг {n} из {all}"),
+  next: ru("Дальше"),
+  back: ru("Назад"),
+  edit: ru("Изменить: {value}"),
   send: ru("Отправить заявку"),
+  thanks: ru("Спасибо, {name}!"),
   consentNote: ru("Отметьте согласие на обработку данных. Без него заявку не подать."),
   subject: ru("Подключение склада — {name}"),
 };
 
-type Accounting = "" | "excel" | "1c" | "other" | "none";
+type Accounting = "excel" | "1c" | "other" | "none";
 
+/**
+ * Иконки те же, что в кабинете: таблица — с кнопки «Выгрузить в Excel», у 1С —
+ * её настоящий знак из «Интеграций», а не условная «база данных».
+ */
+const OPTIONS: { value: Accounting; label: Copy; icon: React.ReactNode }[] = [
+  { value: "excel", label: ru("Excel и таблицы"), icon: <FileSpreadsheet /> },
+  {
+    value: "1c",
+    label: ru("1С"),
+    icon: <img src={`${import.meta.env.BASE_URL}brands/1c.svg`} alt="" className="size-8" />,
+  },
+  { value: "other", label: ru("Другая программа"), icon: <AppWindow /> },
+  { value: "none", label: ru("Пока никак"), icon: <NotebookPen /> },
+];
+
+const STEPS = 3;
 const EMPTY_CONSENT: ConsentState = { data: false, ads: false };
 
 /**
- * Заявка на подключение склада: стоит в финальном блоке страницы, в карточке
- * в виде складского ярлыка.
+ * Заявка на подключение склада: стоит в финальном блоке страницы.
  *
- * Полей минимум (решение 19 окт): имя и контакт. Название склада и город на
- * первом контакте не нужны, а каждое лишнее поле стоит заявок. Способ учёта —
- * необязательный выбор в один клик: к знакомству уже понятно, что переносить.
+ * По одному вопросу за раз (Кирилл 29 дек): имя, контакт, как ведут учёт.
+ * Согласие стоит рядом с контактом — там, где человек даёт свои данные, и
+ * дальше без него не пройти. Последний шаг необязательный. Ответы остаются
+ * сверху кнопками: их видно перед отправкой, и к любому можно вернуться.
  *
  * `idPrefix` разводит `id` полей: если форма встанет на страницу второй
  * раз, одинаковые `id` сломали бы связь подписи с полем.
  */
-export function ConnectForm({ idPrefix, className }: { idPrefix: string; className?: string }) {
+export function ConnectForm({
+  idPrefix,
+  onStart,
+  className,
+}: {
+  idPrefix: string;
+  /** Первый шаг пройден (или к нему вернулись): карточка прячет выбор «заявка / демо». */
+  onStart?: (started: boolean) => void;
+  className?: string;
+}) {
   const t = useT();
-  const [consent, setConsent] = useState<ConsentState>(EMPTY_CONSENT);
-  const [accounting, setAccounting] = useState<Accounting>("");
   const lead = useLeadSend();
-  // Подсказку о согласии показываем только после попытки отправить без
-  // галочки, под кнопкой (Кирилл 19 окт): заранее она читалась как упрёк.
-  const [tried, setTried] = useState(false);
+  const [step, setStep] = useState(0);
+  const [name, setName] = useState("");
   const [contact, setContact] = useState("");
+  const [consent, setConsent] = useState<ConsentState>(EMPTY_CONSENT);
+  const [accounting, setAccounting] = useState<Accounting | null>(null);
+  // Ошибки — только после попытки пройти дальше (Кирилл 19 окт): заранее
+  // они читались как упрёк.
+  const [tried, setTried] = useState(false);
 
-  const accountingLabel = {
-    "": "",
-    excel: t(T.excel),
-    "1c": t(T.oneC),
-    other: t(T.other),
-    none: t(T.none),
-  }[accounting];
+  const done = lead.state === "sent" || lead.state === "mailed";
+  const panel = useRef<HTMLDivElement>(null);
+  const shown = useRef(step);
+  useEffect(() => {
+    // Фокус переходит к новому вопросу, но не при первом показе страницы.
+    if (shown.current === step) return;
+    shown.current = step;
+    panel.current?.querySelector<HTMLElement>("input, [data-ask]")?.focus({ preventScroll: true });
+  }, [step]);
+
+  const go = (to: number) => {
+    setTried(false);
+    setStep(to);
+    onStart?.(to > 0);
+  };
+
+  const nameMissing = name.trim() === "";
+  const ready = [!nameMissing, consent.data && contactKind(contact) !== null, true];
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setTried(true);
-    if (!consent.data || contactKind(contact) === null) return;
-    const data = new FormData(e.currentTarget);
-    const name = String(data.get("name") ?? "");
-
+    if (!ready[step]) {
+      setTried(true);
+      return;
+    }
+    if (step < STEPS - 1) {
+      go(step + 1);
+      return;
+    }
+    const picked = OPTIONS.find((o) => o.value === accounting);
     lead.send({
       kind: "connect",
       lang: t.lang,
-      subject: t(T.subject, { name }),
+      subject: t(T.subject, { name: name.trim() }),
       fields: [
-        { label: t(T.name), value: name },
+        { label: t(T.name), value: name.trim() },
         { label: t(T.contact), value: contact.trim() },
-        { label: t(T.accounting), value: accountingLabel },
+        { label: t(T.accounting), value: picked ? t(picked.label) : "" },
       ],
       consent,
     });
   };
 
-  const options: { value: Exclude<Accounting, "">; label: string }[] = [
-    { value: "excel", label: t(T.excel) },
-    { value: "1c", label: t(T.oneC) },
-    { value: "other", label: t(T.other) },
-    { value: "none", label: t(T.none) },
-  ];
+  if (done) {
+    return (
+      <div
+        ref={panel}
+        className="wh-step-in flex flex-1 flex-col items-center justify-center gap-4 text-center"
+      >
+        <span
+          aria-hidden
+          className="mb-2 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground"
+        >
+          <Check className="size-6" />
+        </span>
+        <p className={WH_ASK}>{t(T.thanks, { name: name.trim() })}</p>
+        <LeadSubmit lead={lead} idle="" noteOnly className="max-w-[340px]" />
+      </div>
+    );
+  }
 
   return (
-    <form onSubmit={submit} className={cn("flex flex-col gap-4", className)}>
-      <Field id={`${idPrefix}-name`} name="name" label={t(T.name)} placeholder={t(T.namePh)} />
-      <ContactField
-        id={`${idPrefix}-contact`}
-        label={t(T.contact)}
-        placeholder={t(T.contactPh)}
-        value={contact}
-        onChange={setContact}
-        tried={tried}
-        inputClassName={FIELD}
-      />
-
-      <div>
-        <p id={`${idPrefix}-accounting`} className="text-sm font-medium">
-          {t(T.accounting)}{" "}
-          <span className="font-normal text-muted-foreground">· {t(T.optional)}</span>
-        </p>
-        {/* Чипы, а не переключатель: вариантов четыре, и на телефоне они
-            переносятся строкой. Повторный клик снимает выбор — поле
-            необязательное. */}
-        <div
-          role="group"
-          aria-labelledby={`${idPrefix}-accounting`}
-          className="mt-2 flex flex-wrap gap-2"
-        >
-          {options.map((o) => {
-            const on = accounting === o.value;
-            return (
-              <button
-                key={o.value}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setAccounting(on ? "" : o.value)}
-                className={cn(
-                  "h-9 rounded-full px-3.5 text-sm transition-colors",
-                  on
-                    ? "bg-foreground text-background"
-                    : "bg-[var(--wh-soft,#fafafa)] shadow-[inset_0_0_0_1px_var(--wh-line,#e6e7eb)] hover:bg-[var(--wh-line,#e6e7eb)]",
-                )}
-              >
-                {o.label}
-              </button>
-            );
-          })}
+    <form noValidate onSubmit={submit} className={cn("flex flex-1 flex-col gap-5", className)}>
+      {step > 0 && (
+        <div className="-mb-1 flex flex-wrap gap-1.5">
+          {[name.trim(), contact.trim()].slice(0, step).map((value, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={t(T.edit, { value })}
+              onClick={() => go(i)}
+              className="h-8 max-w-full truncate rounded-full bg-muted px-3 text-[13px] transition-colors hover:bg-border"
+            >
+              {value}
+            </button>
+          ))}
         </div>
+      )}
+
+      <div
+        key={step}
+        ref={panel}
+        className={cn("flex flex-1 flex-col gap-5", step > 0 && "wh-step-in")}
+      >
+        {step === 0 && (
+          <div>
+            <label htmlFor={`${idPrefix}-name`} className={WH_ASK}>
+              {t(T.nameAsk)}
+            </label>
+            <input
+              id={`${idPrefix}-name`}
+              name="name"
+              required
+              autoComplete="given-name"
+              enterKeyHint="next"
+              placeholder={t(T.namePh)}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              aria-invalid={(tried && nameMissing) || undefined}
+              aria-describedby={tried && nameMissing ? `${idPrefix}-name-error` : undefined}
+              className={WH_FIELD}
+            />
+            {tried && nameMissing && (
+              <FieldError id={`${idPrefix}-name-error`} className="mt-1.5">
+                {t(T.nameError)}
+              </FieldError>
+            )}
+          </div>
+        )}
+
+        {step === 1 && (
+          <>
+            <ContactField
+              id={`${idPrefix}-contact`}
+              label={t(T.contactAsk)}
+              labelClassName={WH_ASK}
+              placeholder={t(T.contactPh)}
+              value={contact}
+              onChange={setContact}
+              tried={tried}
+              inputClassName={WH_FIELD}
+            />
+            <div>
+              <ConsentChecks value={consent} onChange={setConsent} />
+              {tried && !consent.data && (
+                <FieldError className="mt-2">{t(T.consentNote)}</FieldError>
+              )}
+            </div>
+          </>
+        )}
+
+        {step === 2 && (
+          <div>
+            <p id={`${idPrefix}-accounting`} data-ask tabIndex={-1} className={WH_ASK}>
+              {t(T.accountingAsk)}
+            </p>
+            {/* Повторный клик снимает выбор: шаг необязательный. */}
+            <div
+              role="group"
+              aria-labelledby={`${idPrefix}-accounting`}
+              className="mt-4 grid grid-cols-2 gap-2 sm:mt-6"
+            >
+              {OPTIONS.map((o) => {
+                const on = accounting === o.value;
+                return (
+                  <button
+                    key={o.value}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setAccounting(on ? null : o.value)}
+                    className={cn(
+                      "flex flex-col gap-3 rounded-2xl p-3.5 text-left text-[15px] font-medium leading-tight transition-colors sm:p-4 sm:text-[17px]",
+                      on
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-[var(--wh-soft,#fafafa)] hover:bg-muted dark:bg-muted dark:hover:bg-border",
+                    )}
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "grid size-10 place-items-center overflow-hidden rounded-xl [&_svg]:size-5",
+                        o.value === "1c"
+                          ? "bg-[#FFCC00]"
+                          : on
+                            ? "bg-white text-[#2563EB]"
+                            : "bg-primary text-primary-foreground",
+                      )}
+                    >
+                      {o.icon}
+                    </span>
+                    {t(o.label)}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-3 text-[13px] text-muted-foreground">{t(T.optional)}</p>
+          </div>
+        )}
       </div>
 
-      <ConsentChecks value={consent} onChange={setConsent} />
+      <div className="flex items-end gap-2">
+        {step > 0 && (
+          <Button
+            type="button"
+            size="lg"
+            variant="secondary"
+            className="w-10 px-0 max-md:min-w-11"
+            aria-label={t(T.back)}
+            onClick={() => go(step - 1)}
+          >
+            <ArrowLeft className="size-4" />
+          </Button>
+        )}
+        {step < STEPS - 1 ? (
+          <Button type="submit" size="lg" className="flex-1">
+            {t(T.next)}
+            <ArrowRight className="size-4" />
+          </Button>
+        ) : (
+          <LeadSubmit lead={lead} idle={t(T.send)} type="submit" className="flex-1" />
+        )}
+      </div>
 
-      <LeadSubmit lead={lead} idle={t(T.send)} type="submit" />
-      {tried && !consent.data && <FieldError className="-mt-1">{t(T.consentNote)}</FieldError>}
+      {/* Где мы — полоской под кнопкой. Счёт словами слышит только скринридер. */}
+      <div className="flex gap-1.5">
+        {Array.from({ length: STEPS }, (_, i) => (
+          <i
+            key={i}
+            aria-hidden
+            className={cn("h-1 flex-1 rounded-full", i <= step ? "bg-primary" : "bg-border")}
+          />
+        ))}
+        <span aria-live="polite" className="sr-only">
+          {t(T.step, { n: step + 1, all: STEPS })}
+        </span>
+      </div>
     </form>
-  );
-}
-
-const FIELD =
-  "mt-1.5 h-12 w-full rounded-xl border border-border bg-background px-4 text-base outline-none transition-colors placeholder:text-muted-foreground focus:border-primary";
-
-function Field({
-  id,
-  name,
-  label,
-  placeholder,
-  type = "text",
-}: {
-  id: string;
-  name: string;
-  label: string;
-  placeholder: string;
-  type?: "text" | "email";
-}) {
-  return (
-    <div>
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-        <span className="ml-0.5 text-primary">*</span>
-      </label>
-      <input id={id} name={name} type={type} required placeholder={placeholder} className={FIELD} />
-    </div>
   );
 }

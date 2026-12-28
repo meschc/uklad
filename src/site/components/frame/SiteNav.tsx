@@ -171,8 +171,8 @@ function SiteNav({
  * она сначала прозрачная, с белыми ссылками, и поле знаков идёт под ней, а с
  * прокруткой становится полупрозрачной по теме, с размытием — как было до
  * объединения шапок (Кирилл 31 окт). Когда под шапку заходит синий низ
- * страницы (блок заявки или подвал), она становится цветом подвала: светлая
- * плашка поверх синего выглядела тяжёлой.
+ * страницы (блок заявки или подвал), она становится синей, средним тоном его
+ * градиента: светлая плашка поверх синего выглядела тяжёлой.
  */
 export function SiteBar({
   route,
@@ -213,7 +213,7 @@ export function SiteBar({
         top
           ? "border-transparent bg-transparent"
           : atBottom
-            ? "border-transparent bg-[color-mix(in_srgb,var(--wh-blue)_88%,transparent)] backdrop-blur-md"
+            ? "border-transparent bg-[color-mix(in_srgb,#1c4cc6_88%,transparent)] backdrop-blur-md"
             : "border-[var(--wh-line)] bg-[color-mix(in_srgb,var(--wh-ground)_88%,transparent)] backdrop-blur-md",
       )}
     >

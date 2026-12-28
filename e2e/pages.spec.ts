@@ -98,23 +98,32 @@ test.describe("Заявка склада на /warehouses/", () => {
     await page.goto("/warehouses/");
   });
 
-  test("без согласия заявка не уходит, и причина сказана под кнопкой", async ({ page }) => {
+  test("без согласия заявка не уходит, и причина сказана рядом", async ({ page }) => {
     const form = page.locator("#connect form");
     await form.scrollIntoViewIfNeeded();
-    await form.getByLabel("Имя").fill("Иван");
-    await form.getByLabel("Как с вами связаться").fill("+7 900 000-00-00");
+    await form.getByLabel("Как к вам обращаться?").fill("Иван");
+    await form.getByRole("button", { name: "Дальше" }).click();
+    await form.getByLabel("Как с вами связаться?").fill("+7 900 000-00-00");
 
     // Подсказка о согласии — только после попытки (решение 19 окт).
     await expect(form.getByRole("alert")).toHaveCount(0);
     await form.locator('button[type="submit"]').click();
     await expect(form.getByRole("alert")).toContainText(phrase("Без него заявку не подать"));
-    // Форма цела: введённое не потерялось.
-    await expect(form.getByLabel("Имя")).toHaveValue("Иван");
+    // Форма цела: ответ виден кнопкой, и по ней можно вернуться.
+    await form.getByRole("button", { name: "Изменить: Иван" }).click();
+    await expect(form.getByLabel("Как к вам обращаться?")).toHaveValue("Иван");
   });
 
   test("способ учёта выбирается и снимается повторным нажатием", async ({ page }) => {
-    const chip = page.locator("#connect").getByRole("button", { name: "1С", exact: true });
-    await chip.scrollIntoViewIfNeeded();
+    // Учёт спрашиваем последним шагом: сначала имя, контакт и согласие.
+    const form = page.locator("#connect form");
+    await form.scrollIntoViewIfNeeded();
+    await form.getByLabel("Как к вам обращаться?").fill("Иван");
+    await form.getByRole("button", { name: "Дальше" }).click();
+    await form.getByLabel("Как с вами связаться?").fill("+7 900 000-00-00");
+    await form.getByRole("checkbox").first().check();
+    await form.getByRole("button", { name: "Дальше" }).click();
+    const chip = form.getByRole("button", { name: "1С", exact: true });
     await chip.click();
     await expect(chip).toHaveAttribute("aria-pressed", "true");
     await chip.click();
