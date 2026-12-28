@@ -64,6 +64,18 @@ function CountUp({ to, run, delay }: { to: number; run: boolean; delay: number }
   return <>{n}</>;
 }
 
+/** Градиент, который проявляется на карточке: цвет переходит, а не прыгает. */
+function Glow({ on }: { on: boolean }) {
+  return (
+    <i
+      className={cn(
+        "wh-art-glow absolute inset-0 rounded-[inherit] transition-opacity duration-500",
+        !on && "opacity-0",
+      )}
+    />
+  );
+}
+
 /** Из чего складывается адрес в кабинете («Как устроена адресация»). */
 const LEVELS = [
   { name: "ряд", value: "B" },
@@ -85,9 +97,8 @@ function cellLevel(section: number, shelf: number, cell: number) {
  * наконец, одна ячейка. Прежние ярлыки с номерами не показывали, как адрес
  * настраивают (Кирилл 29 дек: «иллюстрация должна иллюстрировать»).
  *
- * Место либо синее, либо серое, без полутонов: сужение видно по числу
- * синих клеток. Поэтому и переключение мгновенное — плавная смена цвета
- * сама даёт полутон.
+ * В покое место либо синее, либо серое, без полутонов: сужение видно по
+ * числу синих клеток. Между шагами цвет переходит плавно.
  */
 export function AddressesScheme({ still }: { still: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -101,17 +112,24 @@ export function AddressesScheme({ still }: { still: boolean }) {
         {LEVELS.map((level, i) => (
           <span
             key={level.name}
-            className={cn(
-              "flex h-[58px] flex-1 flex-col items-center justify-center rounded-xl",
-              i === step ? "wh-art-glow" : "wh-art-card",
-            )}
+            className="wh-art-card relative flex h-[58px] flex-1 flex-col items-center justify-center rounded-xl"
           >
+            <Glow on={i === step} />
             <span
-              className={cn("font-mono text-lg font-medium leading-none", i > step && "invisible")}
+              className={cn(
+                "relative font-mono text-lg font-medium leading-none transition-[color,opacity] duration-500",
+                i > step && "opacity-0",
+                i === step && "text-[#fff]",
+              )}
             >
               {level.value}
             </span>
-            <span className={cn("mt-1.5 text-[11px] leading-none", i !== step && "wh-muted")}>
+            <span
+              className={cn(
+                "relative mt-1.5 text-[11px] leading-none transition-colors duration-500",
+                i === step ? "text-[#fff]" : "wh-muted",
+              )}
+            >
               {level.name}
             </span>
           </span>
@@ -129,7 +147,7 @@ export function AddressesScheme({ still }: { still: boolean }) {
                 <i
                   key={`${shelf}-${cell}`}
                   className={cn(
-                    "h-[30px] rounded-md",
+                    "h-[30px] rounded-md transition-colors duration-500",
                     cellLevel(section, shelf, cell) >= step
                       ? "bg-[#2563EB]"
                       : "bg-[var(--wh-line)]",
@@ -223,7 +241,7 @@ const PEOPLE = [
 
 /**
  * Бейджи сотрудников веером: по очереди каждый поднимается и загорается.
- * Цвет меняется сразу, плавно идёт только движение: без полутонов на пути.
+ * Цвет переходит плавно, в покое бейдж либо синий, либо белый.
  */
 export function StaffScheme({ still }: { still: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -241,29 +259,42 @@ export function StaffScheme({ still }: { still: boolean }) {
           >
             <div
               className={cn(
-                "flex h-[190px] w-[124px] flex-col items-center rounded-2xl pt-3 transition-transform duration-500",
-                marked ? "wh-art-glow -translate-y-2" : "wh-art-card",
+                "wh-art-card relative flex h-[190px] w-[124px] flex-col items-center rounded-2xl pt-3 transition-transform duration-500",
+                marked && "-translate-y-2",
               )}
             >
+              <Glow on={marked} />
               {/* Прорезь под ленту: это бейдж, а не визитка. */}
               <i
                 className={cn(
-                  "h-1.5 w-7 rounded-full",
+                  "relative h-1.5 w-7 rounded-full transition-colors duration-500",
                   marked ? "bg-white/50" : "bg-[var(--wh-line)]",
                 )}
               />
               <span
                 className={cn(
-                  "mt-4 grid size-12 place-items-center rounded-full text-[15px] font-semibold",
+                  "relative mt-4 grid size-12 place-items-center rounded-full text-[15px] font-semibold transition-colors duration-500",
                   marked ? "bg-[#fff] text-[#2563EB]" : "wh-muted bg-[var(--wh-line)]",
                 )}
               >
                 {p.initials}
               </span>
-              <span className={cn("mt-3 text-[15px] font-medium", marked && "text-[#fff]")}>
+              <span
+                className={cn(
+                  "relative mt-3 text-[15px] font-medium transition-colors duration-500",
+                  marked && "text-[#fff]",
+                )}
+              >
                 {p.name}
               </span>
-              <span className={cn("text-xs", marked ? "text-[#fff]" : "wh-muted")}>{p.role}</span>
+              <span
+                className={cn(
+                  "relative text-xs transition-colors duration-500",
+                  marked ? "text-[#fff]" : "wh-muted",
+                )}
+              >
+                {p.role}
+              </span>
             </div>
           </div>
         );

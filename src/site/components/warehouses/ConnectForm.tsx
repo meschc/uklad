@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import {
+  AppWindow,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  FileSpreadsheet,
+  NotebookPen,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ConsentChecks, type ConsentState } from "../ConsentChecks";
 import { ContactField } from "../ContactField";
@@ -34,11 +41,19 @@ const T = {
 
 type Accounting = "excel" | "1c" | "other" | "none";
 
-const OPTIONS: { value: Accounting; label: Copy }[] = [
-  { value: "excel", label: ru("Excel и таблицы") },
-  { value: "1c", label: ru("1С") },
-  { value: "other", label: ru("Другая программа") },
-  { value: "none", label: ru("Пока никак") },
+/**
+ * Иконки те же, что в кабинете: таблица — с кнопки «Выгрузить в Excel», у 1С —
+ * её настоящий знак из «Интеграций», а не условная «база данных».
+ */
+const OPTIONS: { value: Accounting; label: Copy; icon: React.ReactNode }[] = [
+  { value: "excel", label: ru("Excel и таблицы"), icon: <FileSpreadsheet /> },
+  {
+    value: "1c",
+    label: ru("1С"),
+    icon: <img src={`${import.meta.env.BASE_URL}brands/1c.svg`} alt="" className="size-8" />,
+  },
+  { value: "other", label: ru("Другая программа"), icon: <AppWindow /> },
+  { value: "none", label: ru("Пока никак"), icon: <NotebookPen /> },
 ];
 
 const STEPS = 3;
@@ -227,12 +242,25 @@ export function ConnectForm({
                     aria-pressed={on}
                     onClick={() => setAccounting(on ? null : o.value)}
                     className={cn(
-                      "min-h-14 rounded-2xl px-4 py-2 text-left text-[15px] sm:min-h-[72px] sm:px-6 sm:text-[17px] font-medium leading-tight",
+                      "flex flex-col gap-3 rounded-2xl p-3.5 text-left text-[15px] font-medium leading-tight transition-colors sm:p-4 sm:text-[17px]",
                       on
                         ? "bg-primary text-primary-foreground"
                         : "bg-[var(--wh-soft,#fafafa)] hover:bg-muted dark:bg-muted dark:hover:bg-border",
                     )}
                   >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "grid size-10 place-items-center overflow-hidden rounded-xl [&_svg]:size-5",
+                        o.value === "1c"
+                          ? "bg-[#FFCC00]"
+                          : on
+                            ? "bg-white text-[#2563EB]"
+                            : "bg-primary text-primary-foreground",
+                      )}
+                    >
+                      {o.icon}
+                    </span>
                     {t(o.label)}
                   </button>
                 );

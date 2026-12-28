@@ -4,7 +4,7 @@ import { UkladAppTile } from "@/components/brand/UkladLockup";
 import { Reveal } from "../Reveal";
 import { ConnectForm } from "./ConnectForm";
 import { DemoForm } from "./DemoForm";
-import { Segmented } from "@/components/ui/segmented";
+import { cn } from "@/lib/utils";
 import { CHAT_HOURS, OFFER, freeMonthsTitle, monthsWordsRu } from "../../data/offer";
 
 const T = {
@@ -18,9 +18,14 @@ const T = {
   open: ru(`на связи до ${CHAT_HOURS.to}:00`),
   closed: ru(`ответим в рабочее время с ${CHAT_HOURS.from}:00`),
   modes: ru("Что нужно"),
-  modeConnect: ru("Подключить склад"),
-  modeDemo: ru("Демо-кабинет"),
 };
+
+type Mode = "connect" | "demo";
+
+const MODES: { value: Mode; label: Copy }[] = [
+  { value: "connect", label: ru("Подключить склад") },
+  { value: "demo", label: ru("Демо-кабинет") },
+];
 
 const STEPS: { title: Copy; body: Copy }[] = [
   {
@@ -62,15 +67,20 @@ export function FinalConnect() {
   const [now, setNow] = useState<ReturnType<typeof moscowNow> | null>(null);
   // Кнопки «Демо» на странице ведут сюда же, якорем `#demo`: демо открывает
   // только ссылка из письма, поэтому вместо кабинета — заявка на неё.
-  const [mode, setMode] = useState<"connect" | "demo">("connect");
+  const [mode, setMode] = useState<Mode>("connect");
   const [started, setStarted] = useState(false);
   const [expired, setExpired] = useState(false);
+  // Заявка при уходе на демо закрывается и потом начнётся с первого шага.
+  const choose = (next: Mode) => {
+    setMode(next);
+    if (next === "demo") setStarted(false);
+  };
 
   useEffect(() => {
     // Из таймера, как и часы ниже: синхронный setState в эффекте перерисовал
     // бы секцию второй раз подряд. На сборке окна нет — там всегда «подключить».
     const sync = () => {
-      if (window.location.hash === "#demo") setMode("demo");
+      if (window.location.hash === "#demo") choose("demo");
     };
     const first = window.setTimeout(() => {
       sync();
@@ -80,7 +90,7 @@ export function FinalConnect() {
     // (`useLinkNavigation`), и `hashchange` при этом не приходит: ловим клик.
     const onClick = (e: MouseEvent) => {
       const a = (e.target as Element | null)?.closest?.("a");
-      if (a && new URL(a.href, window.location.href).hash === "#demo") setMode("demo");
+      if (a && new URL(a.href, window.location.href).hash === "#demo") choose("demo");
     };
     window.addEventListener("hashchange", sync);
     document.addEventListener("click", onClick);
@@ -161,31 +171,39 @@ export function FinalConnect() {
               </ol>
             </Reveal>
 
-            <Reveal
-              delay={120}
-              className="flex min-h-[430px] min-w-0 flex-col rounded-[28px] bg-background p-5 text-foreground sm:p-8"
-            >
-              {/* Начал заявку — выбор убираем (Кирилл 29 дек): он уже сделан,
-                  а место нужно вопросу. Вернулся к первому шагу — он снова тут. */}
-              {!started && (
-                <Segmented
-                  size="md"
-                  grow
-                  ariaLabel={t(T.modes)}
-                  className="mb-7 shrink-0"
-                  value={mode}
-                  onChange={setMode}
-                  options={[
-                    { value: "connect", label: t(T.modeConnect) },
-                    { value: "demo", label: t(T.modeDemo) },
-                  ]}
-                />
-              )}
-              {mode === "demo" ? (
-                <DemoForm idPrefix="final-demo" expired={expired} />
-              ) : (
-                <ConnectForm idPrefix="final" onStart={setStarted} />
-              )}
+            <Reveal delay={120} className="flex min-w-0 flex-col">
+              {/* Выбор стоит над карточкой, такими же вкладками, как в первом
+                  экране (Кирилл 29 дек). Начал заявку — прячем: он уже сделан.
+                  Место остаётся за ним, чтобы карточка не прыгала. */}
+              <div
+                role="group"
+                aria-label={t(T.modes)}
+                className={cn("mb-4 flex gap-1.5", mode === "connect" && started && "invisible")}
+              >
+                {MODES.map((m) => (
+                  <button
+                    key={m.value}
+                    type="button"
+                    aria-pressed={mode === m.value}
+                    onClick={() => choose(m.value)}
+                    className={cn(
+                      "h-11 rounded-full px-4 text-sm font-medium transition-colors md:h-9",
+                      mode === m.value
+                        ? "bg-white text-[var(--wh-blue)]"
+                        : "bg-white/15 text-white hover:bg-white/25",
+                    )}
+                  >
+                    {t(m.label)}
+                  </button>
+                ))}
+              </div>
+              <div className="flex min-h-[496px] flex-1 sm:min-h-[512px] flex-col rounded-[28px] bg-background p-5 text-foreground sm:p-8">
+                {mode === "demo" ? (
+                  <DemoForm idPrefix="final-demo" expired={expired} />
+                ) : (
+                  <ConnectForm idPrefix="final" onStart={setStarted} />
+                )}
+              </div>
             </Reveal>
           </div>
         </div>
