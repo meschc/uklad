@@ -136,18 +136,20 @@ describe("Инвентаризация у стола", () => {
     ]);
   });
 
-  test("ячейка с товаром без тары по учёту — не пустая: пересчёт не открывается", async () => {
-    const product = setup();
+  test("ячейка с паллетой по учёту — не пустая: пересчёт не открывается", async () => {
+    setup();
     const w = useEditor.getState().warehouse;
     const floor = w.floors[0];
     const m = floor.modules.find((x) => x.type === "section" && x.shelves?.length);
     if (!m) throw new Error("в демо нет секции с полками");
     const cell: CellAddress = { floorId: floor.id, moduleId: m.id, shelfIndex: 0, cellIndex: 0 };
-    useEditor.setState({ placements: { [product.id]: cell }, pallets: [] });
+    useEditor.setState({
+      pallets: [{ id: "pl1", barcode: "UK-PLT-1", createdAt: 1, boxIds: [], address: cell }],
+    });
     render(<WorkstationScreen />);
 
     await userEvent.type(screen.getByRole("textbox"), `${formatAddress(w, cell)}{enter}`);
-    await screen.findByText(/По учёту в ячейке уже есть паллета, тара или товар/);
+    await screen.findByText(/По учёту в ячейке уже есть паллета или тара/);
     expect(screen.queryByRole("button", { name: /Ячейка пуста/ })).toBeNull();
   });
 });

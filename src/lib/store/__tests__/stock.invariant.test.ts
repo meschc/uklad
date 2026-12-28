@@ -3,6 +3,7 @@ import { create, type StateCreator } from "zustand";
 import { createCatalogSlice } from "../catalog.slice";
 import { createDisputesSlice } from "../disputes.slice";
 import { createFulfillmentSlice } from "../fulfillment.slice";
+import { createPlacementSlice } from "../placement.slice";
 import { createRequestsSlice } from "../requests.slice";
 import { createWorkstationSlice } from "../workstation.slice";
 import type { EditorState } from "../state";
@@ -18,8 +19,7 @@ import { liveReceipts } from "../../recvUndo";
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const server = require("../../../../server/api/src/cabinet/stockBalance.js") as {
   stockRows: (d: unknown) => unknown[];
-  stockMismatch: (was: unknown[], now: unknown[], unplaced: Set<string>) => unknown[];
-  unplacedIn: (was: unknown, now: unknown) => Set<string>;
+  stockMismatch: (was: unknown[], now: unknown[]) => unknown[];
 };
 
 /**
@@ -38,6 +38,7 @@ const slices = [
   createRequestsSlice,
   createWorkstationSlice,
   createDisputesSlice,
+  createPlacementSlice,
 ] as unknown as Slice[];
 
 const A = makeProduct({ id: "p-a", sku: "A", partnerId: "seller", barcode: "4600000000017" });
@@ -68,11 +69,7 @@ function warehouse() {
   const check = (step: string) => {
     expect(broken(s()), step).toEqual([]);
     const now = s();
-    const refused = server.stockMismatch(
-      server.stockRows(was),
-      server.stockRows(now),
-      server.unplacedIn(was.placements, now.placements),
-    );
+    const refused = server.stockMismatch(server.stockRows(was), server.stockRows(now));
     expect(refused, `сервер: ${step}`).toEqual([]);
     was = now;
   };
@@ -186,6 +183,24 @@ describe("товар не теряется и не двоится на пути 
     expect(s().shipRequests([r1, r2], { vehicle: "А123ВС", units: ["UK-OUT-1"] })).not.toBeNull();
     check("рейс");
     expect(onHand(s()).get("p-a")).toBe(10 - 3 - 1);
+  });
+
+  it("назначенная ячейка не создаёт товар, сколько её ни назначай", () => {
+    const w = warehouse();
+    const { s, check } = w;
+    const r = s().createRequest({ productId: "p-a", qty: 3, note: "Тула" });
+    const tote = s().createBox();
+    for (let i = 0; i < 3; i++) {
+      s().placeProduct("p-a", C1);
+      expect(s().recordPick(r, "p-a", C1, tote.id)).toBe(0);
+      check(`назначили и собирают, ${i + 1}`);
+    }
+    expect(onHand(s()).get("p-a") ?? 0).toBe(0);
+    // После приёмки собирается из тары в той же ячейке, назначение остаётся.
+    stock(w, "p-a", 2, C1);
+    expect(s().recordPick(r, "p-a", C1, tote.id)).toBe(1);
+    check("собрано из тары");
+    expect(s().placements["p-a"]).toEqual(C1);
   });
 
   it("сборка без тары: снятое едет с заявкой и уходит рейсом", () => {

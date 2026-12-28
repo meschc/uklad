@@ -184,7 +184,7 @@ function ProductResult({
   result: Extract<LookupResult, { kind: "product" }>;
   t: TFunc;
 }) {
-  const { product: p, places, total } = result;
+  const { product: p, places, total, home } = result;
   const partners = useEditor((s) => s.warehouse.partners);
   const setSearch = useEditor((s) => s.setSearch);
   const setMode = useEditor((s) => s.setMode);
@@ -226,6 +226,7 @@ function ProductResult({
             label: t("table.col.weight"),
             value: p.weightKg != null ? `${cm(p.weightKg)} ${t("unit.kg")}` : "—",
           },
+          { label: t("lookup.home"), value: home ?? "—" },
           { label: t("lookup.total"), value: String(total), strong: true },
         ]}
       />
@@ -240,13 +241,7 @@ function ProductResult({
               key={`${place.label ?? "?"}-${place.boxBarcode ?? ""}-${i}`}
               left={<Addr label={place.label} placed t={t} />}
               middle={
-                place.boxBarcode ? (
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {place.boxBarcode}
-                  </span>
-                ) : (
-                  <span className="text-xs text-muted-foreground">{t("lookup.direct")}</span>
-                )
+                <span className="font-mono text-xs text-muted-foreground">{place.boxBarcode}</span>
               }
               right={place.qty}
             />
@@ -331,7 +326,7 @@ function PalletResult({
 // --- ячейка -------------------------------------------------------------------
 
 function CellResult({ result, t }: { result: Extract<LookupResult, { kind: "cell" }>; t: TFunc }) {
-  const { label, dims, lines, total } = result;
+  const { label, dims, lines, total, homeOf } = result;
   return (
     <Card
       icon={<Grid3x3 className="size-4" />}
@@ -345,6 +340,7 @@ function CellResult({ result, t }: { result: Extract<LookupResult, { kind: "cell
             label: t("lookup.cellDims"),
             value: dims ? `${cm(dims.widthCm)} × ${cm(dims.heightCm)} × ${cm(dims.depthCm)}` : "—",
           },
+          { label: t("lookup.homeOf"), value: homeOf.map((p) => p.name).join(", ") || "—" },
           { label: t("lookup.total"), value: String(total), strong: true },
         ]}
       />

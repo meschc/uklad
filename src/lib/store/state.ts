@@ -672,7 +672,7 @@ export interface RequestsSlice {
     productId: string,
     addr: CellAddress,
     by: string,
-  ) => { id: string; eventId: string; at: number } | { problem: "place" | "stock" };
+  ) => { id: string; eventId: string; at: number } | { problem: "stock" };
   /** Закрыть заявку: полностью или частично (собрали меньше запрошенного). */
   completeRequest: (id: string, partial?: boolean) => void;
   /**

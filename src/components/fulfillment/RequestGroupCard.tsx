@@ -64,7 +64,6 @@ export function RequestGroupCard({ target, closed }: { target: string | null; cl
   const requests = useEditor((s) => s.requests);
   const products = useEditor((s) => s.products);
   const warehouse = useEditor((s) => s.warehouse);
-  const placements = useEditor((s) => s.placements);
   const boxes = useEditor((s) => s.boxes);
   const trips = useEditor((s) => s.shipments);
   const notify = useEditor((s) => s.notify);
@@ -84,7 +83,7 @@ export function RequestGroupCard({ target, closed }: { target: string | null; cl
     if (!res.ok) notify("error", res.error);
   };
 
-  const stock = useMemo(() => stockByProduct(placements, boxes), [placements, boxes]);
+  const stock = useMemo(() => stockByProduct(boxes), [boxes]);
   const items = requests.filter(
     (r) =>
       requestDestination(r) === target &&

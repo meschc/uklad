@@ -201,7 +201,6 @@ describe("planCellCount — ячейка без тары на учёте", () =>
   const at = (boxes: Box[], extra: Partial<CellPlace> = {}): CellPlace => ({
     boxes,
     pallets: [],
-    placements: {},
     ...extra,
   });
   const cellInput = (lines: { productId: string; qty: number }[], boxId?: string) => ({
@@ -251,16 +250,11 @@ describe("planCellCount — ячейка без тары на учёте", () =>
     );
   });
 
-  it("паллета или товар прямо в ячейке — не пустая; короб с паллеты — не свободный", () => {
+  it("паллета в ячейке — не пустая; короб с паллеты — не свободный", () => {
     const found = [{ productId: "p1", qty: 1 }];
     const pallet: Pallet = { id: "pl1", barcode: "UK-PLT-1", createdAt: 0, boxIds: [] };
     expect(
       planCellCount(at([tote], { pallets: [{ ...pallet, address: FREE }] }), known, cellInput([])),
-    ).toEqual({
-      problem: "busy",
-    });
-    expect(
-      planCellCount(at([tote], { placements: { p1: FREE } }), known, cellInput(found, "t1")),
     ).toEqual({
       problem: "busy",
     });

@@ -4,7 +4,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { stockRows, stockMismatch, deskOnly, unplacedIn } = require("../src/cabinet/stockBalance");
+const { stockRows, stockMismatch, deskOnly } = require("../src/cabinet/stockBalance");
 
 const line = (productId, qty) => ({ productId, qty });
 const box = (id, ...lines) => ({ id, lines });
@@ -17,12 +17,7 @@ const base = {
   receivingEvents: [came("e1", 7)],
   disputes: [],
 };
-const check = (before, after) =>
-  stockMismatch(
-    stockRows(before),
-    stockRows(after),
-    unplacedIn(before.placements, after.placements),
-  );
+const check = (before, after) => stockMismatch(stockRows(before), stockRows(after));
 const ok = (before, after) => assert.deepEqual(check(before, after), []);
 const bad = (before, after) => assert.notDeepEqual(check(before, after), []);
 const next = (over) => ({ ...base, ...over });
@@ -117,17 +112,16 @@ test("склады сверяются отдельно, открытый скл�
   });
 });
 
-test("назначенное место: ставится свободно, сборка с него — одна штука", () => {
+test("назначенное место: ставится свободно, товара не даёт", () => {
   const placed = { ...base, placements: { p1: { floorId: "f" }, p2: { floorId: "f" } } };
   ok(base, placed);
   ok(placed, base);
-  const pick = (n) => ({
+  // Снял назначение и записал в заявку штуку, которой на складе не было.
+  bad(placed, {
     ...placed,
     placements: { p2: placed.placements.p2 },
-    requests: [{ ...base.requests[0], pickedQty: n }],
+    requests: [{ ...base.requests[0], pickedQty: 1 }],
   });
-  ok(placed, pick(1));
-  bad(placed, pick(2));
 });
 
 test("старое расхождение и плохое количество рядом работать не мешают", () => {

@@ -10,10 +10,8 @@
  *   свободно  = на складе − карантин тары (брак и излишек до решения старшего)
  *               − штуки открытых заявок (не уехали, не отменены).
  *
- * Это те же суммы, что книга остатков кабинета (`lib/store/__tests__/ledger.ts`),
- * без размещений «товар в ячейке» (`placements`): количество там не записано.
- * Такой товар не шлём вовсе — ни «одну штуку» (может быть больше или ноль),
- * ни ноль (снимет с продажи то, что лежит на полке).
+ * Это те же суммы, что книга остатков кабинета (`lib/store/__tests__/ledger.ts`).
+ * Назначенная товару ячейка (`placements`) — место, а не остаток, в счёт не идёт.
  *
  * Свободный остаток — то, что ждёт площадка: Ozon «количество в наличии без
  * учёта зарезервированных» (`/v2/products/stocks`).
@@ -33,7 +31,6 @@ const qtyOf = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 
 /** Свободный остаток по товару (id → штук) на складе `view`. Чистое правило. */
 function freeStock(view) {
-  const unknown = new Set(isObject(view.placements) ? Object.keys(view.placements) : []);
   const have = new Map();
   const add = (id, n) => {
     if (typeof id === "string" && n) have.set(id, (have.get(id) ?? 0) + n);
@@ -69,16 +66,13 @@ function freeStock(view) {
   }
   const out = new Map();
   for (const [id, n] of have) out.set(id, Math.max(0, n - (reserved.get(id) ?? 0)));
-  // Количество в ячейке неизвестно — `undefined`, `stockBySku` такой не шлёт.
-  for (const id of unknown) out.set(id, undefined);
   return out;
 }
 
 /**
  * Что отправить: `{ артикул: штук }` по товарам подключения с артикулом.
  * Товар без остатка — 0: площадка должна перестать его продавать. Один
- * артикул у двух товаров — не шлём ни один (не знаем, чей остаток); товар с
- * неизвестным количеством (`undefined` из `freeStock`) — тоже.
+ * артикул у двух товаров — не шлём ни один (не знаем, чей остаток).
  */
 function stockBySku(products, free) {
   const by = new Map();
@@ -90,7 +84,6 @@ function stockBySku(products, free) {
     by.set(sku, free.has(p.id) ? free.get(p.id) : 0);
   }
   for (const s of twice) by.delete(s);
-  for (const [s, n] of by) if (n === undefined) by.delete(s);
   return Object.fromEntries(by);
 }
 

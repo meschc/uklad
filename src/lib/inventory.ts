@@ -149,23 +149,21 @@ const sameCell = (a: CellAddress | undefined, b: CellAddress) =>
   a.shelfIndex === b.shelfIndex &&
   a.cellIndex === b.cellIndex;
 
-/** Что лежит на складе по учёту: тара, паллеты и товар прямо в ячейках. */
+/** Что стоит на складе по учёту: тара и паллеты. */
 export interface CellPlace {
   boxes: readonly Box[];
   pallets: readonly Pallet[];
-  placements: Readonly<Record<string, CellAddress>>;
 }
 
 /**
- * По учёту в ячейке уже что-то есть: тара (любая, и невскрытая), паллета или
- * товар, положенный прямо в ячейку. Такую ячейку пересчитывать как пустую
- * нельзя: найденное в ней — не излишек, а вопрос к старшему.
+ * По учёту в ячейке уже что-то есть: тара (любая, и невскрытая) или паллета.
+ * Такую ячейку пересчитывать как пустую нельзя: найденное в ней — не излишек,
+ * а вопрос к старшему. Назначенная товару ячейка пуста, пока в ней нет тары.
  */
 export function cellTaken(place: CellPlace, cell: CellAddress, exceptBoxId?: string): boolean {
   return (
     place.boxes.some((b) => b.id !== exceptBoxId && sameCell(b.address, cell)) ||
-    place.pallets.some((p) => sameCell(p.address, cell)) ||
-    Object.values(place.placements).some((a) => sameCell(a, cell))
+    place.pallets.some((p) => sameCell(p.address, cell))
   );
 }
 

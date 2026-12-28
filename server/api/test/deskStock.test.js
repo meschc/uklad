@@ -215,23 +215,18 @@ test("списание недостачи старшим уменьшает та
   assert.deepEqual(mergeDeskWrite(cur, decided, who).mismatch, ["p1"]);
 });
 
-test("стол не ставит товар в ячейку, но снимает при сборке", () => {
+test("назначенные места стол не меняет, и товара они не дают", () => {
   const cur = base();
   const moved = { ...cur, placements: { p3: { floor: 2 }, p9: { floor: 1 } } };
   assert.deepEqual(mergeDeskWrite(cur, moved, who).data.placements, cur.placements);
   const picked = { ...cur, placements: {} };
-  assert.deepEqual(mergeDeskWrite(cur, picked, who).data.placements, {});
-  // Снятое с ячейки легло в тару сборки — одна штука, не больше.
+  assert.deepEqual(mergeDeskWrite(cur, picked, who).data.placements, cur.placements);
+  // Снял назначение и положил в тару штуку, которой не было.
   const toTote = withBoxes({ ...cur, placements: {} }, cur.boxes[0].lines, [
     { productId: "p2", qty: 2 },
     { productId: "p3", qty: 1 },
   ]);
-  assert.deepEqual(mergeDeskWrite(cur, toTote, who).mismatch, []);
-  const tooMuch = withBoxes({ ...cur, placements: {} }, cur.boxes[0].lines, [
-    { productId: "p2", qty: 2 },
-    { productId: "p3", qty: 4 },
-  ]);
-  assert.deepEqual(mergeDeskWrite(cur, tooMuch, who).mismatch, ["p3"]);
+  assert.deepEqual(mergeDeskWrite(cur, toTote, who).mismatch, ["p3"]);
 });
 
 test("открытое спорное копит количество, но не уменьшается", () => {

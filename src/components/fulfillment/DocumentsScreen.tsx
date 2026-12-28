@@ -90,7 +90,6 @@ export function DocumentsScreen() {
   const requests = useWithArchive("requests");
   const shipments = useWithArchive("shipments");
   const expected = useWithArchive("expectedShipments");
-  const placements = useEditor((s) => s.placements);
   const boxes = useEditor((s) => s.boxes);
   const events = useWithArchive("receivingEvents");
   const records = useWithArchive("docRecords");
@@ -173,16 +172,14 @@ export function DocumentsScreen() {
       const group = groupRequestsByTarget(
         requests.filter((r) => r.status === "new" || r.status === "in_progress"),
       ).find((g) => (g.target ?? "—") === active.id);
-      return group
-        ? buildPickDoc(group.items, products, warehouse, placements, boxes, active.id)
-        : null;
+      return group ? buildPickDoc(group.items, products, warehouse, boxes, active.id) : null;
     }
     if (active.status === "working") {
       const exp = expected.find((s) => s.id === active.id);
       return exp ? buildReceivingDoc(exp, events, products, warehouse, boxes) : null;
     }
     return resolveDoc(tab, active.id, src, active.record);
-  }, [tab, active, requests, products, warehouse, placements, boxes, expected, events, src]);
+  }, [tab, active, requests, products, warehouse, boxes, expected, events, src]);
 
   const isDoc = tab !== "pick" && !!active && active.status !== "working";
   const actDoc =

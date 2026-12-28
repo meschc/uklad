@@ -152,13 +152,8 @@ export const createRequestsSlice: SliceCreator<RequestsSlice> = (set, get) => ({
         addressKey(b.address) === key &&
         freeInBox(s.disputes ?? [], b, productId) > 0,
     );
-    let taken = 0;
-    if (box) {
-      taken = s.removeFromBox(box.id, productId, 1);
-    } else if (s.placements[productId] && addressKey(s.placements[productId]) === key) {
-      s.clearPlacement(productId);
-      taken = 1;
-    }
+    // Назначенная товару ячейка — место, а не штука: собирают только из тары.
+    const taken = box ? s.removeFromBox(box.id, productId, 1) : 0;
     if (!taken) return req.pickedQty ?? 0;
 
     const picked = Math.min(req.qty, (req.pickedQty ?? 0) + taken);
@@ -273,10 +268,7 @@ export const createRequestsSlice: SliceCreator<RequestsSlice> = (set, get) => ({
         addressKey(b.address) === key &&
         freeInBox(s.disputes ?? [], b, productId) > 0,
     );
-    if (!box) {
-      const placed = s.placements[productId];
-      return { problem: placed && addressKey(placed) === key ? "place" : "stock" };
-    }
+    if (!box) return { problem: "stock" };
     const eventId = uid("sev");
     const at = nowMs();
     const id = `mis-${eventId}`.slice(0, 100);

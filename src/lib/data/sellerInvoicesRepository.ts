@@ -102,7 +102,6 @@ export function createSellerInvoicesRepository(port: StorePort = storePort) {
       floors: st.warehouse.floors ?? [],
       boxes: st.boxes ?? [],
       products: st.products ?? [],
-      placements: st.placements ?? {},
     });
     return sellerBills({
       view: st as unknown as BillingSource,

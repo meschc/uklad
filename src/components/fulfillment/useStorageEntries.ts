@@ -24,7 +24,6 @@ export function useStorageEntries(
   const floors = useEditor((s) => s.warehouse.floors);
   const boxes = useEditor((s) => s.boxes);
   const products = useEditor((s) => s.products);
-  const placements = useEditor((s) => s.placements);
   const [fetched, setFetched] = useState<{ key: string; rows: StorageRow[] | null }>();
   const today = storageDay(nowMs());
   const fromDay = storageDay(from);
@@ -47,7 +46,7 @@ export function useStorageEntries(
 
   return useMemo(() => {
     if (!server) {
-      const rows = storageTally({ floors, boxes, products, placements }).map((r) => ({
+      const rows = storageTally({ floors, boxes, products }).map((r) => ({
         ...r,
         day: today,
       }));
@@ -56,5 +55,5 @@ export function useStorageEntries(
     if (fetched?.key !== key) return { entries: [], status: "loading" as const };
     if (fetched.rows === null) return { entries: [], status: "failed" as const };
     return { entries: storageEntries(fetched.rows, from, to, today), status: "ready" as const };
-  }, [server, floors, boxes, products, placements, today, from, to, fetched, key]);
+  }, [server, floors, boxes, products, today, from, to, fetched, key]);
 }

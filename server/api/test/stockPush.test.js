@@ -47,8 +47,12 @@ test("свободно = короба и тара + открытые короб�
   assert.equal(free.get("b"), 0);
 });
 
-test("товар в ячейке без количества не шлём ни числом, ни нулём", () => {
-  const free = freeStock({ boxes: [], placements: { c: { cell: 1 } }, requests: [] });
+test("назначенная ячейка остаток не меняет: шлём то, что в таре", () => {
+  const free = freeStock({
+    boxes: [{ id: "b1", lines: [{ productId: "c", qty: 4 }] }],
+    placements: { c: { cell: 1 }, d: { cell: 2 } },
+    requests: [],
+  });
   const out = stockBySku(
     [
       { id: "c", sku: "C-1" },
@@ -56,7 +60,7 @@ test("товар в ячейке без количества не шлём ни 
     ],
     free,
   );
-  assert.deepEqual(out, { "D-1": 0 });
+  assert.deepEqual(out, { "C-1": 4, "D-1": 0 });
 });
 
 test("артикул у двух товаров не шлём; без артикула — тоже", () => {

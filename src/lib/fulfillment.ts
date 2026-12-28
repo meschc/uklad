@@ -25,9 +25,8 @@ import { liveReceipts } from "./recvUndo";
 export interface StockLocation {
   addr: CellAddress;
   qty: number;
-  /** Заполнено, если товар лежит в коробке, а не размещён напрямую. */
-  boxId?: string;
-  boxBarcode?: string;
+  boxId: string;
+  boxBarcode: string;
 }
 
 export interface Stock {
@@ -36,14 +35,11 @@ export interface Stock {
 }
 
 /**
- * Остатки по товарам из ОБОИХ путей хранения: прямое размещение из таблицы
- * (одна единица) и коробки приёмки с количествами. Это же используется на
- * экране сборки, чтобы подсказать, куда идти.
+ * Остатки по товарам: то, что лежит в таре на местах. Назначенная товару ячейка
+ * (`placements`) — место на плане, а не штука: товар приходит только приёмкой.
+ * Это же используется на экране сборки, чтобы подсказать, куда идти.
  */
-export function stockByProduct(
-  placements: Record<string, CellAddress>,
-  boxes: Box[],
-): Map<string, Stock> {
+export function stockByProduct(boxes: readonly Box[]): Map<string, Stock> {
   const out = new Map<string, Stock>();
   const push = (productId: string, loc: StockLocation) => {
     const cur = out.get(productId) ?? { qty: 0, locations: [] };
@@ -52,9 +48,6 @@ export function stockByProduct(
     out.set(productId, cur);
   };
 
-  for (const [productId, addr] of Object.entries(placements)) {
-    push(productId, { addr, qty: 1 });
-  }
   for (const box of boxes) {
     if (!box.address) continue;
     for (const line of box.lines) {

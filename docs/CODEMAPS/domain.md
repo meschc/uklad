@@ -88,8 +88,8 @@ suggestCell(warehouse, occupancy, product, opts?) -> CellCandidate | null
 ```
 
 `buildOccupancy` — единственный источник занятости для тепловой карты,
-`AssignDialog` и проверок конфликтов. Товар может лежать в ячейке напрямую
-ИЛИ внутри коробки, у которой есть `address`. Тара без адреса (кроссдок) в
+`AssignDialog` и проверок конфликтов. Ячейку занимает назначение товару
+(`placements`) ИЛИ коробка, у которой есть `address`; остаток — только коробка. Тара без адреса (кроссдок) в
 занятость не попадает — она физически не хранится.
 
 `CellCandidate` несёт `pickPriority` и `pickable` полки: `suggestCell`
@@ -132,7 +132,7 @@ QR_QUIET_ZONE = 4
 
 DocKind = "pick" | "shipment" | "receiving"
 docNumber(kind, sourceId, date) -> "РН-260820-3F7A"   // детерминированный
-buildPickDoc(requests, products, warehouse, placements, boxes, sourceId)
+buildPickDoc(requests, products, warehouse, boxes, sourceId)
 buildShipmentDoc(shipment, requests, products)
 buildReceivingDoc(shipment, events, products, warehouse, boxes)
 

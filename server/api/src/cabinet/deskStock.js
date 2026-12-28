@@ -81,15 +81,6 @@ function mergeOutbound(current, incoming) {
   return [...kept, ...fresh];
 }
 
-/** Размещения: стол только снимает (сборка с ячейки), не ставит и не двигает. */
-function mergePlacements(current, incoming) {
-  const cur = isObject(current) ? current : {};
-  if (!isObject(incoming)) return cur;
-  const out = {};
-  for (const [p, addr] of Object.entries(cur)) if (p in incoming) out[p] = addr;
-  return out;
-}
-
 const add = (m, k, n) => m.set(k, (m.get(k) ?? 0) + n);
 
 /**
@@ -210,7 +201,8 @@ function mergeDeskStock(current, merged, people) {
     people.present.has(s.staffId),
   );
   const outboundBoxes = mergeOutbound(current.outboundBoxes, merged.outboundBoxes);
-  const placements = mergePlacements(current.placements, merged.placements);
+  // Назначенные товарам места правит только кабинет: стол их не меняет.
+  const placements = isObject(current.placements) ? current.placements : {};
   const out = { receivingEvents, shipments, outboundBoxes, placements };
   if (overage.length > 0) out.disputes = [...list(merged.disputes), ...overage];
 
@@ -268,10 +260,6 @@ function mergeDeskStock(current, merged, people) {
       add(adopted, d.productId, num(d.qty));
     }
   }
-  const unplaced = new Map();
-  for (const p of Object.keys(isObject(current.placements) ? current.placements : {})) {
-    if (!(p in placements)) unplaced.set(p, 1);
-  }
 
   const ids = new Set([
     ...boxNet.keys(),
@@ -287,9 +275,8 @@ function mergeDeskStock(current, merged, people) {
     const o = outNet.get(p) ?? 0;
     const pk = picked.get(p) ?? 0;
     // Ушедшее из коробов пришло ровно туда, куда могло: в короб отгрузки, в
-    // собранное без тары, в списание старшим. Снятое с ячейки размещения в
-    // коробах не лежало — его сборка в коробы не возвращает.
-    const want = o + pk + (writtenOff.get(p) ?? 0) - (unplaced.get(p) ?? 0) - (adopted.get(p) ?? 0);
+    // собранное без тары, в списание старшим.
+    const want = o + pk + (writtenOff.get(p) ?? 0) - (adopted.get(p) ?? 0);
     const intoTote = (pickedToTote.get(p) ?? 0) > (toteGain.get(p) ?? 0) + Math.max(0, o);
     if (o < 0 || left !== want || intoTote) mismatch.push(p);
   }

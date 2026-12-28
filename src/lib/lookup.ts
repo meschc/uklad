@@ -20,8 +20,7 @@ interface LookupPlace {
   /** Отформатированный адрес; null — ячейка больше не существует на плане. */
   label: string | null;
   qty: number;
-  /** Заполнено, если товар лежит в таре, а не размещён напрямую. */
-  boxBarcode?: string;
+  boxBarcode: string;
 }
 
 /** Строка содержимого тары/ячейки: товар и его количество. */
@@ -38,6 +37,8 @@ export type LookupResult =
       product: Product;
       total: number;
       places: LookupPlace[];
+      /** Назначенная товару ячейка: место на плане, а не остаток. */
+      home: string | null;
     }
   | {
       kind: "box";
@@ -64,6 +65,8 @@ export type LookupResult =
       dims: CellDims | null;
       lines: LookupLine[];
       total: number;
+      /** Товары, которым ячейка назначена местом хранения. */
+      homeOf: Product[];
     }
   | { kind: "none"; code: string };
 
@@ -92,13 +95,9 @@ function linesOf(box: Box, products: Product[]): LookupLine[] {
   return out;
 }
 
-/** Все места хранения одного товара: прямое размещение и тара. */
+/** Где товар лежит: тара на местах. */
 function placesOf(product: Product, data: LookupData): LookupPlace[] {
   const places: LookupPlace[] = [];
-  const direct = data.placements[product.id];
-  if (direct) {
-    places.push({ addr: direct, label: data.format(direct), qty: 1 });
-  }
   for (const box of data.boxes) {
     if (!box.address) continue;
     for (const line of box.lines) {
@@ -114,15 +113,10 @@ function placesOf(product: Product, data: LookupData): LookupPlace[] {
   return places;
 }
 
-/** Что лежит в конкретной ячейке: прямые размещения плюс содержимое тары. */
+/** Что лежит в конкретной ячейке: содержимое тары. */
 function linesAt(addr: CellAddress, data: LookupData): LookupLine[] {
   const key = addressKey(addr);
   const lines: LookupLine[] = [];
-  for (const [productId, a] of Object.entries(data.placements)) {
-    if (addressKey(a) !== key) continue;
-    const product = data.products.find((p) => p.id === productId);
-    if (product) lines.push({ product, qty: 1 });
-  }
   for (const box of data.boxes) {
     if (!box.address || addressKey(box.address) !== key) continue;
     lines.push(...linesOf(box, data.products));
@@ -185,11 +179,13 @@ export function lookup(raw: string, data: LookupData): LookupResult {
   const product = findProduct(data.products, code);
   if (product) {
     const places = placesOf(product, data);
+    const home = data.placements[product.id];
     return {
       kind: "product",
       product,
       total: places.reduce((s, p) => s + p.qty, 0),
       places,
+      home: home ? data.format(home) : null,
     };
   }
 
@@ -204,6 +200,10 @@ export function lookup(raw: string, data: LookupData): LookupResult {
       dims: dimsAt(addr, data.warehouse),
       lines,
       total: sum(lines),
+      homeOf: data.products.filter((p) => {
+        const a = data.placements[p.id];
+        return !!a && addressKey(a) === addressKey(addr);
+      }),
     };
   }
 

@@ -131,7 +131,7 @@ export const ru = {
   "ws.count.scanBoxHint": "Код UK-BOX с ярлыка. Сколько должно быть по учёту, экран не покажет",
   "ws.count.boxUnknown": "Не нашли такую тару на полке. Проверьте ярлык",
   "ws.count.busy":
-    "По учёту в ячейке уже есть паллета, тара или товар — пересчитайте тару или позовите старшего",
+    "По учёту в ячейке уже есть паллета или тара — пересчитайте тару или позовите старшего",
   "ws.count.no_tote": "Положите найденное в свободную тару и отсканируйте её ярлык",
   "ws.count.tote_busy": "Эта тара не свободна: в ней товар или она стоит на другом месте",
   "ws.count.cellNoBox":
@@ -915,7 +915,7 @@ export const en: Record<keyof typeof ru, string> = {
   "ws.count.scanBoxHint": "The UK-BOX code from the label. The screen won't show the book quantity",
   "ws.count.boxUnknown": "No such box on a shelf. Check the label",
   "ws.count.busy":
-    "This cell already holds a pallet, box or goods on record — count the box or call a senior",
+    "This cell already holds a pallet or box on record — count the box or call a senior",
   "ws.count.no_tote": "Put what you found into a free box and scan its label",
   "ws.count.tote_busy": "This box is not free: it holds goods or stands somewhere else",
   "ws.count.cellNoBox":

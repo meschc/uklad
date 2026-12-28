@@ -128,9 +128,9 @@ function applyPickUnit(data, body, staffRef) {
       cellKey(b.address) === key &&
       freeInBox(data.disputes, b, body.productId) > 0,
   );
-  const placements = isObject(data.placements) ? data.placements : {};
-  const placed = cellKey(placements[body.productId]) === key;
-  if (!from && !placed) return { flag: "stock" };
+  // Назначенная товару ячейка (`placements`) — только место, а не штука:
+  // собирают лишь то, что лежит в таре.
+  if (!from) return { flag: "stock" };
 
   const at = body.at;
   const nextBoxes = boxes.map((b) => {
@@ -179,15 +179,10 @@ function applyPickUnit(data, body, staffRef) {
           shelfIndex: body.cell.shelfIndex,
           cellIndex: body.cell.cellIndex,
         },
-        ...(from ? { boxId: from.id } : {}),
+        boxId: from.id,
       },
     ],
   };
-  if (!from) {
-    const rest = { ...placements };
-    delete rest[body.productId];
-    out.placements = rest;
-  }
   return { data: out };
 }
 
@@ -360,10 +355,7 @@ function applyPickMissing(data, body, staffRef) {
       cellKey(b.address) === key &&
       freeInBox(data.disputes, b, body.productId) > 0,
   );
-  if (!from) {
-    const placements = isObject(data.placements) ? data.placements : {};
-    return { flag: cellKey(placements[body.productId]) === key ? "place" : "stock" };
-  }
+  if (!from) return { flag: "stock" };
   return {
     data: {
       ...data,

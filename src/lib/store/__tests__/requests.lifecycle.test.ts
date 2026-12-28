@@ -242,7 +242,7 @@ describe("recordPick", () => {
     expect(after.requests[0]).toMatchObject({ pickedQty: 2, toteId: "tote1" });
   });
 
-  it("списывает прямое размещение, когда коробки на месте нет", () => {
+  it("назначенная товару ячейка без тары штуки не даёт", () => {
     // Arrange
     const clearPlacement = vi.fn();
     const store = makeRequestsStore({
@@ -256,8 +256,9 @@ describe("recordPick", () => {
     const picked = store.getState().recordPick("r1", "p1", ADDR);
 
     // Assert
-    expect(clearPlacement).toHaveBeenCalledWith("p1");
-    expect(picked).toBe(1);
+    expect(clearPlacement).not.toHaveBeenCalled();
+    expect(picked).toBe(0);
+    expect(store.getState().requests[0].pickedQty ?? 0).toBe(0);
   });
 
   it("не растит счётчик, если на месте ничего не нашлось", () => {

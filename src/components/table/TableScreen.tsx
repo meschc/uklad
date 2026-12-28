@@ -101,7 +101,7 @@ export function TableScreen() {
 
   // Остаток считаем тем же способом, что тепловая карта и дашборд: товар
   // лежит либо напрямую в ячейке, либо в таре с адресом.
-  const stock = useMemo(() => stockByProduct(placements, boxes), [placements, boxes]);
+  const stock = useMemo(() => stockByProduct(boxes), [boxes]);
   const rows = useMemo(
     () => buildRows(products, placements, warehouse, stock),
     [products, placements, warehouse, stock],

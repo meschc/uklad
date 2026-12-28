@@ -39,7 +39,6 @@ export function RequestDialog({
 }) {
   const t = useT();
   const products = useWarehouseProducts();
-  const placements = useEditor((s) => s.placements);
   const boxes = useEditor((s) => s.boxes);
   const shipments = useEditor((s) => s.expectedShipments);
   const requests = useEditor((s) => s.requests);
@@ -67,7 +66,7 @@ export function RequestDialog({
 
   // Чего не хватает на складе и можно ли это забронировать под ожидаемую
   // поставку — вопрос, который решается до создания заявки, а не после.
-  const stock = useMemo(() => stockByProduct(placements, boxes), [placements, boxes]);
+  const stock = useMemo(() => stockByProduct(boxes), [boxes]);
   const short = lines.filter((l) => (stock.get(l.productId)?.qty ?? 0) < qtyOf(l.qty));
   const duplicate = findDuplicateOrder(requests, source, externalId);
   const reservable = short.some((l) => canReserve(l.productId, qtyOf(l.qty), shipments, requests));

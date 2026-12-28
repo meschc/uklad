@@ -18,9 +18,8 @@
  * убирается (иначе короб стирался бы вместе со своей приёмкой), количество в
  * строке — не меньше нуля (иначе минус в одной таре прячет лишнее в другой).
  *
- * Размещение «товар → ячейка» — назначенное место, а не остаток: кабинет
- * ставит и снимает его свободно. Сборка прямо с такого места даёт заявке одну
- * штуку без тары — её и допускаем, ровно вместо снятого размещения.
+ * Размещение «товар → ячейка» (`placements`) — назначенное место, а не
+ * остаток: кабинет ставит и снимает его свободно, и товара это не прибавляет.
  *
  * Рейс и отмену скана приёмки кабинет не заводит вовсе — их пишет стол
  * (`deskOnly`).
@@ -110,9 +109,9 @@ const NOTHING = "[]";
 /**
  * Где запись кабинета не сходится: `[{ w, product, delta, why }]`, пусто — всё
  * на месте. `before` и `after` — записи о товаре (`stockRows`) до и после;
- * достаточно только тронутых. `unplaced` — товары, снятые с назначенного места.
+ * достаточно только тронутых.
  */
-function stockMismatch(before, after, unplaced = new Set()) {
+function stockMismatch(before, after) {
   const out = [];
   const net = new Map();
   const count = (r, sign) => {
@@ -140,11 +139,9 @@ function stockMismatch(before, after, unplaced = new Set()) {
     if (!old || !impossible(r.d, old.data))
       out.push({ w: r.w, product: null, delta: 0, why: `${r.d}:${r.ref}` });
   }
-  const spare = new Set(unplaced);
   for (const [key, delta] of net) {
     if (delta === 0) continue;
     const [w, product] = JSON.parse(key);
-    if (delta === 1 && spare.delete(product)) continue;
     out.push({ w, product, delta, why: "balance" });
   }
   return out;
@@ -166,13 +163,6 @@ function deskOnly(before, after) {
   return after
     .filter((r) => facts(r) && !known.has(keyOf(r)))
     .map((r) => ({ w: r.w, product: null, delta: 0, why: `desk_only ${r.d}:${r.ref}` }));
-}
-
-/** Товары, у которых запись сняла назначенное место. */
-function unplacedIn(before, after) {
-  const was = isObject(before) ? Object.keys(before) : [];
-  const now = isObject(after) ? after : {};
-  return new Set(was.filter((p) => !(p in now)));
 }
 
 /**
@@ -226,8 +216,7 @@ async function fullMismatch(c, log, orgId, before, data, items) {
   const old = [...stockRows(before, active), ...(await storedRows(c, items, { archived: true }))];
   const was = alive(old, data);
   const now = stockRows(data, active);
-  const unplaced = unplacedIn(before.placements, data.placements);
-  return report(log, orgId, [...stockMismatch(was, now, unplaced), ...deskOnly(was, now)]);
+  return report(log, orgId, [...stockMismatch(was, now), ...deskOnly(was, now)]);
 }
 
 /**
@@ -238,10 +227,9 @@ async function changesMismatch(c, log, orgId, doc, b) {
   const active = typeof doc.warehouse?.id === "string" ? doc.warehouse.id : "";
   const old = await storedRows(c, [...b.upsert, ...b.remove]);
   const isStock = (r) => STOCK_LISTS.includes(r.d);
-  const unplaced = new Set(b.remove.filter((r) => r.d === "placements").map((r) => r.ref));
   const was = alive([...stockRows(doc, active), ...old], b.doc);
   const now = [...stockRows(b.doc, active), ...b.upsert.filter(isStock)];
-  return report(log, orgId, [...stockMismatch(was, now, unplaced), ...deskOnly(was, now)]);
+  return report(log, orgId, [...stockMismatch(was, now), ...deskOnly(was, now)]);
 }
 
-module.exports = { stockRows, stockMismatch, deskOnly, unplacedIn, fullMismatch, changesMismatch };
+module.exports = { stockRows, stockMismatch, deskOnly, fullMismatch, changesMismatch };

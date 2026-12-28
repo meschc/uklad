@@ -18,7 +18,7 @@ import type { EditorState } from "../state";
 
 type Stock = Pick<
   EditorState,
-  "boxes" | "outboundBoxes" | "requests" | "receivingEvents" | "disputes" | "placements"
+  "boxes" | "outboundBoxes" | "requests" | "receivingEvents" | "disputes"
 >;
 
 interface Balance {
@@ -52,7 +52,6 @@ function place(s: Stock, m: Map<string, Balance>) {
     if (r.toteId || held <= 0) continue;
     add(m, r.productId, r.status === "shipped" ? "gone" : "stock", held);
   }
-  for (const p of Object.keys(s.placements ?? {})) add(m, p, "stock", 1);
   for (const d of s.disputes ?? []) {
     if (d.resolution === "written_off" && writesOffGoods(d) && d.productId) {
       add(m, d.productId, "gone", d.qty);

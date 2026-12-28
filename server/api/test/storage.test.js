@@ -94,12 +94,9 @@ test("тара двух продавцов занимает место у каж
   );
 });
 
-test("товар в ячейке без тары — один короб на ячейку, на паллетной полке — паллето-место", () => {
+test("за назначенную товару ячейку без тары не считаем", () => {
   const data = cabinet({ placements: { p1: at("m1", 1, 3), p2: at("m1", 0, 1) } });
-  assert.deepEqual(storageTally(data), [
-    { warehouse: "wh1", partner: "romashka", pallets: 0, boxes: 1 },
-    { warehouse: "wh1", partner: "vasilek", pallets: 1, boxes: 0 },
-  ]);
+  assert.deepEqual(storageTally(data), []);
 });
 
 test("у неактивного склада своя тара и свой план", () => {

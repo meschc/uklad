@@ -14,8 +14,9 @@
  * - паллето-место — ячейка полки с отметкой «паллетное место»
  *   (`ShelfConfig.palletPlace`), где лежит товар продавца: сколько бы тары ни
  *   стояло в ячейке, место одно;
- * - остальная тара на местах хранения — короб каждая; товар, положенный в
- *   ячейку без тары, — один короб на ячейку;
+ * - остальная тара на местах хранения — короб каждая;
+ * - назначенная товару ячейка (`placements`) — место на плане, а не товар:
+ *   за неё не считаем;
  * - продавец — по товару (`Product.partnerId`); в таре двух продавцов место
  *   считается каждому: каждый из них его занимает;
  * - невскрытые места грузовой приёмки товара по учёту не держат и продавца
@@ -85,7 +86,6 @@ function storageTally(data) {
     return out;
   };
   const rows = [];
-  const placements = isObject(data.placements) ? Object.entries(data.placements) : [];
   for (const wh of warehouses(data)) {
     const floorIds = new Set(wh.floors.map((f) => f.id));
     // продавец → ячейки паллето-мест и число коробов
@@ -103,16 +103,6 @@ function storageTally(data) {
     for (const b of list(wh.work.boxes)) {
       if (b.sealed || !isAddress(b.address) || !floorIds.has(b.address.floorId)) continue;
       for (const partner of partnersOf(b.lines)) put(partner, b.address);
-    }
-    // Товар без тары: один короб на ячейку и продавца.
-    const loose = new Set();
-    for (const [productId, a] of placements) {
-      if (!isAddress(a) || !floorIds.has(a.floorId) || !partnerOf.has(productId)) continue;
-      const partner = partnerOf.get(productId);
-      const key = `${partner}\u0000${cellKey(a)}`;
-      if (loose.has(key)) continue;
-      loose.add(key);
-      put(partner, a);
     }
     for (const partner of new Set([...pallets.keys(), ...boxes.keys()])) {
       rows.push({

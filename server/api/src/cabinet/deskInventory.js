@@ -122,15 +122,13 @@ function applyInvCell(data, body, staffRef) {
   const disputes = list(data.disputes);
   const prefix = `inv-${body.eventId}-`;
   if (disputes.some((d) => String(d.id).startsWith(prefix))) return { data };
-  // По учёту в ячейке уже что-то есть: тара (её считают `inv_count`),
-  // паллета или товар, положенный прямо в ячейку (`placements`). Тогда
-  // найденное — не излишек пустой ячейки, а вопрос к старшему.
+  // По учёту в ячейке уже что-то есть: тара (её считают `inv_count`) или
+  // паллета. Тогда найденное — не излишек пустой ячейки, а вопрос к старшему.
+  // Назначенная товару ячейка (`placements`) пуста, пока в ней нет тары.
   const pallets = list(data.pallets);
-  const placed = isObject(data.placements) ? Object.values(data.placements) : [];
   const taken =
     boxes.some((b) => b.id !== body.boxId && sameCell(b.address, body.cell)) ||
-    pallets.some((p) => sameCell(p.address, body.cell)) ||
-    placed.some((a) => sameCell(a, body.cell));
+    pallets.some((p) => sameCell(p.address, body.cell));
   if (taken) return { flag: "busy" };
   const found = [...counted].filter(([, n]) => n > 0);
   // Пусто: снимок не трогаем, факт остаётся строкой журнала операций.
