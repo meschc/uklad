@@ -13,13 +13,15 @@ import {
   readSchema,
   readTexts,
 } from "./src/hub/api";
+import { setMark, sync } from "./src/hub/sync";
 
 /**
  * Пульт Уклада — локальная страница для Кирилла (`npm run hub`, порт 5178).
  * Только дев-сервер: в сборку сайта и кабинета не входит. Данные карты лежат
  * не здесь (репозиторий открытый), а в закрытой папке `UKLAD_HUB_DATA`
  * (по умолчанию `../uklad-hub`): `map/nodes/<id>.json`, `map/links/<id>.json`,
- * `map/stages/<id>.json`, `map/checkpoints/<id>.json`, `map/meta.json`. При запуске обе папки
+ * `map/stages/<id>.json`, `map/tasks/<id>.json`, `map/checkpoints/<id>.json`, `map/meta.json`,
+ * отметки задач — `map/marks/<id>.json` (их пишет сам хаб, `src/hub/sync.ts`). При запуске обе папки
  * подтягивают свежий main, карта — ещё и раз в минуту, поэтому пульт всегда показывает то, что в GitHub.
  */
 
@@ -53,6 +55,8 @@ function readMap() {
   return {
     nodes: readDir(path.join(dir, "nodes")),
     links: readDir(path.join(dir, "links")),
+    tasks: readDir(path.join(dir, "tasks")),
+    marks: readDir(path.join(dir, "marks")),
     stages: readDir(path.join(dir, "stages")),
     checkpoints: readDir(path.join(dir, "checkpoints")),
     meta: fs.existsSync(metaFile) ? JSON.parse(fs.readFileSync(metaFile, "utf8")) : {},
@@ -121,6 +125,14 @@ async function recentPulls() {
   return pulls.list;
 }
 
+const parse = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+};
+
 let stale: string[] = [];
 
 function productVersion() {
@@ -144,12 +156,13 @@ function hubApi(): Plugin {
         .map((dir) => path.basename(dir));
       // Карту треды правят в uklad-hub на GitHub — подтягиваем её раз в минуту
       // в фоне, чтобы пульт не надо было перезапускать.
-      const tick = setInterval(() => {
-        execFile("git", ["pull", "--ff-only", "--quiet"], { cwd: DATA }, (err) => {
-          const name = path.basename(DATA);
-          stale = err ? [...new Set([...stale, name])] : stale.filter((s) => s !== name);
-        });
-      }, 60_000);
+      const name = path.basename(DATA);
+      const exchange = () =>
+        sync(DATA).then(
+          () => (stale = stale.filter((s) => s !== name)),
+          () => (stale = [...new Set([...stale, name])]),
+        );
+      const tick = setInterval(() => void exchange(), 60_000);
       server.httpServer?.on("close", () => clearInterval(tick));
       server.middlewares.use(async (req, res, next) => {
         const send = (body: unknown, code = 200) => {
@@ -158,6 +171,10 @@ function hubApi(): Plugin {
           res.end(JSON.stringify(body));
         };
         const url = new URL(req.url ?? "/", "http://localhost");
+        // Чужая открытая страница может послать POST вслепую — пускаем только сам пульт.
+        const own = ["http://localhost:5178", "http://127.0.0.1:5178"].includes(
+          req.headers.origin ?? "",
+        );
         const roots = { repo: ROOT, hub: DATA, mac: path.join(os.homedir(), ".claude/projects") };
         if (url.pathname === "/api/map") return send(readMap());
         if (url.pathname === "/api/schema") return send(readSchema(ROOT));
@@ -205,11 +222,16 @@ function hubApi(): Plugin {
             changed: minute(lastChange(path.join(DATA, "map"))),
           });
         }
+        if (req.url === "/api/mark" && req.method === "POST") {
+          if (!own) return send({ ok: false }, 403);
+          let body = "";
+          for await (const part of req) if ((body += part).length > 1000) break;
+          const ok = await setMark(DATA, parse(body)).catch(() => false);
+          if (ok) void exchange();
+          return send({ ok }, ok ? 200 : 400);
+        }
         if (req.url === "/api/terminal" && req.method === "POST") {
-          // Чужая открытая страница может послать POST вслепую — пускаем только сам пульт.
-          const origin = req.headers.origin ?? "";
-          if (!["http://localhost:5178", "http://127.0.0.1:5178"].includes(origin))
-            return send({ ok: false }, 403);
+          if (!own) return send({ ok: false }, 403);
           if (process.platform !== "darwin") return send({ ok: false }, 501);
           // Файл .command macOS открывает в Терминале и сразу запускает.
           execFile("open", ["-a", "Terminal", path.join(ROOT, "scripts/hub/terminal.command")]);

@@ -29,11 +29,14 @@ export function Docs({
   at,
   onGo,
   only,
+  skip = [],
 }: {
   at: string;
   onGo: (to: string) => void;
   /** Показать только документы, чей id начинается так (вкладка «Память»). */
   only?: string[];
+  /** Не показывать: у этих документов своя вкладка. */
+  skip?: string[];
 }) {
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [loaded, setLoaded] = useState<{ id: string; text: string } | null>(null);
@@ -54,7 +57,9 @@ export function Docs({
   if (!docs) return <p className="text-sm text-muted-foreground">Собираю документы…</p>;
   const s = q.trim().toLowerCase();
   const groups = new Map<string, Doc[]>();
-  const mine = docs.filter((d) => !only || only.some((o) => d.id.startsWith(o)));
+  const mine = docs.filter((d) =>
+    only ? only.some((o) => d.id.startsWith(o)) : !skip.some((o) => d.id.startsWith(o)),
+  );
   for (const d of mine.filter((d) => !s || `${d.title} ${d.id}`.toLowerCase().includes(s)))
     groups.set(d.group, [...(groups.get(d.group) ?? []), d]);
 

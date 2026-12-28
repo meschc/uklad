@@ -13,6 +13,8 @@ const map: HubMap = {
   ],
   links: [{ id: "l", from: "a2", to: "b", kind: "blocks" }],
   stages: [],
+  tasks: [],
+  marks: [],
   checkpoints: [],
   meta: {},
 };

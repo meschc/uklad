@@ -18,6 +18,10 @@ Postgres с RLS по компаниям), развёртывание — `deploy
 этого дня артефакт https://claude.ai/artifact/2m7ZxFcT6uFBWeNohwsaPF заморожен):
 `map/nodes/<id>.json`, `map/links/<id>.json`, `map/stages/<id>.json`,
 `map/checkpoints/<YYYY-MM-DD>-<тема>.json`, `map/meta.json`; id = имя файла.
+Что Кирилл делает руками — `map/tasks/<id>.json` (`title`, `note`, `order`,
+`stage`, `due`, `from`, `later`, `steps`: `id`, `title`, `d`, `href` / `doc`, `open`, `copy`);
+шаг пишем так, чтобы хватило без вопросов. Его отметки — `map/marks/`, их пишет
+только хаб: `id` шага после публикации не меняем, иначе отметка потеряется.
 Смотрит её Кирилл в Пульте (`npm run hub`, localhost:5178), пульт читает
 `../uklad-hub` рядом с этим репозиторием. Данные карты в открытый `uklad` не
 кладём. Списков задач и TODO-файлов рядом не заводим: живое — узлом на карте.
