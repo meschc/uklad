@@ -13,9 +13,10 @@ import {
   readSchema,
   readTexts,
 } from "./src/hub/api";
-import { readFacts } from "./src/hub/codeFacts";
+import { fieldNotes, readFacts } from "./src/hub/codeFacts";
 import { PROCESSES } from "./src/hub/flows";
 import { DATA as DOMAINS, NOT_A_STEP, VALUES } from "./src/hub/flows/values";
+import { TYPES as RECORD_TYPES } from "./src/hub/recordTypes";
 import { setMark, sync, update } from "./src/hub/sync";
 import { buildArchive } from "./src/hub/zip";
 
@@ -193,6 +194,14 @@ function hubApi(): Plugin {
           return send(
             readFacts(ROOT, PROCESSES, VALUES, Object.keys(DOMAINS), Object.keys(NOT_A_STEP)),
           );
+        if (url.pathname === "/api/demo") {
+          // Демо-склад собирает сам кабинет, поэтому модуль грузит Vite, а не конфиг.
+          const { demoSet } = await server.ssrLoadModule(path.join(ROOT, "src/hub/demoSet.ts"));
+          const fields = Object.fromEntries(
+            RECORD_TYPES.map((t) => [t.id, t.type ? fieldNotes(ROOT, t.type) : []]),
+          );
+          return send({ ...demoSet(), fields });
+        }
         if (url.pathname === "/api/texts") return send(await readTexts(ROOT));
         if (url.pathname === "/api/docs") return send(listDocs(roots));
         if (url.pathname === "/api/grep")

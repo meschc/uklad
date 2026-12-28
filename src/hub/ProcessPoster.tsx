@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Download, Minus, Plus, Undo2, type LucideIcon } from "lucide-react";
+import { Download, Undo2, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { readLocal, removeLocal, writeLocal } from "@/lib/safeStorage";
 import { cn } from "@/lib/utils";
@@ -17,8 +17,9 @@ import {
   type Route,
 } from "./processLayout";
 import { codeRow, fill, whoOf } from "./processText";
+import { Zoom } from "./ui";
 import { savePng } from "./savePng";
-import { dots, useCanvas } from "./useCanvas";
+import { dots, useCanvas, useDrag } from "./useCanvas";
 
 /**
  * Схема процесса на холсте во весь экран (Кирилл 28.12): холст и карточки
@@ -167,23 +168,7 @@ export function ProcessPoster(props: {
           </Button>
         )}
         <SaveButton onSave={() => savePng(svg.current!, `uklad-${p.id}`, bounds)} />
-        <Button size="icon-sm" variant="outline" aria-label="Уменьшить" onClick={() => zoomBy(0.8)}>
-          <Minus />
-        </Button>
-        <span className="w-10 text-center text-xs tabular-nums text-muted-foreground">
-          {Math.round(view.k * 100)}%
-        </span>
-        <Button
-          size="icon-sm"
-          variant="outline"
-          aria-label="Увеличить"
-          onClick={() => zoomBy(1.25)}
-        >
-          <Plus />
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => fitBox(framed)}>
-          Вместить
-        </Button>
+        <Zoom k={view.k} zoomBy={zoomBy} onFit={() => fitBox(framed)} />
       </div>
       <Legend process={p} />
     </div>
@@ -234,9 +219,7 @@ function StepCard(props: {
   onHover: (on: boolean) => void;
 }) {
   const { step, at, facts, foot, isSelected } = props;
-  // Откуда взяли карточку и насколько уже увели: сдвиг меньше 4 px — это клик.
-  const grab = useRef<{ x: number; y: number; at: Point; far: boolean } | null>(null);
-  const wasMoved = useRef(false);
+  const drag = useDrag({ at, zoom: props.zoom, onMove: props.onMove, onDrop: props.onDrop });
   const tone = step.tone ? TONE[step.tone] : "primary";
   const isStale = foot[0] === "Схема устарела";
   const rows: [string, string][] = [["Кто", whoOf(step, facts)], ...step.rows];
@@ -255,29 +238,9 @@ function StepCard(props: {
       className="group cursor-pointer outline-none"
       onPointerEnter={() => props.onHover(true)}
       onPointerLeave={() => props.onHover(false)}
-      onPointerDown={(e) => {
-        if (e.button !== 0) return;
-        grab.current = { x: e.clientX, y: e.clientY, at, far: false };
-        wasMoved.current = false;
-        e.currentTarget.setPointerCapture(e.pointerId);
-      }}
-      onPointerMove={(e) => {
-        const g = grab.current;
-        if (!g) return;
-        const [dx, dy] = [e.clientX - g.x, e.clientY - g.y];
-        if (!g.far && Math.hypot(dx, dy) < 4) return;
-        g.far = true;
-        const snap = (n: number) => Math.round(n / 8) * 8;
-        props.onMove([snap(g.at[0] + dx / props.zoom), snap(g.at[1] + dy / props.zoom)]);
-      }}
-      onPointerUp={() => {
-        wasMoved.current = !!grab.current?.far;
-        grab.current = null;
-        if (wasMoved.current) props.onDrop();
-      }}
-      onPointerCancel={() => (grab.current = null)}
+      {...drag.handlers}
       onClick={() => {
-        if (!wasMoved.current) props.onOpen();
+        if (drag.isClick()) props.onOpen();
       }}
       onKeyDown={(e) => {
         if (e.key !== "Enter" && e.key !== " ") return;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as Press } from "react";
 
 const ZMIN = 0.2;
 const ZMAX = 2.2;
@@ -58,6 +58,25 @@ export function useCanvas() {
     });
   }, []);
 
+  /** Сдвинуть холст ровно настолько, чтобы прямоугольник стал виден. */
+  const bring = useCallback((b: { x: number; y: number; w: number; h: number }) => {
+    const el = box.current;
+    if (!el) return;
+    setView((v) => {
+      const into = (from: number, size: number, room: number, now: number) => {
+        const [a, z] = [now + from * v.k, now + (from + size) * v.k];
+        // Не влезает целиком — важнее начало.
+        if (z > room - 24) now -= Math.min(z - room + 24, a - 24);
+        return a < 24 ? now + 24 - a : now;
+      };
+      return {
+        ...v,
+        x: into(b.x, b.w, el.clientWidth, v.x),
+        y: into(b.y, b.h, el.clientHeight - 48, v.y),
+      };
+    });
+  }, []);
+
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -90,6 +109,8 @@ export function useCanvas() {
       moved = 0;
     };
     const wheel = (e: WheelEvent) => {
+      // Список внутри карточки листается сам.
+      if (!e.ctrlKey && !e.metaKey && (e.target as Element).closest("[data-scroll]")) return;
       e.preventDefault();
       if (!e.ctrlKey && !e.metaKey) return shift(-e.deltaX, -e.deltaY);
       const r = el.getBoundingClientRect();
@@ -112,7 +133,7 @@ export function useCanvas() {
     };
   }, [shift, zoomAt]);
 
-  return { box, view, grabbing, zoomBy, shift, fit, fitBox, reveal };
+  return { box, view, grabbing, zoomBy, shift, fit, fitBox, reveal, bring };
 }
 
 /** Точки на фоне: знак, что холст двигается. Едут и растут вместе с ним. */
@@ -121,3 +142,45 @@ export const dots = ({ x, y, k }: View) => ({
   backgroundSize: `${24 * k}px ${24 * k}px`,
   backgroundPosition: `${x}px ${y}px`,
 });
+
+/**
+ * Карточку на холсте тянут мышью. Сдвиг меньше 4 px — это клик: тогда
+ * `isClick()` отвечает «да».
+ */
+export function useDrag(o: {
+  at: [number, number];
+  zoom: number;
+  onMove: (to: [number, number]) => void;
+  onDrop?: () => void;
+}) {
+  const grab = useRef<{ x: number; y: number; at: [number, number]; far: boolean } | null>(null);
+  const wasMoved = useRef(false);
+  const snap = (n: number) => Math.round(n / 8) * 8;
+  return {
+    isClick: () => !wasMoved.current,
+    handlers: {
+      onPointerDown: (e: Press<Element>) => {
+        if (e.button !== 0) return;
+        grab.current = { x: e.clientX, y: e.clientY, at: o.at, far: false };
+        wasMoved.current = false;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      },
+      onPointerMove: (e: Press<Element>) => {
+        const g = grab.current;
+        if (!g) return;
+        const [dx, dy] = [e.clientX - g.x, e.clientY - g.y];
+        if (!g.far && Math.hypot(dx, dy) < 4) return;
+        g.far = true;
+        o.onMove([snap(g.at[0] + dx / o.zoom), snap(g.at[1] + dy / o.zoom)]);
+      },
+      onPointerUp: () => {
+        wasMoved.current = !!grab.current?.far;
+        grab.current = null;
+        if (wasMoved.current) o.onDrop?.();
+      },
+      onPointerCancel: () => {
+        grab.current = null;
+      },
+    },
+  };
+}
