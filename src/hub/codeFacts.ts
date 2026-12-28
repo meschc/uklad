@@ -430,3 +430,15 @@ export function readFacts(
     ),
   };
 }
+
+export type FieldNote = { name: string; note: string };
+/** Поля записи из её описания в коде: имя и первая фраза комментария. */
+export function fieldNotes(root: string, ref: string): FieldNote[] {
+  const [file, name] = ref.split("#");
+  const src = parse(root, file);
+  const node = src?.fns.get(name)?.body;
+  if (!src || !node || !ts.isInterfaceDeclaration(node)) return [];
+  return node.members.flatMap((m) =>
+    m.name ? [{ name: m.name.getText(), note: noteOf(m, src.text) }] : [],
+  );
+}

@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Flag, Minus, Plus } from "lucide-react";
+import { ExternalLink, Flag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
+import { Zoom } from "./ui";
 import { STATUS_WORD, type HubMap, type NodeStatus } from "./data";
 import { LaunchTag } from "./LaunchTag";
 import { Dot } from "./NodeCard";
@@ -328,28 +329,7 @@ export function MapNodes({
           <Button size="sm" variant="outline" onClick={() => glide(new Set())}>
             Свернуть
           </Button>
-          <Button
-            size="icon-sm"
-            variant="outline"
-            aria-label="Уменьшить"
-            onClick={() => zoomBy(0.8)}
-          >
-            <Minus />
-          </Button>
-          <span className="w-10 text-center text-xs tabular-nums text-muted-foreground">
-            {Math.round(view.k * 100)}%
-          </span>
-          <Button
-            size="icon-sm"
-            variant="outline"
-            aria-label="Увеличить"
-            onClick={() => zoomBy(1.25)}
-          >
-            <Plus />
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => fit(lay)}>
-            Вместить
-          </Button>
+          <Zoom k={view.k} zoomBy={zoomBy} onFit={() => fit(lay)} />
         </div>
       </div>
     </section>

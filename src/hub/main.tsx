@@ -10,6 +10,7 @@ import {
   Network,
   ListChecks,
   Target,
+  Waypoints,
   Workflow,
   X,
 } from "lucide-react";
@@ -21,6 +22,8 @@ import { Segmented } from "@/components/ui/segmented";
 import { Goals } from "./Goals";
 import { Home } from "./Home";
 import { isFlow } from "./flows";
+import { Records } from "./Records";
+import { TYPES } from "./recordTypes";
 import { Processes } from "./Processes";
 import { Tasks } from "./Tasks";
 import { MapBoard } from "./MapBoard";
@@ -50,6 +53,7 @@ type Tab =
   | "board"
   | "nodes"
   | "processes"
+  | "data"
   | "docs"
   | "memory"
   | "trash"
@@ -71,6 +75,7 @@ const GROUPS: NavGroup<Tab>[] = [
       { value: "board", label: "Доска", icon: Columns3 },
       { value: "nodes", label: "Карта", icon: Network },
       { value: "processes", label: "Процессы", icon: Workflow },
+      { value: "data", label: "Данные", icon: Waypoints },
     ],
   },
   {
@@ -149,7 +154,8 @@ function Hub() {
   const isPanel = PANEL_TABS.includes(tab) && node !== "root";
   const openTask = (id: string) => nav("tasks", id);
   /** Схема занимает весь экран: ни полей, ни заголовка вкладки. */
-  const isWide = tab === "processes" && isFlow(node);
+  const isWide =
+    (tab === "processes" && isFlow(node)) || (tab === "data" && TYPES.some((t) => t.id === node));
   const openDoc = (id: string) => nav("docs", id);
 
   return (
@@ -190,6 +196,14 @@ function Hub() {
             at={node}
             onGo={(n) => nav("processes", n)}
             onTable={(t) => nav("tables", t)}
+          />
+        )}
+        {tab === "data" && (
+          <Records
+            at={node}
+            onGo={(n) => nav("data", n)}
+            onTable={(t) => nav("tables", t)}
+            onStep={(s) => nav("processes", s)}
           />
         )}
         {map && tab === "nodes" && <MapNodes map={map} selected={node} onOpen={peek} />}
@@ -251,6 +265,7 @@ const HINTS: Record<Tab, string> = {
   board: "Узлы по статусам, как публичная дорожная карта.",
   nodes: "Весь продукт одной схемой: слева разработка, справа смысл.",
   processes: "Как всё устроено на самом деле: связи, права и сроки читаются из кода.",
+  data: "Пройди по связям демо-склада: сотрудник, журнал, товар, тара и дальше.",
   docs: "Документы из репозитория и закрытой папки хаба.",
   memory: "Копия памяти проекта, только чтение.",
   trash: "Устаревшее, у каждого написано, почему убрано.",

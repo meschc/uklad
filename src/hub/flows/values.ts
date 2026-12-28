@@ -38,6 +38,7 @@ export const DATA: Record<string, string> = {
 /** Таблицы базы по-русски. Новая таблица на схеме — строка здесь (тест). */
 export const TABLES: Record<string, string> = {
   "auth.chat_notified": "отправленные напоминания",
+  "auth.sessions": "входы",
   "auth.telegram_codes": "коды Телеграма",
   "auth.telegram_links": "связь с Телеграмом",
   "uklad.contracts": "договоры",
@@ -58,6 +59,12 @@ export const TABLES: Record<string, string> = {
   "auth.login_failures": "неудачные входы",
   "auth.org_erasures": "очередь стирания",
   "uklad.audit_events": "журнал действий",
+  "uklad.cabinet_slots": "оглавление кабинета",
+  "uklad.permissions": "права",
+  "uklad.reservations": "брони",
+  "uklad.stock": "остатки",
+  "uklad.stock_log": "журнал остатков",
+  "uklad.stock_moves": "движения товара",
   "uklad.cabinet_records": "работа склада",
   "uklad.cabinet_snapshots": "кабинет",
   "uklad.connector_accounts": "подключения",

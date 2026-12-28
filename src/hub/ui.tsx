@@ -1,4 +1,5 @@
-import { ChevronRight, Folder } from "lucide-react";
+import { ChevronRight, Folder, Minus, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 
@@ -55,6 +56,36 @@ export function FolderTile(props: {
         <span className="text-sm tabular-nums text-muted-foreground">{props.count}</span>
       )}
     </button>
+  );
+}
+
+/** Масштаб холста: одинаковый на «Карте», «Процессах» и «Данных». */
+export function Zoom(props: { k: number; zoomBy: (f: number) => void; onFit: () => void }) {
+  return (
+    <>
+      <Button
+        size="icon-sm"
+        variant="outline"
+        aria-label="Уменьшить"
+        onClick={() => props.zoomBy(0.8)}
+      >
+        <Minus />
+      </Button>
+      <span className="w-10 text-center text-xs tabular-nums text-muted-foreground">
+        {Math.round(props.k * 100)}%
+      </span>
+      <Button
+        size="icon-sm"
+        variant="outline"
+        aria-label="Увеличить"
+        onClick={() => props.zoomBy(1.25)}
+      >
+        <Plus />
+      </Button>
+      <Button size="sm" variant="outline" onClick={props.onFit}>
+        Вместить
+      </Button>
+    </>
   );
 }
 

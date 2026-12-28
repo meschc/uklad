@@ -122,6 +122,12 @@ export type { Doc, Table, TextRow } from "./api";
 export const loadSchema = () => getJson<import("./api").Table[]>("/api/schema");
 export const loadTexts = () => getJson<import("./api").TextRow[]>("/api/texts");
 export const loadFacts = () => getJson<import("./codeFacts").CodeFacts>("/api/processes");
+export type DemoData = {
+  sets: import("./recordGraph").RecordSet;
+  /** Что хранится у каждого вида записей: поле и пояснение из кода. */
+  fields: Record<string, import("./codeFacts").FieldNote[]>;
+};
+export const loadDemo = () => getJson<DemoData>("/api/demo");
 export const grepDocs = (q: string) =>
   getJson<import("./api").Doc[]>(`/api/grep?q=${encodeURIComponent(q)}`);
 /** Ссылка на тред по id сессии (`session_…`) или уже готовая ссылка. */
