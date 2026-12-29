@@ -236,7 +236,14 @@ function JournalFeed({ tabs }: { tabs: ReactNode }) {
           aria-label={t("journal.filter.moment")}
           className="h-8"
         />
-        {day && <TimeInput value={time} onChange={setTime} ariaLabel={t("journal.filter.time")} />}
+        {day && (
+          <TimeInput
+            value={time}
+            onChange={setTime}
+            invalidText={t("time.invalid")}
+            ariaLabel={t("journal.filter.time")}
+          />
+        )}
         <Segmented
           value={errors}
           onChange={setErrors}

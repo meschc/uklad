@@ -47,7 +47,7 @@ export function BreakPolicyCard() {
     />
   );
   const time = (value: number, onSet: (min: number) => void) => (
-    <TimeInput value={value} onChange={onSet} />
+    <TimeInput value={value} onChange={onSet} invalidText={t("time.invalid")} />
   );
   const row = "flex flex-wrap items-center gap-2 text-sm";
 

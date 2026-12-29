@@ -5,7 +5,7 @@ import { TimeInput } from "../time-input";
 
 function setup(value = 9 * 60) {
   const onChange = vi.fn();
-  render(<TimeInput value={value} onChange={onChange} ariaLabel="Время" />);
+  render(<TimeInput value={value} onChange={onChange} invalidText="Не время" ariaLabel="Время" />);
   return { onChange, input: screen.getByLabelText("Время") as HTMLInputElement };
 }
 

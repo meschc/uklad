@@ -35,9 +35,12 @@ describe("CSP", () => {
     expect(header?.[2]).toMatch(/frame-src [^;]*blob:/);
   });
 
-  it.each(["index.html", "app/index.html"])("встроенные скрипты %s разрешены хэшем", (f) => {
-    const hashes = inlineHashes(read(f));
-    expect(hashes.length).toBeGreaterThan(0);
-    for (const h of hashes) expect(scriptSrc, `добавьте ${h} в Caddyfile`).toContain(h);
-  });
+  it.each(["index.html", "app/index.html", "ds/index.html"])(
+    "встроенные скрипты %s разрешены хэшем",
+    (f) => {
+      const hashes = inlineHashes(read(f));
+      expect(hashes.length).toBeGreaterThan(0);
+      for (const h of hashes) expect(scriptSrc, `добавьте ${h} в Caddyfile`).toContain(h);
+    },
+  );
 });

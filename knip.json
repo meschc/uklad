@@ -3,6 +3,7 @@
   "entry": [
     "index.html",
     "app/index.html",
+    "ds/index.html",
     "src/site/entry-server.tsx",
     "scripts/*.mjs",
     "src/lib/billing.ts",
