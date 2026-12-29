@@ -7,11 +7,10 @@ import { Button } from "@/components/ui/button";
  * Тексты сайта и кабинета — папками: лист → раздел → подраздел → строки.
  * Источник — тот же сборщик, что у таблицы текстов (`scripts/texts`), так что
  * новая строка в словаре появляется сама. Править — в редакторе текстов
- * (`npm run texts:edit`, localhost:5177): он пишет в код и отправляет PR.
+ * (localhost:5177, кнопка поднимает его сама): он пишет в код и отправляет PR.
  */
 
 const SEP = "›";
-const EDITOR = "http://localhost:5177";
 
 /** Путь строки: лист и части раздела («Общее · Навигация / верх» → три папки). */
 const partsOf = (r: TextRow) => [r.sheet, ...r.section.split(/ · | \/ /).map((s) => s.trim())];
@@ -52,7 +51,7 @@ export function Texts({ at, onGo }: { at: string; onGo: (to: string) => void }) 
         <span className="ml-auto text-xs text-muted-foreground">{rows.length} строк</span>
         <SearchBox value={q} onChange={setQ} placeholder="Текст по-русски или по-английски" />
         <Button asChild variant="secondary">
-          <a href={EDITOR} target="_blank" rel="noreferrer" title="Сначала npm run texts:edit">
+          <a href="/open/texts" target="_blank" rel="noreferrer">
             Править тексты
           </a>
         </Button>

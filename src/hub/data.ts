@@ -100,7 +100,7 @@ export type HubStatus = {
   version: string;
   commit: { sha: string; subject: string; date: string } | null;
   pulls: { number: number; title: string; merged: boolean; url: string; at: string }[];
-  links: { title: string; url: string }[];
+  links: { title: string; url: string; hint?: string }[];
   dataDir: string;
   /** Когда последний раз менялись файлы карты, до минуты. */
   changed: string;
@@ -147,6 +147,8 @@ export const updateHub = async () => {
     return { ok: true, text: "Хаб обновился и перезапускается" };
   }
 };
+/** Локальные адреса, которые хаб сначала поднимает сам (`src/hub/open.ts`). */
+export const openable = (url: string) => url.replace(/^http:\/\/localhost:8081\/?$/, "/open/admin");
 export const openTerminal = () => fetch("/api/terminal", { method: "POST" });
 
 /** Колонки — те же, что на /roadmap сайта: статус узла → колонка доски. */

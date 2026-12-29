@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Check, ChevronLeft, Copy, ExternalLink, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { markStep, type HubMap, type Task } from "./data";
+import { markStep, openable, type HubMap, type Task } from "./data";
 import { daysLeft, doneSteps, dueWord, isDone, openTasks, waits } from "./taskRules";
 
 /**
@@ -184,7 +184,7 @@ function TaskPage({ map, task, onBack }: { map: HubMap; task: Task; onBack: () =
                   {(s.href || s.doc) && (
                     <Button asChild size="sm" variant="outline" className="mt-3">
                       {s.href ? (
-                        <a href={s.href} target="_blank" rel="noreferrer">
+                        <a href={openable(s.href)} target="_blank" rel="noreferrer">
                           <ExternalLink /> {s.open ?? "Открыть"}
                         </a>
                       ) : (
