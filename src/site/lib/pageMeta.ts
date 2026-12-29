@@ -43,6 +43,7 @@ const TITLES: Record<Page, Copy> = {
   pricing: c("Тарифы — Уклад", "Pricing — Uklad"),
   contacts: c("Контакты — Уклад", "Contacts — Uklad"),
   roadmap: c("Дорожная карта — Уклад", "Roadmap — Uklad"),
+  ds: c("Дизайн-система — Уклад", "Design system — Uklad"),
   notfound: c("Страница не найдена — Уклад", "Page not found — Uklad"),
 };
 
@@ -90,6 +91,10 @@ const DESCRIPTIONS: Record<Page, Copy> = {
     "Что в Укладе уже работает, что пишется сейчас и что запланировано: план склада, смена, обмен с площадками. Журнал выпусков.",
     "What already works in Uklad, what is being written now and what is planned: the floor plan, the shift, marketplace exchange. Plus a changelog.",
   ),
+  ds: c(
+    "Дизайн-система Уклада: цвета, шрифт, кнопки, поля и таблица — те же, что в кабинете.",
+    "Uklad's design system: colours, type, buttons, fields and the table, the same as in the cabinet.",
+  ),
   notfound: c(
     "Страница не найдена. Всё, что есть на витрине, собрано в шапке и в подвале сайта.",
     "Page not found. Everything the site has is in the header and the footer.",
@@ -125,7 +130,8 @@ export function pageMeta(route: Route, lang: SiteLang): PageMeta {
   const page: Page = missing ? "notfound" : route.page;
   // Предпросмотр карточки из кабинета — личная страница склада, не для поиска.
   const preview = route.page === "warehouse" && route.id === "preview";
-  const noindex = page === "notfound" || preview;
+  // Дизайн-система — справочник для своих: открыта по ссылке, но не для поиска.
+  const noindex = page === "notfound" || preview || page === "ds";
   const path = noindex ? "" : routePath(route);
 
   return {

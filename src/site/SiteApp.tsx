@@ -11,6 +11,7 @@ import { SellersPage } from "./SellersPage";
 import { WarehousesPage } from "./WarehousesPage";
 import { LegalScreen } from "./components/legal/LegalScreen";
 import { NotFoundScreen } from "./components/NotFoundScreen";
+import { DsScreen } from "./components/ds/DsScreen";
 import { consumePendingAnchor, useRoute, type Page } from "./lib/route";
 import { SiteBar } from "./components/frame/SiteNav";
 import { WarehousesFooter } from "./components/warehouses/WarehousesFooter";
@@ -30,6 +31,7 @@ const NEW_STYLE = new Set<Page>([
   "pricing",
   "legal",
   "contacts",
+  "ds",
 ]);
 
 const T = {
@@ -121,6 +123,7 @@ export function SiteApp() {
             {route.page === "pricing" && <PricingScreen />}
             {route.page === "legal" && <LegalScreen slug={route.id} />}
             {route.page === "contacts" && <ContactsScreen />}
+            {route.page === "ds" && <DsScreen />}
             {route.page === "notfound" && (
               <NotFoundScreen caption={t(T.notFoundCaption)} title={t(T.notFoundTitle)}>
                 {t(T.notFoundBody)}

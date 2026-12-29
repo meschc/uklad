@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { LEGAL_DOCS } from "../../data/legal";
 import { WAREHOUSES } from "../../data/warehouses";
 import { pageMeta } from "../pageMeta";
-import { ALL_SITE_ROUTES, buildSitemap, SITE_ROUTES } from "../routes";
-import { isPagePaused, MARKET_PAUSED, visibleRoute } from "../route";
+import { ALL_SITE_ROUTES, buildSitemap, PRERENDER_ROUTES, SITE_ROUTES } from "../routes";
+import { isPagePaused, MARKET_PAUSED, parsePath, visibleRoute } from "../route";
 
 /**
  * Шапка документа и список адресов.
@@ -90,6 +90,13 @@ describe("Список адресов", () => {
     for (const route of SITE_ROUTES) {
       expect(pageMeta(route, "ru").noindex).toBe(false);
     }
+  });
+
+  it("дизайн-система лежит файлом, но закрыта от поиска и не в карте сайта", () => {
+    expect(PRERENDER_ROUTES.some((r) => r.page === "ds")).toBe(true);
+    expect(SITE_ROUTES.some((r) => r.page === "ds")).toBe(false);
+    expect(pageMeta({ page: "ds" }, "ru").noindex).toBe(true);
+    expect(parsePath("/ds/").page).toBe("ds");
   });
 });
 
