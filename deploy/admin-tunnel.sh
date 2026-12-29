@@ -33,6 +33,24 @@ alive() {
   [[ "${page}" == *'action="/login"'* ]]
 }
 
+# VPN на Mac пропускает сайты, но глушит SSH: сервер молчит, пока ssh не сдастся.
+# Маршрут к серверу ушёл в VPN — ищем обычную сеть, где сервер здоровается, и
+# печатаем её имя. Шифрование и проверка ключа сервера остаются за ssh.
+direct_net() {
+  local cfg addr port net hello
+  [ "$(uname)" = "Darwin" ] || return 1
+  cfg="$(ssh -G "$1" 2>/dev/null)" || return 1
+  addr="$(awk '$1 == "hostname" { print $2 }' <<<"${cfg}")"
+  port="$(awk '$1 == "port" { print $2 }' <<<"${cfg}")"
+  [[ "$(route -n get "${addr}" 2>/dev/null)" == *"interface: utun"* ]] || return 1
+  for net in en0 en1 en2 en3 en4 en5; do
+    ipconfig getifaddr "${net}" >/dev/null 2>&1 || continue
+    hello="$(nc -b "${net}" -w 4 "${addr}" "${port}" </dev/null 2>/dev/null | tr -d '\0')" || true
+    [[ "${hello}" == SSH-* ]] && echo "${net}" && return 0
+  done
+  return 1
+}
+
 HOST="${1:-uklad}"
 if alive; then
   echo "Туннель уже открыт."
@@ -42,7 +60,8 @@ else
   # -f -N: уйти в фон после входа, без команды на сервере.
   # ExitOnForwardFailure: не делать вид, что всё хорошо, если порт не пробросился.
   # BatchMode: из хаба спросить пароль негде, лучше сразу сказать, что ключ не подошёл.
-  ssh -f -N ${QUIET:+-o BatchMode=yes} -o ConnectTimeout=10 -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L "${FORWARD}" "${HOST}"
+  NET="$(direct_net "${HOST}")" || NET=""
+  ssh -f -N ${NET:+-o "ProxyCommand=nc -b ${NET} %h %p"} ${QUIET:+-o BatchMode=yes} -o ConnectTimeout=10 -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L "${FORWARD}" "${HOST}"
   alive || { echo "Туннель открыт, но админка не отвечает." >&2; exit 1; }
   echo "Туннель к ${HOST} открыт. Закрыть: $0 --close"
 fi

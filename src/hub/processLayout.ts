@@ -6,6 +6,8 @@ export const CARD = { w: 304, h: 268 };
 const GAP = { x: 72, y: 104 };
 /** Полоса обхода идёт вплотную над карточками, обычная — посередине промежутка. */
 const OVER = 28;
+/** Ходы назад — под карточками: у каждой глубины своя полоса. */
+const UNDER = { 1: 26, 2: 58, 3: 90 };
 export type Point = [number, number];
 export type Places = Record<string, Point>;
 
@@ -15,7 +17,7 @@ export const placesOf = (p: Process, moved: Places = {}): Places =>
   Object.fromEntries(p.steps.map((s) => [s.id, moved[s.id] ?? place(s.at)]));
 
 export type Box = { x: number; y: number; w: number; h: number };
-export function boundsOf(at: Places, pad = 60): Box {
+export function boundsOf(at: Places, pad = 60, under = 0): Box {
   const xs = Object.values(at).map((p) => p[0]);
   const ys = Object.values(at).map((p) => p[1]);
   const [x, y] = [Math.min(...xs), Math.min(...ys)];
@@ -23,9 +25,13 @@ export function boundsOf(at: Places, pad = 60): Box {
     x: x - pad,
     y: y - pad,
     w: Math.max(...xs) - x + CARD.w + pad * 2,
-    h: Math.max(...ys) - y + CARD.h + pad * 2,
+    h: Math.max(...ys) - y + CARD.h + pad * 2 + under,
   };
 }
+
+/** Сколько места снизу занимают ходы назад: иначе «Картинкой» их обрежет. */
+export const underOf = (p: Process) =>
+  Math.max(0, ...p.links.map((l) => (l.under ? UNDER[l.under] - 26 : 0)));
 
 export type Route = { link: Link; points: Point[]; tag: Point };
 
@@ -49,6 +55,7 @@ type Side = "left" | "right" | "top" | "bottom";
 /** С какой стороны линия выходит и куда входит: рядом — сбоку, выше и ниже — через край. */
 function sidesOf(link: Link, a: Point, b: Point): [Side, Side] {
   if (link.over) return ["top", "top"];
+  if (link.under) return ["bottom", "bottom"];
   if (Math.abs(b[1] - a[1]) < CARD.h + 40)
     return b[0] >= a[0] ? ["right", "left"] : ["left", "right"];
   return b[1] > a[1] ? ["bottom", "top"] : ["top", "bottom"];
@@ -77,7 +84,9 @@ export function routesOf(p: Process, at: Places): Route[] {
     const flat = side === "top" || side === "bottom";
     const axis = flat ? 0 : 1;
     const all = [...ends.get(`${id} ${side}`)!].sort((m, n) => m.other[axis] - n.other[axis]);
-    const shift = (all.findIndex((e) => e.link === link) - (all.length - 1) / 2) * (flat ? 88 : 48);
+    // Пять линий с одной стороны тоже выходят из карточки, а не из пустоты рядом.
+    const gap = Math.min(flat ? 88 : 48, (flat ? CARD.w - 64 : CARD.h - 64) / all.length);
+    const shift = (all.findIndex((e) => e.link === link) - (all.length - 1) / 2) * gap;
     if (flat) return [x + CARD.w / 2 + shift, side === "top" ? y : y + CARD.h];
     return [side === "left" ? x : x + CARD.w, y + CARD.h / 2 + shift];
   };
@@ -87,6 +96,10 @@ export function routesOf(p: Process, at: Places): Route[] {
     const b = port(link.to, into, link);
     if (link.over) {
       const y = Math.min(a[1], b[1]) - OVER;
+      return { link, points: [a, [a[0], y], [b[0], y], b], tag: [(a[0] + b[0]) / 2, y] };
+    }
+    if (link.under) {
+      const y = Math.max(a[1], b[1]) + UNDER[link.under];
       return { link, points: [a, [a[0], y], [b[0], y], b], tag: [(a[0] + b[0]) / 2, y] };
     }
     if (out === "left" || out === "right") {

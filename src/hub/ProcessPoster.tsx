@@ -12,6 +12,7 @@ import {
   placesOf,
   rounded,
   routesOf,
+  underOf,
   type Places,
   type Point,
   type Route,
@@ -34,6 +35,7 @@ const LINE = {
   fast: "success",
   main: "primary",
   todo: "warning",
+  back: "muted-foreground",
 } as const;
 const TONE = { bad: "destructive", end: "foreground", todo: "warning" } as const;
 const RESULT = "Товар теперь";
@@ -74,7 +76,7 @@ export function ProcessPoster(props: {
   const [top, setTop] = useState("");
   const at = placesOf(p, moved);
   const routes = routesOf(p, at);
-  const bounds = boundsOf(at);
+  const bounds = boundsOf(at, undefined, underOf(p));
   const framed = { ...bounds, y: bounds.y - BAR / 2, h: bounds.h + BAR };
   const steps = [...p.steps].sort((a, b) => Number(a.id === top) - Number(b.id === top));
   const focus = hot || selected;
@@ -97,7 +99,7 @@ export function ProcessPoster(props: {
   const reset = () => {
     setMoved({});
     removeLocal(keyOf(p.id));
-    fitBox(boundsOf(placesOf(p)), READABLE);
+    fitBox(boundsOf(placesOf(p), undefined, underOf(p)), READABLE);
   };
 
   return (
@@ -180,6 +182,7 @@ const colorOf = (r: Route) => c(LINE[r.link.kind ?? "main"]);
 const KINDS = [
   ["main", "основной путь"],
   ["fast", "можно пропустить"],
+  ["back", "товар едет назад"],
   ["bad", "что-то не так"],
   ["todo", "ещё не сделано"],
 ] as const;

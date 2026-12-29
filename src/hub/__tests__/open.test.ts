@@ -48,6 +48,27 @@ describe("кнопка «Админка»", () => {
     expect(calls().match(/^ssh /gm)).toHaveLength(1);
   });
 
+  it("VPN глушит SSH — идёт через обычную сеть, а без VPN не трогает её", async () => {
+    fake(
+      "ssh",
+      `if [ "$1" = -G ]; then echo "hostname 192.0.2.9"; echo "port 22"; exit; fi
+echo "ssh $*" >> "${tmp}/calls"; touch "${tmp}/up"`,
+    );
+    fake("uname", "echo Darwin");
+    fake("ipconfig", '[ "$2" = en0 ]');
+    fake("nc", "echo SSH-2.0-OpenSSH");
+    fake("route", 'echo "  interface: utun7"');
+    await openLocal(repo, "admin");
+    expect(calls()).toContain("ProxyCommand=nc -b en0 %h %p");
+
+    fs.rmSync(path.join(tmp, "up"));
+    fs.rmSync(path.join(tmp, "calls"));
+    fake("route", 'echo "  interface: en0"');
+    await openLocal(repo, "admin");
+    expect(calls()).toContain("ssh -f -N");
+    expect(calls()).not.toContain("ProxyCommand");
+  });
+
   it("отказ говорит, что делать", async () => {
     fake("ssh", 'echo "ssh: connect to host 1.2.3.4 port 22: Operation timed out" >&2; exit 255');
     expect(await openLocal(repo, "admin")).toEqual({
