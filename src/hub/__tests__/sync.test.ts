@@ -5,6 +5,11 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setMark, sync, update } from "../sync";
 
+// Хук pre-push запускает тесты с GIT_DIR и другими GIT_* настоящего
+// репозитория: без чистки и тест, и sync.ts работали бы с ним, а не со своей
+// временной папкой (29.12).
+for (const key of Object.keys(process.env)) if (key.startsWith("GIT_")) delete process.env[key];
+
 let tmp = "";
 const at = (...p: string[]) => path.join(tmp, ...p);
 const git = (cwd: string, ...args: string[]) =>
