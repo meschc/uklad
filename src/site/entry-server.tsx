@@ -56,7 +56,7 @@ export function render(route: Route, lang: SiteLang): Rendered {
   };
 }
 
-export { SITE_ROUTES, PRERENDER_ROUTES, buildSitemap } from "./lib/routes";
+export { SITE_ROUTES, buildSitemap } from "./lib/routes";
 export { translateNoscript } from "./lib/noscript";
 export { LANGS } from "./lib/lang";
 export { SITE_ORIGIN } from "./data/org";

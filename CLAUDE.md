@@ -79,7 +79,7 @@ React 18 + TypeScript + Vite 6 · Zustand 4 (`persist`) · Tailwind + shadcn/ui 
 - `npm run dev` — порт 5174, витрина на `/`, кабинет на `/app/`.
 - `npm run check` — всё, что CI гоняет до сборки: формат, линтер, типы,
   мёртвый код (`deadcode`, knip), дубли (`dupes`, jscpd), тесты.
-- `npm run build` (обе половины + предрендер: «30 страниц, карта сайта на 14
+- `npm run build` (обе половины + предрендер: «28 страниц, карта сайта на 14
   адресов»), `npm run build:app` (кабинет один, корень `/`).
 - `npm test` (Vitest), `npm run test:e2e` (Playwright, демо), кабинет с
   сервером в браузере — `npm run test:e2e:server` (роли и изоляция, нужен

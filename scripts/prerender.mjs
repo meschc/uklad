@@ -34,15 +34,9 @@ const SITE_HIDDEN = true;
 const DIST = "dist";
 const SSR_ENTRY = pathToFileURL(join(process.cwd(), "dist-ssr/entry-server.js")).href;
 
-const {
-  render,
-  SITE_ROUTES,
-  PRERENDER_ROUTES,
-  LANGS,
-  buildSitemap,
-  SITE_ORIGIN,
-  translateNoscript,
-} = await import(SSR_ENTRY);
+const { render, SITE_ROUTES, LANGS, buildSitemap, SITE_ORIGIN, translateNoscript } = await import(
+  SSR_ENTRY
+);
 
 /** Шаблон — та же страница, что собрал Vite: с хэшами файлов и всей шапкой. */
 const template = readFileSync(join(DIST, "index.html"), "utf8");
@@ -132,7 +126,7 @@ function write(name, html) {
 }
 
 let written = 0;
-for (const route of PRERENDER_ROUTES) {
+for (const route of SITE_ROUTES) {
   for (const lang of LANGS) {
     const rendered = render(route, lang);
     write(rendered.file, page(rendered, lang));

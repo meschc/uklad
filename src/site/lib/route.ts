@@ -37,8 +37,6 @@ export type Page =
   | "pricing"
   | "contacts"
   | "roadmap"
-  // Дизайн-система (Кирилл 29.12) — справочник для своих, в поиск не идёт.
-  | "ds"
   | "notfound";
 
 export interface Route {
@@ -61,7 +59,6 @@ const PAGES: Record<string, Page> = {
   pricing: "pricing",
   contacts: "contacts",
   roadmap: "roadmap",
-  ds: "ds",
 };
 
 /**

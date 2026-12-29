@@ -35,17 +35,6 @@ export const ALL_SITE_ROUTES: readonly Route[] = [
 export const SITE_ROUTES: readonly Route[] = ALL_SITE_ROUTES.filter((r) => !isPagePaused(r.page));
 
 /**
- * Страницы, которые лежат файлом, но в поиск и карту сайта не идут:
- * дизайн-система /ds (Кирилл 29.12) — справочник для своих, открывается по
- * прямой ссылке. Предрендер обходит их вместе с SITE_ROUTES, у каждой
- * `noindex` из `pageMeta`.
- */
-const HIDDEN_ROUTES: readonly Route[] = [{ page: "ds" }];
-
-/** Все адреса, которые собирает предрендер. */
-export const PRERENDER_ROUTES: readonly Route[] = [...SITE_ROUTES, ...HIDDEN_ROUTES];
-
-/**
  * Вес страницы для карты сайта.
  *
  * Это подсказка о том, что на сайте главное, а не обещание частоты обхода.
