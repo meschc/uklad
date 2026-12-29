@@ -86,8 +86,7 @@ deploy/                 Docker compose (Caddy с HTTPS + api), бэкапы,
 Подробные карты — в `docs/CODEMAPS/`: `components.md` (кабинет), `site.md`
 (витрина), `domain.md` (`src/lib`), `store.md`. Почему сделано именно так —
 `docs/adr/`. Дизайн-система (токены для Figma +
-спецификация компонентов) — в `docs/design/` и артефактом
-https://claude.ai/artifact/Tadqydujk1gJrKcysRePzm; `npm run tokens`
+спецификация компонентов) — в `docs/design/`; `npm run tokens`
 пересобирает `design-tokens.json` из `src/index.css`.
 
 ## Тесты (`src/**/__tests__/`)

@@ -17,6 +17,7 @@ import { fieldNotes, readFacts } from "./src/hub/codeFacts";
 import { PROCESSES } from "./src/hub/flows";
 import { DATA as DOMAINS, NOT_A_STEP, VALUES } from "./src/hub/flows/values";
 import { TYPES as RECORD_TYPES } from "./src/hub/recordTypes";
+import { openLocal, problemPage } from "./src/hub/open";
 import { setMark, sync, update } from "./src/hub/sync";
 import { buildArchive } from "./src/hub/zip";
 
@@ -36,8 +37,7 @@ const REPO = "meschc/uklad";
 
 const LINKS = [
   { title: "Сайт u-klad.ru", url: "https://u-klad.ru" },
-  { title: "Админка (через туннель)", url: "http://localhost:8081" },
-  { title: "Дизайн-система", url: "https://claude.ai/artifact/Tadqydujk1gJrKcysRePzm" },
+  { title: "Админка", url: "/open/admin", hint: "Туннель к серверу поднимется сам" },
   { title: "Репозиторий", url: `https://github.com/${REPO}` },
   { title: "Все PR", url: `https://github.com/${REPO}/pulls?q=is%3Apr` },
   { title: "Релизы", url: `https://github.com/${REPO}/releases` },
@@ -188,6 +188,18 @@ function hubApi(): Plugin {
           req.headers.origin ?? "",
         );
         const roots = { repo: ROOT, hub: DATA, mac: path.join(os.homedir(), ".claude/projects") };
+        if (url.pathname.startsWith("/open/")) {
+          // Чужой странице поднимать туннель незачем: только хаб и адресная строка.
+          if (!["same-origin", "none"].includes(String(req.headers["sec-fetch-site"] ?? "none")))
+            return send({ error: "только из хаба" }, 403);
+          const opened = await openLocal(ROOT, url.pathname.slice(6));
+          if (!opened) return send({ error: "нет такого адреса" }, 404);
+          res.setHeader("Cache-Control", "no-store");
+          if ("url" in opened) return res.writeHead(302, { Location: opened.url }).end();
+          res.statusCode = 502;
+          res.setHeader("Content-Type", "text/html; charset=utf-8");
+          return res.end(problemPage(opened.problem));
+        }
         if (url.pathname === "/api/map") return send(readMap());
         if (url.pathname === "/api/schema") return send(readSchema(ROOT));
         if (url.pathname === "/api/processes")

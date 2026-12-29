@@ -8,6 +8,7 @@ import {
   type HubMap,
   type MapNode,
   type NodeStatus,
+  openable,
 } from "./data";
 
 /** Файл узла — документ репозитория? Тогда его можно открыть во вкладке «Документы». */
@@ -95,7 +96,7 @@ export function NodeCard({
         )}
         {node.url && (
           <a
-            href={node.url}
+            href={openable(node.url)}
             target="_blank"
             rel="noreferrer"
             className="text-primary hover:underline"

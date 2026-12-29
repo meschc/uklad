@@ -126,8 +126,8 @@ React 18 + TypeScript + Vite 6 · Zustand 4 (`persist`) · Tailwind + shadcn/ui 
   `warning`, `destructive`; переключатели — `ui/segmented`; окна — панелью
   справа (`DialogShell`); высоты контролов 32 / 36 / 40, на телефоне 44. Линтер ловит цвета
   палитры, свои табы и прямой `localStorage`. Тронули токен или примитив —
-  в той же задаче `npm run tokens`, `docs/design/` и артефакт
-  https://claude.ai/artifact/Tadqydujk1gJrKcysRePzm.
+  в той же задаче `npm run tokens`, `docs/design/`. Старый артефакт claude.ai
+  не правим и ссылку на него не даём (Кирилл 29.12): ДС — страница нашего сайта.
 - **Деньги и учёт — по фактам.** Услуга без цены — «—», а не ноль; выключенная
   в счёт не идёт; числа, которого нет в данных, в отчёте быть не должно.
 - **Строки интерфейса — только через i18n** (ru + en парой, `noOrphans`).
