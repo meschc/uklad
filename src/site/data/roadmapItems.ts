@@ -315,6 +315,18 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
     landing: true,
   },
   {
+    id: "fbs-returns",
+    title: c("Возвраты FBS", "FBS returns"),
+    summary: c(
+      "Вернувшийся заказ принимается по ярлыку площадки и встаёт на остаток продавца с пометкой «возврат»",
+      "A returned order is received by the marketplace label and goes back to the seller's stock marked as a return",
+    ),
+    status: "idea",
+    track: "fulfillment",
+    milestone: "exchange",
+    mapNode: "l-returns-min",
+  },
+  {
     id: "mobile-picker",
     title: c("Работа с телефона и ТСД", "Working from a phone or handheld"),
     summary: c(

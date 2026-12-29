@@ -8,6 +8,7 @@ import { RoadmapScreen } from "./components/roadmap/RoadmapScreen";
 import { MarketScreen } from "./components/market/MarketScreen";
 import { WarehouseScreen } from "./components/market/WarehouseScreen";
 import { SellersPage } from "./SellersPage";
+import { FulfillmentPage } from "./FulfillmentPage";
 import { WarehousesPage } from "./WarehousesPage";
 import { LegalScreen } from "./components/legal/LegalScreen";
 import { NotFoundScreen } from "./components/NotFoundScreen";
@@ -103,10 +104,13 @@ export function SiteApp() {
 
   return (
     <>
-      {/* Страницы в новом стиле целиком: своя шапка и синий подвал. Главная с 21 окт — страница для
-          складов (Кирилл: «главная сейчас это то, что для складов»); прежняя
+      {/* Страницы в новом стиле целиком: своя шапка и синий подвал. Главная с 29.12 — страница для
+          FBS-фулфилмента (до этого с 21 окт — страница складов, теперь на /warehouses/); прежняя
           главная для селлеров (`LandingPage`) на паузе вместе с /sellers. */}
-      {route.page === "landing" || route.page === "warehouses" ? (
+      {route.page === "landing" ? (
+        // С 29.12 главная — для FBS-фулфилмента; склады хранения — /warehouses/.
+        <FulfillmentPage />
+      ) : route.page === "warehouses" ? (
         // Своя разметка целиком: main внутри и свой подвал после него.
         <WarehousesPage />
       ) : route.page === "roadmap" ? (
