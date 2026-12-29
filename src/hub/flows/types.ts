@@ -35,13 +35,17 @@ export type Step = {
   risks?: string[];
 };
 
-/** `over` — обход: линия идёт поверх карточек, которые можно пропустить. */
+/**
+ * `over` — обход: линия идёт поверх карточек, которые можно пропустить.
+ * `under` — ход назад под карточками; число — глубина, чтобы линии не слились.
+ */
 export type Link = {
   from: string;
   to: string;
-  kind?: "bad" | "fast" | "todo";
+  kind?: "bad" | "fast" | "todo" | "back";
   label?: string;
   over?: boolean;
+  under?: 1 | 2 | 3;
 };
 
 export type Process = {
@@ -64,6 +68,14 @@ export const bad = (from: string, to: string, label?: string): Link => ({
   to,
   kind: "bad",
   label,
+});
+/** Товар едет назад: под карточками, к размещению или в спорное. */
+export const back = (from: string, to: string, label?: string, under: 1 | 2 | 3 = 1): Link => ({
+  from,
+  to,
+  kind: "back",
+  label,
+  under,
 });
 export const todo = (from: string, to: string, label?: string): Link => ({
   from,
