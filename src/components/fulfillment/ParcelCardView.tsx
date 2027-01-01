@@ -7,7 +7,16 @@ import { CodeText } from "./CodeTail";
  * Карточка найденной посылки (Кирилл 23.11): что за заказ, чей, что внутри и
  * что делать дальше. Одна и та же у старшего за столом и в «Что это?».
  */
-export function ParcelCardView({ card, t }: { card: ParcelCard; t: TFunc }) {
+export function ParcelCardView({
+  card,
+  opening = false,
+  t,
+}: {
+  card: ParcelCard;
+  /** Посылку вскрывают: «ждёт отгрузки» и «отнесите на сортировку» уже неправда. */
+  opening?: boolean;
+  t: TFunc;
+}) {
   const next =
     card.state === "cancelled"
       ? t("parcel.next.cancelled")
@@ -28,7 +37,7 @@ export function ParcelCardView({ card, t }: { card: ParcelCard; t: TFunc }) {
             card.state === "cancelled" ? "text-destructive" : "text-muted-foreground",
           )}
         >
-          {t(`parcel.state.${card.state}`)}
+          {!(opening && card.state === "waiting") && t(`parcel.state.${card.state}`)}
         </span>
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -47,9 +56,11 @@ export function ParcelCardView({ card, t }: { card: ParcelCard; t: TFunc }) {
           </li>
         ))}
       </ul>
-      <p className={cn("text-sm font-medium", card.state === "cancelled" && "text-destructive")}>
-        {next}
-      </p>
+      {!opening && (
+        <p className={cn("text-sm font-medium", card.state === "cancelled" && "text-destructive")}>
+          {next}
+        </p>
+      )}
     </section>
   );
 }

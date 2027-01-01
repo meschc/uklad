@@ -6,6 +6,7 @@ import {
   MapPin,
   MoveRight,
   Package,
+  PackageOpen,
   Printer,
   ScanSearch,
   SearchX,
@@ -53,6 +54,9 @@ export function LookupScreen() {
   const requests = useEditor((s) => s.requests);
   const partners = useEditor((s) => s.warehouse.partners);
   const [movingId, setMovingId] = useState<string | null>(null);
+  // Вскрытие посылки: есть — нажали кнопку, `done` — сканы кончились.
+  const [opening, setOpening] = useState<{ id: string; done: boolean } | null>(null);
+  const mayOpen = useEditor(selectMayWrite("outboundBoxes"));
   const mayMove = useEditor(selectMayWrite("boxes"));
   const [parcel, setParcel] = useState<ParcelCard | null>(null);
 
@@ -91,6 +95,10 @@ export function LookupScreen() {
   const movable = mayMove && !parcel && result?.kind === "box" && result.placed ? result.box : null;
   const moving = movable && movable.id === movingId ? movable : null;
 
+  const openable = mayOpen && parcel && parcel.state !== "shipped" ? parcel : null;
+  const openStep = openable && opening?.id === openable.box.id ? opening : null;
+  const scanningOpen = !!openStep && !openStep.done;
+
   const status: ScanStatus =
     result === null ? "idle" : result.kind === "none" && !parcel ? "error" : "ok";
 
@@ -127,8 +135,13 @@ export function LookupScreen() {
 
   return (
     <ScreenShell title={t("lookup.title")} subtitle={t("lookup.subtitle")} wide>
-      {/* Поле скана на экране одно: пока переставляют тару, код — это ячейка. */}
-      {moving ? <ToteMove box={moving} onMoved={() => onScan(moving.barcode)} t={t} /> : field}
+      {/* Поле скана на экране одно: пока переставляют тару или вскрывают
+          посылку, код — это ячейка или тара, а не новый поиск. */}
+      {moving ? (
+        <ToteMove box={moving} onMoved={() => onScan(moving.barcode)} t={t} />
+      ) : (
+        !scanningOpen && field
+      )}
 
       <div className="flex flex-wrap gap-2 empty:hidden">
         {printable && templates[0] && (
@@ -150,6 +163,21 @@ export function LookupScreen() {
             </Button>
           )
         )}
+        {scanningOpen && (
+          <Button variant="outline" onClick={() => setOpening(null)}>
+            <ScanSearch className="size-3.5" />
+            {t("tote.move.lookup")}
+          </Button>
+        )}
+        {openable && !openStep && (
+          <Button
+            variant="outline"
+            onClick={() => setOpening({ id: openable.box.id, done: false })}
+          >
+            <PackageOpen className="size-3.5" />
+            {t("parcel.open.start")}
+          </Button>
+        )}
       </div>
       {printing && printable && templates[0] && (
         <LabelPrint
@@ -162,8 +190,15 @@ export function LookupScreen() {
 
       {parcel ? (
         <>
-          <ParcelCardView card={parcel} t={t} />
-          {parcel.state === "cancelled" && <ParcelOpen key={parcel.box.id} card={parcel} t={t} />}
+          <ParcelCardView card={parcel} opening={!!openStep} t={t} />
+          {openable && openStep && (
+            <ParcelOpen
+              key={openable.box.id}
+              card={openable}
+              onDone={() => setOpening({ id: openable.box.id, done: true })}
+              t={t}
+            />
+          )}
         </>
       ) : (
         <ResultCard result={result} t={t} />
