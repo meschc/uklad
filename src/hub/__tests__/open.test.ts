@@ -20,7 +20,14 @@ beforeEach(() => {
   fake("curl", `[ -f "${tmp}/up" ] && echo '<form action="/login">'`);
   fake("pkill", `echo pkill >> "${tmp}/calls"; exit 1`);
   // Как настоящий `ssh -f`: оставляет фонового потомка, который держит вывод.
-  fake("ssh", `echo "ssh $*" >> "${tmp}/calls"; touch "${tmp}/up"; sleep 3 &`);
+  // `ssh -G` (адрес для проверки VPN) ничего не открывает и в счёт не идёт.
+  fake(
+    "ssh",
+    `[ "$1" = -G ] && exit 0; echo "ssh $*" >> "${tmp}/calls"; touch "${tmp}/up"; sleep 3 &`,
+  );
+  // Без VPN по умолчанию: иначе на Mac с включённым VPN скрипт пойдёт в
+  // настоящую сеть искать обход, и тесты зависят от машины (29.12).
+  fake("route", 'echo "  interface: en0"');
 });
 afterEach(() => {
   process.env.PATH = PATH;

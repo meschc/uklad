@@ -37,6 +37,11 @@ const REPO = "meschc/uklad";
 
 const LINKS = [
   { title: "Сайт u-klad.ru", url: "https://u-klad.ru" },
+  {
+    title: "Дизайн-система",
+    url: "https://u-klad.ru/ds",
+    hint: "Цвета, шрифт, размеры, компоненты",
+  },
   { title: "Админка", url: "/open/admin", hint: "Туннель к серверу поднимется сам" },
   { title: "Репозиторий", url: `https://github.com/${REPO}` },
   { title: "Все PR", url: `https://github.com/${REPO}/pulls?q=is%3Apr` },

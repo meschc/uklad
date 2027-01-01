@@ -112,6 +112,9 @@ export default defineConfig(({ isSsrBuild, mode }) => ({
                 input: {
                   site: path.resolve(__dirname, "index.html"),
                   app: path.resolve(__dirname, "app/index.html"),
+                  // Дизайн-система, u-klad.ru/ds: свой вход, а не страница
+                  // витрины — в карту сайта и английскую версию ей не нужно.
+                  ds: path.resolve(__dirname, "ds/index.html"),
                 },
               },
         },

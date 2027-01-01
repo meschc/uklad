@@ -35,7 +35,10 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
         // На синей заливке (первый экран, выбранный тариф витрины): белая
         // кнопка и белая обводка. Цвета те же токены, что у основной.
-        inverse: "bg-primary-foreground text-primary shadow-sm hover:bg-primary-foreground/90",
+        // Текст — цвет заливки, а не `text-primary`: в тёмной теме тот светлее и
+        // на белом не читался (2,8:1).
+        inverse:
+          "bg-primary-foreground text-[hsl(var(--primary))] shadow-sm hover:bg-primary-foreground/90",
         "inverse-outline":
           "text-primary-foreground ring-1 ring-inset ring-primary-foreground hover:bg-primary-foreground/10",
       },

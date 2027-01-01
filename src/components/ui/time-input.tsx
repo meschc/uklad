@@ -2,7 +2,6 @@ import { useId, useState } from "react";
 import { Input } from "./input";
 import { FieldError } from "./field";
 import { formatTimeText, parseTimeText } from "@/lib/timeText";
-import { useT } from "@/lib/i18n";
 
 /**
  * Время простым полем (Кирилл 22.11): «1300» превращается в 13:00. Часы не
@@ -13,13 +12,15 @@ import { useT } from "@/lib/i18n";
 export function TimeInput({
   value,
   onChange,
+  invalidText,
   ariaLabel,
 }: {
   value: number;
   onChange: (min: number) => void;
+  /** Что сказать под полем, если это не время. Текст даёт экран: примитив словаря не знает. */
+  invalidText: string;
   ariaLabel?: string;
 }) {
-  const t = useT();
   const id = useId();
   const [text, setText] = useState(formatTimeText(value));
   const [bad, setBad] = useState(false);
@@ -62,7 +63,7 @@ export function TimeInput({
         }}
         className="w-20 text-center tabular-nums"
       />
-      {bad && <FieldError id={id}>{t("time.invalid")}</FieldError>}
+      {bad && <FieldError id={id}>{invalidText}</FieldError>}
     </span>
   );
 }
