@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, Check, Copy, X } from "lucide-react";
+import { ArrowRight, Check, Copy, Smartphone, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogHeader, DialogShell } from "@/components/ui/dialog-shell";
 import { Select } from "@/components/ui/select";
@@ -11,6 +11,7 @@ import type { Process, Step } from "./flows/types";
 import { ProcessPoster } from "./ProcessPoster";
 import { dataName, fill, permOf, question, tableName, whoOf } from "./processText";
 import { Crumbs, TILES } from "./ui";
+import { groupsForOps } from "./screens/shots";
 
 /**
  * «Процессы» (Кирилл 28.12): как на самом деле работает каждый процесс Уклада.
@@ -23,12 +24,14 @@ export function Processes({
   onGo,
   onNode,
   onTable,
+  onScreens,
 }: {
   map: HubMap | null;
   at: string;
   onNode: (id: string) => void;
   onGo: (n: string) => void;
   onTable: (id: string) => void;
+  onScreens: (group: string) => void;
 }) {
   const [facts, setFacts] = useState<CodeFacts | null>(null);
   const [error, setError] = useState("");
@@ -112,6 +115,7 @@ export function Processes({
           onGo={onGo}
           onNode={onNode}
           onTable={onTable}
+          onScreens={onScreens}
         />
       )}
     </>
@@ -208,8 +212,11 @@ function StepPanel(props: {
   onGo: (n: string) => void;
   onNode: (id: string) => void;
   onTable: (id: string) => void;
+  onScreens: (group: string) => void;
 }) {
   const { process: p, step: s, facts, onClose, onGo, onNode, onTable } = props;
+  // Шаг, который делают за столом, открывает свои экраны (`screens/shots.ts`).
+  const screens = groupsForOps(s.ops);
   const deeper = PROCESSES.find((x) => x.id === s.opens);
   const code = facts.steps[`${p.id}/${s.id}`];
   const perm = permOf(s, facts);
@@ -236,6 +243,11 @@ function StepPanel(props: {
                 Открыть «{deeper.title}» <ArrowRight />
               </Button>
             )}
+            {screens.map((g) => (
+              <Button key={g.id} size="sm" variant="outline" onClick={() => props.onScreens(g.id)}>
+                <Smartphone /> Экраны стола: {g.title.toLowerCase()}
+              </Button>
+            ))}
             <AskButton text={question(p.title, s)} />
           </div>
         </div>

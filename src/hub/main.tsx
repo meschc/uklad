@@ -8,6 +8,7 @@ import {
   Languages,
   Link2,
   Network,
+  Smartphone,
   ListChecks,
   Target,
   Waypoints,
@@ -25,6 +26,7 @@ import { isFlow } from "./flows";
 import { Records } from "./Records";
 import { TYPES } from "./recordTypes";
 import { Processes } from "./Processes";
+import { Screens } from "./Screens";
 import { Tasks } from "./Tasks";
 import { MapBoard } from "./MapBoard";
 import { LaunchLeft } from "./LaunchLeft";
@@ -53,6 +55,7 @@ type Tab =
   | "board"
   | "nodes"
   | "processes"
+  | "screens"
   | "data"
   | "docs"
   | "memory"
@@ -75,6 +78,7 @@ const GROUPS: NavGroup<Tab>[] = [
       { value: "board", label: "Доска", icon: Columns3 },
       { value: "nodes", label: "Карта", icon: Network },
       { value: "processes", label: "Процессы", icon: Workflow },
+      { value: "screens", label: "Экраны", icon: Smartphone },
       { value: "data", label: "Данные", icon: Waypoints },
     ],
   },
@@ -196,8 +200,10 @@ function Hub() {
             at={node}
             onGo={(n) => nav("processes", n)}
             onTable={(t) => nav("tables", t)}
+            onScreens={(g) => nav("screens", g)}
           />
         )}
+        {tab === "screens" && <Screens at={node} onGo={(g) => nav("screens", g)} />}
         {tab === "data" && (
           <Records
             at={node}
@@ -265,6 +271,7 @@ const HINTS: Record<Tab, string> = {
   board: "Узлы по статусам, как публичная дорожная карта.",
   nodes: "Весь продукт одной схемой: слева разработка, справа смысл.",
   processes: "Как всё устроено на самом деле: связи, права и сроки читаются из кода.",
+  screens: "Экраны рабочего места по шагам, прямо из кода, в рамке ТСД.",
   data: "Пройди по связям демо-склада: сотрудник, журнал, товар, тара и дальше.",
   docs: "Документы из репозитория и закрытой папки хаба.",
   memory: "Копия памяти проекта, только чтение.",
