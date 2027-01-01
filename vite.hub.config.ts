@@ -316,6 +316,9 @@ export default defineConfig({
   publicDir: path.join(ROOT, "public"),
   plugins: [react(), hubApi()],
   resolve: { alias: { "@": path.join(ROOT, "src") } },
+  // «Экраны стола» показывают стол таким, каким его видит сотрудник склада:
+  // без демо-подсказок (бейджи и коды для клика), как при входе на сервер.
+  define: { "import.meta.env.VITE_DEMO": JSON.stringify("0") },
   css: { postcss: ROOT },
   server: { port: 5178, strictPort: true, fs: { allow: [ROOT] } },
 });
