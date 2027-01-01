@@ -4,12 +4,14 @@ import {
   Grid3x3,
   Layers,
   MapPin,
+  MoveRight,
   Package,
   Printer,
   ScanSearch,
   SearchX,
 } from "lucide-react";
 import { useEditor } from "@/lib/store";
+import { selectMayWrite } from "@/lib/store/session.slice";
 import { fulfillmentRepository } from "@/lib/data";
 import { cm, dimsText, formatAddress } from "@/lib/address";
 import { lookup, type LookupLine, type LookupResult } from "@/lib/lookup";
@@ -24,6 +26,7 @@ import { LabelPrint } from "./LabelPrint";
 import { parcelCard, type ParcelCard } from "@/lib/parcelCard";
 import { ParcelCardView } from "./ParcelCardView";
 import { ParcelOpen } from "./ParcelOpen";
+import { ToteMove } from "./ToteMove";
 import { LookupBrowser } from "./LookupBrowser";
 import { dateLocale } from "@/lib/dateLocale";
 
@@ -42,7 +45,6 @@ export function LookupScreen() {
   const t = useT();
   const warehouse = useEditor((s) => s.warehouse);
   const products = useEditor((s) => s.products);
-  const boxes = useEditor((s) => s.boxes);
   const pallets = useEditor((s) => s.pallets);
   const placements = useEditor((s) => s.placements);
   const templates = useEditor((s) => s.labelTemplates);
@@ -50,6 +52,8 @@ export function LookupScreen() {
   const outboundBoxes = useEditor((s) => s.outboundBoxes);
   const requests = useEditor((s) => s.requests);
   const partners = useEditor((s) => s.warehouse.partners);
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const mayMove = useEditor(selectMayWrite("boxes"));
   const [parcel, setParcel] = useState<ParcelCard | null>(null);
 
   // Печать ярлыка найденной тары или паллеты тем же шаблоном, что и на экране
@@ -75,13 +79,17 @@ export function LookupScreen() {
       lookup(code, {
         warehouse,
         products,
-        boxes,
+        // Свежие: карточку перечитывают сразу после перестановки тары.
+        boxes: useEditor.getState().boxes,
         pallets,
         placements,
         format: (addr) => formatAddress(warehouse, addr),
       }),
     );
   };
+
+  const movable = mayMove && !parcel && result?.kind === "box" && result.placed ? result.box : null;
+  const moving = movable && movable.id === movingId ? movable : null;
 
   const status: ScanStatus =
     result === null ? "idle" : result.kind === "none" && !parcel ? "error" : "ok";
@@ -119,14 +127,30 @@ export function LookupScreen() {
 
   return (
     <ScreenShell title={t("lookup.title")} subtitle={t("lookup.subtitle")} wide>
-      {field}
+      {/* Поле скана на экране одно: пока переставляют тару, код — это ячейка. */}
+      {moving ? <ToteMove box={moving} onMoved={() => onScan(moving.barcode)} t={t} /> : field}
 
-      {printable && templates[0] && (
-        <Button className="self-start" variant="outline" onClick={() => setPrinting(true)}>
-          <Printer className="size-3.5" />
-          {t("lookup.printLabel")}
-        </Button>
-      )}
+      <div className="flex flex-wrap gap-2 empty:hidden">
+        {printable && templates[0] && (
+          <Button variant="outline" onClick={() => setPrinting(true)}>
+            <Printer className="size-3.5" />
+            {t("lookup.printLabel")}
+          </Button>
+        )}
+        {moving ? (
+          <Button variant="outline" onClick={() => setMovingId(null)}>
+            <ScanSearch className="size-3.5" />
+            {t("tote.move.lookup")}
+          </Button>
+        ) : (
+          movable && (
+            <Button variant="outline" onClick={() => setMovingId(movable.id)}>
+              <MoveRight className="size-3.5" />
+              {t("tote.move.start")}
+            </Button>
+          )
+        )}
+      </div>
       {printing && printable && templates[0] && (
         <LabelPrint
           tpl={templates[0]}
