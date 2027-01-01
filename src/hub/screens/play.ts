@@ -27,9 +27,14 @@ export async function play(acts: Act[], wait: (ms: number) => Promise<void> = sl
       const code = typeof act.scan === "string" ? act.scan : act.scan(useEditor.getState());
       scan(code ?? fail("нечего сканировать: в посеве нет такого кода"));
     } else {
-      const label = t(act.tap);
+      const own = typeof act.tap === "function" ? act.tap(useEditor.getState()) : undefined;
+      const label = typeof act.tap === "function" ? (own ?? "—") : t(act.tap);
+      // Карточка (поставка) начинается со своего названия, кнопка совпадает целиком.
       const find = () =>
-        [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
+        [...document.querySelectorAll("button")].find((b) => {
+          const text = b.textContent?.trim();
+          return own ? text?.startsWith(own) : text === label;
+        });
       // Кнопка появляется после ответа на прошлое действие: ждём до двух секунд.
       for (let n = 0; n < 20 && !find(); n++) await wait(100);
       (find() ?? fail(`на экране нет кнопки «${label}»`)).click();
@@ -87,7 +92,7 @@ const describe = (act: Act) =>
   "scan" in act
     ? `скан ${typeof act.scan === "string" ? act.scan : "из посева"}`
     : "tap" in act
-      ? `кнопка ${act.tap}`
+      ? `кнопка ${typeof act.tap === "string" ? act.tap : "из посева"}`
       : "bind" in act
         ? `привязка к столу ${act.bind}`
         : `бейдж «${act.badge}»`;

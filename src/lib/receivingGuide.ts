@@ -78,8 +78,12 @@ export function openTotes({ shipment, requests, boxes, totes }: GuideData): Guid
   });
 }
 
-/** Сколько штук во всём заказе площадки: больше одной — мультизаказ. */
+/**
+ * Сколько штук во всём заказе площадки: больше одной — мультизаказ. Заявка без
+ * номера (FBO, ручная) — не заказ покупателя, её раскладываем по размеру.
+ */
 function orderUnits(requests: readonly FulfillmentRequest[], r: FulfillmentRequest): number {
+  if (!r.externalId) return 1;
   const key = orderKey(r);
   return requests
     .filter((x) => x.status !== "cancelled" && orderKey(x) === key)

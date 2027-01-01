@@ -442,3 +442,45 @@ test("отмена скана: две строки одного товара в 
   const left = r.data.boxes[0].lines.reduce((n, l) => n + l.qty, 0);
   assert.equal(left, 3);
 });
+
+test("приёмка с подсказкой: штука уходит названной заявке и без отметки «кроссдок»", () => {
+  const d = data();
+  d.requests = [
+    { id: "r1", productId: "p1", qty: 2, status: "new", createdAt: 1, note: "Тула" },
+    { id: "r2", productId: "p1", qty: 1, status: "new", createdAt: 2, note: "Тула" },
+    { id: "r3", productId: "p1", qty: 1, status: "new", createdAt: 3, note: "Орёл" },
+  ];
+  const one = (id, over) => unit({ eventId: id, qty: 1, ...over });
+  // Названа r2, хотя r1 старше: у мультизаказа своя тара.
+  const a = applyRecvUnit(d, one("g-1", { requestId: "r2" }), "stf-ivan").data;
+  const of = (x, id) => x.requests.find((r) => r.id === id);
+  assert.deepEqual([of(a, "r2").status, of(a, "r2").toteId], ["done", "b1"]);
+  assert.equal(of(a, "r1").toteId, undefined);
+  // Заявку успел закрыть другой — берём подходящую того же назначения.
+  const b = applyRecvUnit(a, one("g-2", { requestId: "r2" }), "stf-ivan").data;
+  assert.deepEqual([of(b, "r1").pickedQty, of(b, "r1").toteId], [1, "b1"]);
+  // Другое назначение в ту же тару и товар без заявки — отказ.
+  const c = applyRecvUnit(b, one("g-3", { requestId: "r1" }), "stf-ivan").data;
+  assert.equal(of(c, "r1").status, "done");
+  assert.equal(applyRecvUnit(c, one("g-4", { requestId: "r3" }), "stf-ivan").flag, "tote");
+  assert.equal(applyRecvUnit(c, one("g-5"), "stf-ivan").flag, "tote");
+});
+
+test("приёмка с подсказкой: в чужую тару сборки, без строки и с браком заявку не закрыть", () => {
+  const d = data();
+  d.requests.push({ id: "r2", productId: "p1", qty: 1, status: "new", createdAt: 2 });
+  const body = unit({ qty: 1, requestId: "r2" });
+  // t1 — тара сборки: по этой поставке в неё не принимали.
+  assert.equal(applyRecvUnit(d, { ...body, boxId: "t1" }, "stf-ivan").flag, "tote");
+  assert.equal(
+    applyRecvUnit(d, { ...body, shipmentId: undefined, lineId: undefined }, "stf-ivan").flag,
+    "bad",
+  );
+  assert.equal(applyRecvUnit(d, { ...body, requestId: { $ne: 1 } }, "stf-ivan").flag, "bad");
+  const defect = applyRecvUnit(d, { ...body, defect: true }, "stf-ivan").data;
+  assert.equal(defect.requests.find((r) => r.id === "r2").toteId, undefined);
+  // Сверх строки поставки — на учёт, но не в заказ.
+  d.expectedShipments[0].lines[0].receivedQty = 5;
+  const over = applyRecvUnit(d, body, "stf-ivan").data;
+  assert.equal(over.requests.find((r) => r.id === "r2").toteId, undefined);
+});

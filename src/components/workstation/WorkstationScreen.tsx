@@ -113,6 +113,15 @@ export function WorkstationScreen() {
   // Своя заявка на смену процесса: разрешил старший — процесс меняется сам.
   useSwitchWatch();
   const station = session?.station ?? "pack";
+  // Идёт приёмка с подсказкой: весь экран — «куда положить», работы стола видны
+  // на выборе поставки.
+  const guided = useEditor(
+    (s) =>
+      s.stationSession?.station === "receiving" &&
+      s.receiving.step !== "shipment" &&
+      !!s.receiving.shipmentId &&
+      !s.receiving.manual,
+  );
   const signalLevel = useStationSignal();
   // Подсказка «куда положить» (приёмка): своим цветом, пока нет сигнала скана.
   const tint = useStationTint();
@@ -307,7 +316,7 @@ export function WorkstationScreen() {
           <div className="mx-auto flex min-h-full max-w-5xl flex-col gap-5 px-4 py-6">
             <ShiftGate staffId={member.id}>
               <OfflineGate>
-                <DeskTasks staffId={member.id} />
+                {!guided && <DeskTasks staffId={member.id} />}
                 <StationTask station={station} staffId={member.id} />
               </OfflineGate>
             </ShiftGate>
