@@ -212,7 +212,7 @@ export function SupplyDialog({ onClose }: { onClose: () => void }) {
             <label className="flex min-w-0 flex-1 flex-col gap-1">
               <span className={eyebrow()}>{t("supply.product")}</span>
               {l.fromFile ? (
-                <span className="flex h-8 items-center truncate text-sm">
+                <span className="flex min-h-8 items-center text-sm">
                   {products.find((p) => p.id === l.productId)?.name}
                 </span>
               ) : (
