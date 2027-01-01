@@ -72,6 +72,8 @@ export interface IntegrationSpec {
    * Подключение не обещаем к запуску: адаптера нет или доступ к API зависит
    * не от ключа селлера (договор с площадкой, своё приложение, УКЭП). Карточка
    * видна, но настроить её нельзя — объявленное должно работать.
+   * До запуска подключается только Ozon (Кирилл 01.01.2027): у WB, Маркета и
+   * остальных адаптеры остаются в коде, вернуть систему — снять эту пометку.
    */
   soon?: true;
 }
@@ -131,6 +133,7 @@ export const INTEGRATIONS: IntegrationSpec[] = [
   },
   {
     id: "wildberries",
+    soon: true,
     category: "market",
     title: "Wildberries",
     brand: { short: "WB", bg: "#CB11AB", logo: "wildberries.svg" },
@@ -143,6 +146,7 @@ export const INTEGRATIONS: IntegrationSpec[] = [
   },
   {
     id: "yandex-market",
+    soon: true,
     category: "market",
     title: "Яндекс Маркет",
     brand: {
@@ -166,6 +170,7 @@ export const INTEGRATIONS: IntegrationSpec[] = [
   },
   {
     id: "megamarket",
+    soon: true,
     category: "market",
     title: "Мегамаркет",
     // Зелёный остался от «СберМегаМаркета»: после ребрендинга знак фиолетовый.
@@ -177,6 +182,7 @@ export const INTEGRATIONS: IntegrationSpec[] = [
   },
   {
     id: "avito",
+    soon: true,
     category: "market",
     title: "Авито",
     brand: { short: "АВ", bg: "#00AAFF", logo: "avito.svg" },
@@ -238,6 +244,7 @@ export const INTEGRATIONS: IntegrationSpec[] = [
   },
   {
     id: "moysklad",
+    soon: true,
     category: "erp",
     title: "МойСклад",
     brand: { short: "МС", bg: "#1B75BB", logo: "moysklad.svg" },
@@ -367,6 +374,7 @@ export const INTEGRATIONS: IntegrationSpec[] = [
   // --- Государственные системы ----------------------------------------------
   {
     id: "honest-sign",
+    soon: true,
     category: "gov",
     title: "Честный знак",
     brand: { short: "ЧЗ", bg: "#F6F42E", fg: "#63666A", logo: "honest-sign.svg" },
