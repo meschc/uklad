@@ -254,7 +254,7 @@ describe("приёмка со стола на сервере уходит опе
       { id: "b3", barcode: "UK-BOX-3", lines: [] },
     ] as unknown as EditorState["boxes"];
     const state = { boxes, placeBox, requests: [], disputes: [], placements: {} };
-    const atDesk = createFulfillmentRepository(desk(state), q);
+    const atDesk = createFulfillmentRepository(desk({ ...state }), q);
     expect(await atDesk.moveBox("b1", to)).toEqual({ ok: false, error: "tote.move.cabinetOnly" });
     const repo = createFulfillmentRepository(
       fakePort({ ...state, session: { source: "server" } as EditorState["session"] }),
@@ -283,7 +283,7 @@ describe("приёмка со стола на сервере уходит опе
       placeBox: vi.fn(),
       openUnit: vi.fn(),
     };
-    const repo = createFulfillmentRepository(desk(state), q);
+    const repo = createFulfillmentRepository(desk({ ...state }), q);
     await repo.openUnit("b1");
     await repo.receive({ productId: "p1", qty: 2.4, boxId: "b1", shipmentId: "s1", lineId: "l1" });
     await repo.placeBox("b1", cell);
