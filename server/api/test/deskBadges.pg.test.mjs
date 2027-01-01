@@ -150,6 +150,6 @@ test("без сессии — 401, кривые данные — 400 и 404", { 
   assert.equal((await issue(a, "")).status, 400);
   assert.equal((await issue(a, "stf 1; drop")).status, 400);
   assert.equal((await check(a, "")).status, 404);
-  assert.equal((await check(a, "UK-BOX-000001")).status, 404);
+  assert.equal((await check(a, "T-1")).status, 404);
   assert.equal((await check(a, "UK-STF-" + "x".repeat(200))).status, 404);
 });

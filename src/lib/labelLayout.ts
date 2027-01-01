@@ -10,7 +10,8 @@ import type { LabelCodeType, LabelElement, LabelLayout } from "./types";
  *  - код занимает всю короткую сторону: вертикально — ширину, горизонтально —
  *    высоту. Он самое важное на ярлыке, остальное делит остаток;
  *  - номер под кодом крупный: при порванном QR его набирают руками, а префикс
- *    «UK-BOX» мелкий — он у всех одинаковый;
+ *    («UK-OUT») мелкий — он у всех одинаковый;
+ *  - на таре и паллете только код и номер, целиком и крупно («T-1234»);
  *  - остаток распределяется по краям (номер сверху, служебное снизу), а не
  *    сбивается в кучу; что не помещается, скрывается, а не обрезается.
  */
@@ -23,6 +24,8 @@ export interface LabelPlanInput {
   elements: readonly LabelElement[];
   /** Сколько цифр в большом номере: от этого зависит его кегль. */
   digits: number;
+  /** Тара и паллета: только код и номер, остальные элементы шаблона не печатаются. */
+  plain?: boolean;
   /** Дополнительные строки (рабочее место: товар, заказ). */
   extraLines?: number;
   /** Крупная подпись над номером (получатель на этикетке отправления). */
@@ -68,11 +71,11 @@ const LINE = 1.25;
 /** Ширина знака Medeo Mono / Sans Bold в долях кегля (измерено). */
 const MONO = 0.62;
 const SANS_BOLD = 0.56;
-const elementsHave = (i: LabelPlanInput, e: LabelElement) => i.elements.includes(e);
 
 export function planLabel(i: LabelPlanInput): LabelPlan {
   // Заголовок («Тара» / «Паллета») печатается всегда: в настройках его нет.
-  const has = (e: LabelElement) => e === "title" || i.elements.includes(e);
+  const has = (e: LabelElement) =>
+    i.plain ? e === "code" : e === "title" || i.elements.includes(e);
   // Ориентацию решают стороны, а не поле шаблона: старые шаблоны хранят
   // «вертикально» при ленте 58×40, и код тогда сжимался до трети ширины.
   const horizontal =
@@ -88,10 +91,12 @@ export function planLabel(i: LabelPlanInput): LabelPlan {
   // больше, чем нужно для уверенного чтения.
   let code: { w: number; h: number };
   if (i.codeType === "qr") {
-    let side = horizontal ? Math.min(innerH, innerW * 0.62) : Math.min(innerW, innerH * 0.68);
+    let side = horizontal
+      ? Math.min(innerH, innerW * (i.plain ? 0.5 : 0.62))
+      : Math.min(innerW, innerH * 0.68);
     // Номер важнее размера кода: на узкой ленте код уступает ширину цифрам,
     // чтобы они встали целиком хотя бы кеглем мелкого текста.
-    if (horizontal && i.digits > 0 && elementsHave(i, "code")) {
+    if (horizontal && i.digits > 0 && has("code")) {
       side = Math.min(side, innerW - gapMm - i.digits * MONO * smallMm);
     }
     code = { w: side, h: side };
@@ -108,13 +113,13 @@ export function planLabel(i: LabelPlanInput): LabelPlan {
   const small = smallMm * LINE;
   const number = has("code");
   // Вертикально мелкий префикс стоит сбоку от номера и отнимает ширину; горизонтально он над номером.
-  const widthPerMm = Math.max(i.digits, 1) * MONO + (horizontal ? 0 : 0.33);
+  const widthPerMm = Math.max(i.digits, 1) * MONO + (horizontal || i.plain ? 0 : 0.33);
   const numberByWidth = (rest.w - (horizontal ? 0 : 1)) / widthPerMm;
   // Нижняя граница «не мельче мелкого текста» не должна выталкивать номер за
   // край: если по ширине не встаёт, побеждает ширина.
   const numberMm = number
     ? clamp(
-        Math.min(rest.h * (i.headline ? 0.3 : 0.42), numberByWidth),
+        Math.min(rest.h * (i.plain ? 0.9 : i.headline ? 0.3 : 0.42), numberByWidth),
         Math.min(smallMm, numberByWidth),
         26,
       )
@@ -204,7 +209,7 @@ export function planLabel(i: LabelPlanInput): LabelPlan {
   };
 }
 
-/** Делит код на мелкий префикс и крупный номер: «UK-BOX-1234» → «UK-BOX», «1234». */
+/** Делит код на мелкий префикс и крупный номер: «UK-OUT-1234» → «UK-OUT», «1234». */
 export function splitCode(code: string): { prefix: string; number: string } {
   const at = code.lastIndexOf("-");
   if (at <= 0 || at === code.length - 1) return { prefix: "", number: code };

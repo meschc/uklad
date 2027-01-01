@@ -38,7 +38,7 @@ describe("скан кода ЧЗ на приёмке", () => {
       return r.ok ? null : r.problem;
     };
     expect(problem(mark("X1", "4607654321015"))).toBe("foreign");
-    expect(problem("UK-BOX-1")).toBe("bad");
+    expect(problem("T-1")).toBe("bad");
     expect(problem(`010${EAN}21ABCDEFGHIJKL1${GS}91EE07`)).toBe("noCrypto");
     expect(problem(mark("ABCDEFGHIJKL1"), product, [first])).toBe("dup");
     expect(problem(mark("ABCDEFGHIJKL1"), { barcode: "" })).toBe("noEan");

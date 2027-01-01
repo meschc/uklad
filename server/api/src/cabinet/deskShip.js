@@ -31,7 +31,7 @@ const code = (v) =>
 // Посылки FBS (этикетки `UK-LBL-`/`UK-ORD-`) грузятся вместе с грузовым
 // местом сортировки (`UK-OUT-`), а не по одной.
 // Подчёркивание — в коде заказа из заявки продавца (`UK-ORD-C8D7_0`).
-const LOAD_RE = /^UK-(BOX|PLT|OUT|LBL|ORD)-[A-Z0-9_-]{1,40}$/;
+const LOAD_RE = /^(?:[TP]-\d{1,12}|UK-(?:OUT|LBL|ORD)-[A-Z0-9_-]{1,40})$/;
 const target = (r) => requestDestination(r);
 
 /**

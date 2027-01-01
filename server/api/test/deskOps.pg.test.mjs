@@ -180,8 +180,8 @@ test(
     const data = {
       ...cabinetData(),
       boxes: [
-        { id: "t1", barcode: "UK-BOX-1", lines: [{ productId: "pr1", qty: 1 }] },
-        { id: "t2", barcode: "UK-BOX-2", lines: [{ productId: "pr1", qty: 1 }] },
+        { id: "t1", barcode: "T-1", lines: [{ productId: "pr1", qty: 1 }] },
+        { id: "t2", barcode: "T-2", lines: [{ productId: "pr1", qty: 1 }] },
       ],
       requests: [
         { id: "r1", productId: "pr1", qty: 1, toteId: "t1", ...order },
@@ -313,8 +313,8 @@ test("старший перекладывает тару целиком, упа�
   const data = {
     ...cabinetData(),
     boxes: [
-      { id: "t1", barcode: "UK-BOX-1", lines: [{ productId: "pr1", qty: 1 }] },
-      { id: "t2", barcode: "UK-BOX-2", lines: [{ productId: "pr1", qty: 2 }] },
+      { id: "t1", barcode: "T-1", lines: [{ productId: "pr1", qty: 1 }] },
+      { id: "t2", barcode: "T-2", lines: [{ productId: "pr1", qty: 2 }] },
     ],
     requests: [
       { id: "r1", productId: "pr1", qty: 2, toteId: "t2", status: "done", externalId: "WB-1" },
@@ -360,7 +360,7 @@ test(
     // Руководитель кладёт тару с собранным под заявку.
     const data = {
       ...cabinetData(),
-      boxes: [{ id: "t1", barcode: "UK-BOX-1", lines: [{ productId: "pr1", qty: 3 }] }],
+      boxes: [{ id: "t1", barcode: "T-1", lines: [{ productId: "pr1", qty: 3 }] }],
       requests: [
         { id: "r1", productId: "pr1", qty: 2, status: "done", toteId: "t1", note: "Тула" },
       ],
@@ -458,8 +458,8 @@ test(
     const data = {
       ...cabinetData(),
       boxes: [
-        { id: "b1", barcode: "UK-BOX-1", address: cell, lines: [{ productId: "pr1", qty: 3 }] },
-        { id: "t1", barcode: "UK-BOX-7", lines: [] },
+        { id: "b1", barcode: "T-1", address: cell, lines: [{ productId: "pr1", qty: 3 }] },
+        { id: "t1", barcode: "T-7", lines: [] },
       ],
       requests: [{ id: "r1", productId: "pr1", qty: 2, status: "new", note: "Тула" }],
     };
@@ -627,7 +627,7 @@ test(
     const data = {
       ...base,
       warehouse: { ...base.warehouse, floors: [{ id: "f1", modules: [{ id: "m1" }] }] },
-      boxes: [{ id: "b5", barcode: "UK-BOX-5", lines: [], sealed: true, shipmentId: "s1" }],
+      boxes: [{ id: "b5", barcode: "T-5", lines: [], sealed: true, shipmentId: "s1" }],
       expectedShipments: [
         {
           id: "s1",
@@ -778,7 +778,7 @@ test(
       .json.code;
     const data = {
       ...cabinetData(),
-      boxes: [{ id: "b1", barcode: "UK-BOX-1", lines: [{ productId: "pr1", qty: 2 }] }],
+      boxes: [{ id: "b1", barcode: "T-1", lines: [{ productId: "pr1", qty: 2 }] }],
       requests: [
         {
           id: "r1",
@@ -884,8 +884,8 @@ test(
     const data = {
       ...cabinetData(),
       // Другой стол уже взял номер 40, а счётчик в снимке отстал.
-      pallets: [{ id: "pl0", barcode: "UK-PLT-40", boxIds: [] }],
-      boxes: [{ id: "b1", barcode: "UK-BOX-7", lines: [] }],
+      pallets: [{ id: "pl0", barcode: "P-40", boxIds: [] }],
+      boxes: [{ id: "b1", barcode: "T-7", lines: [] }],
       palletSeq: 3,
       boxSeq: 7,
       expectedShipments: [{ id: "s1", status: "pending", lines: [] }],
@@ -912,10 +912,10 @@ test(
     };
     const made = {
       pallets: [
-        { id: "cargo-1-p0", barcode: "UK-PLT-41" },
-        { id: "cargo-1-p1", barcode: "UK-PLT-42" },
+        { id: "cargo-1-p0", barcode: "P-41" },
+        { id: "cargo-1-p1", barcode: "P-42" },
       ],
-      boxes: [{ id: "cargo-1-b0", barcode: "UK-BOX-8" }],
+      boxes: [{ id: "cargo-1-b0", barcode: "T-8" }],
     };
     let r = await ops(desk, [cargo]);
     assert.deepEqual(r.json.results, [{ key: "key-cargo-1xx", status: "applied", made }]);
@@ -952,7 +952,7 @@ test(
     const data = {
       ...cabinetData(),
       // «Ярлыки» уже выдали номер 12, а счётчик в снимке отстал.
-      boxes: [{ id: "b1", barcode: "UK-BOX-12", lines: [] }],
+      boxes: [{ id: "b1", barcode: "T-12", lines: [] }],
       boxSeq: 7,
     };
     const saved = await call("/api/cabinet/snapshot", {
@@ -967,7 +967,7 @@ test(
       kind: "recv_tote",
       body: { eventId: `tote-${n}`, staffId: "stf-ivan", at: Date.now() - 500 },
     });
-    const made = { id: "tote-1-t", barcode: "UK-BOX-13" };
+    const made = { id: "tote-1-t", barcode: "T-13" };
     let r = await ops(desk, [tote(1)]);
     assert.deepEqual(r.json.results, [{ key: "key-tote-1xx", status: "applied", made }]);
     // Ответ потерялся — повтор тем же ключом отвечает той же тарой.
@@ -979,7 +979,7 @@ test(
     r = await ops(desk, [{ ...tote(1), key: "key-tote-9xx" }]);
     assert.deepEqual(r.json.results, [{ key: "key-tote-9xx", status: "flagged", reason: "bad" }]);
     r = await ops(desk, [tote(2)]);
-    assert.deepEqual(r.json.results[0].made, { id: "tote-2-t", barcode: "UK-BOX-14" });
+    assert.deepEqual(r.json.results[0].made, { id: "tote-2-t", barcode: "T-14" });
     const { snap } = await serverEvents("ops-tote@sklad.ru", a.org);
     assert.equal(snap.data.boxSeq, 14);
     const t1 = snap.data.boxes.find((b) => b.id === "tote-1-t");
@@ -1005,13 +1005,13 @@ test(
         floors: [{ id: "f1", modules: [{ id: "m1", shelves: [{ id: "s0", cells: 3 }] }] }],
       },
       boxes: [
-        { id: "b1", barcode: "UK-BOX-1", address: A, lines: [{ productId: "pr1", qty: 3 }] },
-        { id: "t1", barcode: "UK-BOX-7", lines: [] },
-        { id: "t2", barcode: "UK-BOX-8", lines: [{ productId: "pr1", qty: 1 }] },
+        { id: "b1", barcode: "T-1", address: A, lines: [{ productId: "pr1", qty: 3 }] },
+        { id: "t1", barcode: "T-7", lines: [] },
+        { id: "t2", barcode: "T-8", lines: [{ productId: "pr1", qty: 1 }] },
       ],
       disputes: [],
       // Тара второго склада: столу первого её не видно.
-      warehouseData: { wh_2: { boxes: [{ id: "tx", barcode: "UK-BOX-90", lines: [] }] } },
+      warehouseData: { wh_2: { boxes: [{ id: "tx", barcode: "T-90", lines: [] }] } },
     };
     const saved = await call("/api/cabinet/snapshot", {
       ...a,

@@ -12,10 +12,10 @@ const AT = 1_800_000_000_000;
 const body = (eventId = "tote-1") => ({ eventId, at: AT, staffId: "stf-ivan" });
 
 test("номер — после самого старшего выданного, даже если счётчик отстал", () => {
-  const data = { boxes: [{ id: "b1", barcode: "uk-box-0021", lines: [] }], boxSeq: 3 };
+  const data = { boxes: [{ id: "b1", barcode: "t-21", lines: [] }], boxSeq: 3 };
   const r = applyRecvTote(data, body());
   assert.equal(r.flag, undefined);
-  assert.deepEqual(toteMade(r.data, body()), { id: "tote-1-t", barcode: "UK-BOX-22" });
+  assert.deepEqual(toteMade(r.data, body()), { id: "tote-1-t", barcode: "T-22" });
   assert.equal(r.data.boxSeq, 22);
   const t = r.data.boxes.at(-1);
   assert.deepEqual([t.lines, t.sealed, t.address, t.printedAt], [[], undefined, undefined, AT]);
@@ -30,14 +30,14 @@ test("тара этого события уже есть — отказ, а не
 test("пустой тары без места больше 30 не заводят; с товаром, на месте и в сборке — не считается", () => {
   const empty = Array.from({ length: 29 }, (_, i) => ({
     id: `e${i}`,
-    barcode: `UK-BOX-${i + 1}`,
+    barcode: `T-${i + 1}`,
     lines: [],
   }));
   const other = [
-    { id: "full", barcode: "UK-BOX-100", lines: [{ productId: "p", qty: 1 }] },
-    { id: "placed", barcode: "UK-BOX-101", lines: [], address: { floorId: "f" } },
-    { id: "sealed", barcode: "UK-BOX-102", lines: [], sealed: true },
-    { id: "pick", barcode: "UK-BOX-103", lines: [] },
+    { id: "full", barcode: "T-100", lines: [{ productId: "p", qty: 1 }] },
+    { id: "placed", barcode: "T-101", lines: [], address: { floorId: "f" } },
+    { id: "sealed", barcode: "T-102", lines: [], sealed: true },
+    { id: "pick", barcode: "T-103", lines: [] },
   ];
   const data = {
     boxes: [...empty, ...other],

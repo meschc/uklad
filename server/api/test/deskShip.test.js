@@ -103,7 +103,7 @@ test("заявка не уезжает без своего короба, тар�
   assert.equal(r.data.requests[3].status, "done");
   // Ни одна заявка без короба не уедет — рейса нет.
   assert.equal(
-    applyShipRun(two, run({ requestIds: ["r9"], units: ["UK-PLT-77"] }), "stf-ivan").flag,
+    applyShipRun(two, run({ requestIds: ["r9"], units: ["P-77"] }), "stf-ivan").flag,
     "stock",
   );
   // У r1 второй короб у стола: первый уехал бы с половиной заказа.
@@ -116,21 +116,21 @@ test("заявка не уезжает без своего короба, тар�
   );
   // Тара на полке и невскрытое место — на хранении, их в машину не грузят.
   const stored = data();
-  stored.boxes.push({ id: "t2", barcode: "UK-BOX-000002", address: { moduleId: "m1" }, lines: [] });
-  stored.pallets = [{ id: "pl1", barcode: "UK-PLT-000001", sealed: true, boxIds: [] }];
-  for (const u of ["UK-BOX-000002", "uk-plt-000001"]) {
+  stored.boxes.push({ id: "t2", barcode: "T-2", address: { moduleId: "m1" }, lines: [] });
+  stored.pallets = [{ id: "pl1", barcode: "P-1", sealed: true, boxIds: [] }];
+  for (const u of ["T-2", "uk-plt-000001"]) {
     assert.equal(applyShipRun(stored, run({ units: ["UK-OUT-1", u] }), "stf-ivan").flag, "bad");
   }
   // Паллета, собранная под отгрузку (не на хранении), едет как раньше.
   assert.equal(
-    applyShipRun(stored, run({ units: ["UK-OUT-1", "UK-PLT-000777"] }), "stf-ivan").flag,
+    applyShipRun(stored, run({ units: ["UK-OUT-1", "P-777"] }), "stf-ivan").flag,
     undefined,
   );
 });
 
 test("собранное и не упакованное в рейс не идёт, даже если стол его прислал (24.12)", () => {
   const d = data();
-  d.boxes = [{ id: "t1", barcode: "UK-BOX-1", lines: [{ productId: "p1", qty: 1 }] }];
+  d.boxes = [{ id: "t1", barcode: "T-1", lines: [{ productId: "p1", qty: 1 }] }];
   d.requests[3] = { id: "r9", productId: "p1", qty: 1, status: "done", toteId: "t1", note: "Тула" };
   d.outboundBoxes = d.outboundBoxes.slice(0, 1);
   // Упакованные уезжают, неупакованная ждёт на складе.
@@ -141,13 +141,10 @@ test("собранное и не упакованное в рейс не идё�
   const only = (units) => applyShipRun(d, run({ requestIds: ["r9"], units }), "stf-ivan").flag;
   assert.equal(only(["UK-OUT-NOPE"]), "unpacked");
   // Саму тару сборки в машину тоже не грузят — даже вместе с упакованным.
-  assert.equal(
-    applyShipRun(d, run({ units: ["UK-OUT-1", "uk-box-1"] }), "stf-ivan").flag,
-    "unpacked",
-  );
+  assert.equal(applyShipRun(d, run({ units: ["UK-OUT-1", "t-1"] }), "stf-ivan").flag, "unpacked");
   // Кроссдок: тары нет, товар держит сама заявка — едет как раньше.
   delete d.requests[3].toteId;
-  assert.equal(only(["UK-PLT-7"]), undefined);
+  assert.equal(only(["P-7"]), undefined);
 });
 
 test("решение спорного: только старший, списание с причиной и не тем, кто нашёл", () => {

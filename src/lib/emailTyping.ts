@@ -23,7 +23,7 @@ const CYRILLIC = /[а-яё]/i;
 /**
  * Русская раскладка → латиница по месту клавиши, если в строке есть
  * кириллица. Нужна и почте, и полям скана: сканер «печатает» код
- * нажатиями, и при русской раскладке «UK-BOX-12» приходит как «ГЛ-ИЩЧ-12».
+ * нажатиями, и при русской раскладке «T-12» приходит как «ГЛ-ИЩЧ-12».
  */
 export function fixKeyboardLayout(value: string): string {
   return CYRILLIC.test(value) ? Array.from(value, (ch) => KEYS.get(ch) ?? ch).join("") : value;

@@ -269,7 +269,7 @@ export function LabelsScreen() {
   // кириллицу не кодирует, и на «УК-…» предпросмотр показывал бы ошибку там,
   // где реальная печать сработает.
   const previewCode =
-    batch[0] ?? (isProduct ? "4600000000017" : kind === "box" ? "UK-BOX-1234" : "UK-PLT-1234");
+    batch[0] ?? (isProduct ? "4600000000017" : kind === "box" ? "T-1234" : "P-1234");
 
   const num = (v: string, set: (s: string) => void) => (
     <Input
@@ -437,6 +437,7 @@ export function LabelsScreen() {
               onSaveAsNew={saveAsNew}
               onDelete={remove}
               dirty={dirty}
+              plain={!isProduct}
             />
           </div>
         </div>

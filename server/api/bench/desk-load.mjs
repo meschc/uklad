@@ -128,7 +128,7 @@ function cabinetData(n) {
   }));
   const boxes = Array.from({ length: Math.round(n / 2) }, (_, i) => ({
     id: `b${i}`,
-    barcode: `UK-BOX-${i}`,
+    barcode: `T-${i}`,
     lines: [{ productId: `pr${i % 300}`, qty: 1 }],
   }));
   return {

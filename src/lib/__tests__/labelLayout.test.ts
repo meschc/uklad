@@ -77,10 +77,29 @@ describe("раскладка наклейки", () => {
 
 describe("номер на наклейке", () => {
   it("делится на мелкий префикс и крупный номер", () => {
-    expect(splitCode("UK-BOX-1234")).toEqual({ prefix: "UK-BOX", number: "1234" });
+    expect(splitCode("UK-OUT-1234")).toEqual({ prefix: "UK-OUT", number: "1234" });
     expect(splitCode("UK-ORD-AB12CD")).toEqual({ prefix: "UK-ORD", number: "AB12CD" });
     expect(splitCode("ABC")).toEqual({ prefix: "", number: "ABC" });
   });
+});
+
+describe("наклейка тары: только код и номер", () => {
+  const tare = { codeType: "qr", layout: "vertical", plain: true, digits: 6 } as const;
+  const all = ["logo", "title", "seq", "warehouse", "code", "date", "fragile", "mark"] as const;
+  it.each([
+    [58, 40],
+    [43, 25],
+    [58, 60],
+    [100, 150],
+  ])(
+    "на ленте %i×%i реквизиты шаблона не печатаются, номер встаёт целиком",
+    (widthMm, heightMm) => {
+      const plan = planLabel({ ...tare, widthMm, heightMm, elements: all });
+      expect(plan.show).toMatchObject({ number: true, header: false, footer: false });
+      expect(plan.infoCount).toBe(0);
+      expect(plan.numberMm * 6 * 0.62).toBeLessThanOrEqual(plan.rest.w + 0.01);
+    },
+  );
 });
 
 describe("код этикетки отправления", () => {

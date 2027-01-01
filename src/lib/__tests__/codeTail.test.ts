@@ -8,8 +8,8 @@ describe("splitCode", () => {
   });
 
   it("наш ярлык — хвост номера после последнего дефиса", () => {
-    expect(splitCode("UK-BOX-28")).toEqual({ head: "UK-BOX-", tail: "28", rest: "" });
-    expect(splitCode("UK-BOX-000123")).toEqual({ head: "UK-BOX-00", tail: "0123", rest: "" });
+    expect(splitCode("T-28")).toEqual({ head: "T-", tail: "28", rest: "" });
+    expect(splitCode("T-12345")).toEqual({ head: "T-1", tail: "2345", rest: "" });
     expect(splitCode("UK-OUT-7KQ2ZD")).toEqual({ head: "UK-OUT-7K", tail: "Q2ZD", rest: "" });
   });
 
@@ -24,9 +24,9 @@ describe("splitCode", () => {
 
 describe("splitCodes", () => {
   it("выделяет коды в сообщении и не трогает слова и артикулы", () => {
-    expect(splitCodes("Тара UK-BOX-28 закреплена, TS-001-BLK × 2")).toEqual([
+    expect(splitCodes("Тара T-28 закреплена, TS-001-BLK × 2")).toEqual([
       "Тара ",
-      { code: "UK-BOX-28" },
+      { code: "T-28" },
       " закреплена, TS-001-BLK × 2",
     ]);
     expect(splitCodes("Посылка 87654321-0001-1 на месте")).toEqual([

@@ -5,7 +5,7 @@ import { Printer, Truck, Undo2 } from "lucide-react";
 import { useEditor } from "@/lib/store";
 import { workstationRepository } from "@/lib/data";
 import { groupRequestsByTarget } from "@/lib/fulfillment";
-import { parseVehicle, vehicleCode } from "@/lib/barcode";
+import { parseVehicle, tareCode, toteByCode, vehicleCode } from "@/lib/barcode";
 import {
   cancelledIds,
   classifyLoadScan,
@@ -204,12 +204,13 @@ function ShipGroup({
     }
     // Тара на хранении (на полке или невскрытое место приёмки) в машину не
     // едет: по документам уехало бы то, что стоит на складе.
-    const code = raw.trim().toUpperCase();
-    const stored = [...boxes, ...pallets].find(
-      (x) => x.barcode.toUpperCase() === code && (x.address || x.sealed),
-    );
-    if (stored) return flash("error", t("ws.ship.stored", { code }));
-    if (boxes.some((b) => b.barcode.toUpperCase() === code && waitingTotes.has(b.id)))
+    const tare = toteByCode(boxes, pallets, raw);
+    // Похоже на номер тары, а такой тары нет: это артикул товара или чужой код.
+    if (!tare && tareCode(raw))
+      return flash("error", t("ws.ship.notUnit", { code: raw }), "ws.ship.notUnit");
+    const code = tare?.barcode ?? raw.trim().toUpperCase();
+    if (tare && (tare.address || tare.sealed)) return flash("error", t("ws.ship.stored", { code }));
+    if (tare && waitingTotes.has(tare.id))
       return flash("error", t("ws.ship.toteUnpacked", { code }));
     // Грузовое место закрытой отгрузки (ярлык `UK-OUT-…` со станции
     // сортировки): посылки в нём уже сверены по направлению, пересканировать

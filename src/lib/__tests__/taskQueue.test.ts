@@ -56,7 +56,7 @@ describe("taskQueue", () => {
   });
 
   it("заявка проходит процессы по одному разу: сборка → упаковка → отгрузка", () => {
-    const tote: Box = { id: "b1", barcode: "UK-BOX-1", createdAt: 0, lines: [] };
+    const tote: Box = { id: "b1", barcode: "T-1", createdAt: 0, lines: [] };
     const at = (r: FulfillmentRequest) =>
       taskQueue({ ...empty, requests: [r], boxes: [tote] }, NOW).map((g) => g.process);
     const r = req({ id: "r1", note: "Тула" });
@@ -82,7 +82,7 @@ describe("taskQueue", () => {
   });
 
   it("упаковка — по таре: код тары и собранные штуки, частичная — сколько собрали", () => {
-    const tote: Box = { id: "b1", barcode: "UK-BOX-1", createdAt: 0, lines: [] };
+    const tote: Box = { id: "b1", barcode: "T-1", createdAt: 0, lines: [] };
     const g = groupOf(
       {
         boxes: [tote],
@@ -94,7 +94,7 @@ describe("taskQueue", () => {
       "packing",
     );
     expect(g?.items).toHaveLength(1);
-    expect(g?.items[0]).toMatchObject({ label: "UK-BOX-1", units: 5 });
+    expect(g?.items[0]).toMatchObject({ label: "T-1", units: 5 });
   });
 
   it("посылка без места сортировки ждёт сортировку, а не машину", () => {
@@ -125,14 +125,14 @@ describe("taskQueue", () => {
         boxes: [
           {
             id: "old",
-            barcode: "UK-BOX-2",
+            barcode: "T-2",
             createdAt: 0,
             lines: [{ productId: "p1", qty: 4 }],
             address: addr,
           },
           {
             id: "fresh",
-            barcode: "UK-BOX-3",
+            barcode: "T-3",
             createdAt: 0,
             lines: [],
             address: addr,
@@ -140,7 +140,7 @@ describe("taskQueue", () => {
           },
           {
             id: "sealed",
-            barcode: "UK-BOX-4",
+            barcode: "T-4",
             createdAt: 0,
             lines: [],
             address: addr,
@@ -188,14 +188,14 @@ describe("taskQueue", () => {
   it("вернуть на полку: собранное по отменённому заказу и посылка отменённого (прогон FBS 04.12)", () => {
     const tote: Box = {
       id: "b1",
-      barcode: "UK-BOX-743",
+      barcode: "T-743",
       createdAt: 0,
       lines: [{ productId: "p1", qty: 1 }],
     };
     const shelved: Box = {
       ...tote,
       id: "b2",
-      barcode: "UK-BOX-2",
+      barcode: "T-2",
       address: {
         floorId: "f",
         moduleId: "m",
@@ -244,7 +244,7 @@ describe("taskQueue", () => {
     );
     expect(g?.items).toEqual([
       { key: "putback:parcel:ob", label: "UK-ORD-9", units: 2, since: NOW - 9, active: false },
-      { key: "putback:b1", label: "UK-BOX-743", units: 1, since: NOW - 5, active: false },
+      { key: "putback:b1", label: "T-743", units: 1, since: NOW - 5, active: false },
     ]);
   });
 

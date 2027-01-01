@@ -6,8 +6,8 @@ import { fixKeyboardLayout } from "./emailTyping";
  *  — **EAN-13** — номер товара. Приходит извне (GS1), только цифры. Здесь
  *    живёт его проверка и генерация, но НЕ рисование: карточку товара и его
  *    печатный ярлык мы рисуем в QR (см. `lib/qr.ts`).
- *  — **UK-BOX- / UK-PLT-** — внутренние номера тары и паллет. Печатаем сами,
- *    поэтому формат наш: латиница и дефис, читаемые и с ободранной наклейки.
+ *  — **T-123 / P-123** — внутренние номера тары и паллет (Кирилл 01.01.2027:
+ *    на наклейке только QR и номер, вид тары — одной латинской буквой).
  *  — **Code128 B** — линейный штрихкод для наклеек тары: выбирается в
  *    конструкторе наравне с QR. Нужен там, где на складе стоят дешёвые
  *    лазерные «пистолеты»: они читают только одномерные коды, QR им не по
@@ -240,19 +240,19 @@ export function code128Modules(text: string): string | null {
 }
 
 /**
- * Порядковый номер в ярлыке пишется без нулей слева: UK-BOX-123. Ярлык рвётся,
+ * Порядковый номер в ярлыке пишется без нулей слева: T-123. Ярлык рвётся,
  * и номер набирают руками — каждый лишний ноль там лишний шанс ошибиться.
- * Старые ярлыки с нулями (UK-BOX-000123) продолжают находиться: см.
- * `normalizeCode`.
+ * Набранное с нулями («T-000123») и в русской раскладке читает `tareCode`.
  */
 
 /**
- * Префиксы внутренних ярлыков — латиницей: код, набранный руками в чужой
- * раскладке или прочитанный вслух по телефону, не должен зависеть от языка.
- * Ввод с русской раскладки («УК-…») чинится в `normalizeCode` ниже.
+ * Префиксы номеров тары — латиницей: Code128 кириллицу не кодирует. Буква
+ * короткая, и у продавца бывает артикул вроде `T-1234`, поэтому по одному
+ * префиксу тару не узнаём: сверяемся с реестром (`findByCode`), а там, где
+ * ждут товар, сначала ищем товар.
  */
-export const BOX_PREFIX = "UK-BOX-";
-export const PALLET_PREFIX = "UK-PLT-";
+const BOX_PREFIX = "T-";
+const PALLET_PREFIX = "P-";
 /** QR машины: печатается один раз на машину и висит в кабине, номер — после префикса. */
 const VEHICLE_PREFIX = "UK-VEH-";
 
@@ -277,7 +277,8 @@ export function parseVehicle(raw: string): string | null {
   return /^[A-ZА-ЯЁ0-9]{4,14}$/.test(plain) &&
     /\d/.test(plain) &&
     /[A-ZА-ЯЁ]/.test(plain) &&
-    !/^UK/.test(plain)
+    !/^UK/.test(plain) &&
+    !tareCode(code)
     ? toCyrillicPlate(plain)
     : null;
 }
@@ -306,10 +307,7 @@ function toCyrillicPlate(plain: string): string {
 
 /** Паллета или короб, который грузят в машину: код тары, а не товара. */
 export function isLoadUnit(raw: string): boolean {
-  const code = normalizeCode(raw);
-  return (
-    code.startsWith(BOX_PREFIX) || code.startsWith(PALLET_PREFIX) || code.startsWith("UK-OUT-")
-  );
+  return !!tareCode(raw) || normalizeCode(raw).startsWith("UK-OUT-");
 }
 
 export function generateBoxBarcode(seq: number): string {
@@ -320,10 +318,42 @@ export function generatePalletBarcode(seq: number): string {
   return PALLET_PREFIX + String(Math.max(1, Math.round(seq)));
 }
 
-/** Порядковый номер тары из кода: «UK-BOX-123» и «UK-BOX-000123» → 123. Не наш код — null. */
+/**
+ * Буква номера, как её могли набрать: латиница, русская буква, похожая видом
+ * или звуком, и латинская с той же клавиши, что русская (поле скана переводит
+ * раскладку по клавишам: «Т-12» приходит как «N-12», «П-12» — как «G-12»).
+ */
+const TARE_LETTER: Record<string, string> = {
+  T: BOX_PREFIX,
+  Т: BOX_PREFIX,
+  Е: BOX_PREFIX,
+  N: BOX_PREFIX,
+  P: PALLET_PREFIX,
+  Р: PALLET_PREFIX,
+  П: PALLET_PREFIX,
+  З: PALLET_PREFIX,
+  H: PALLET_PREFIX,
+  G: PALLET_PREFIX,
+};
+
+/**
+ * Номер тары или паллеты в нашем виде: «т-0012» → «T-12». Не похоже на номер
+ * тары — null. Похоже — ещё не значит, что такая тара есть: это мог быть
+ * артикул продавца.
+ */
+export function tareCode(raw: string): string | null {
+  const m = /^([A-ZА-Я])-0*([1-9]\d*)$/.exec(normalizeCode(raw));
+  const prefix = m && TARE_LETTER[m[1]];
+  return prefix ? prefix + m[2] : null;
+}
+
+/** Номер паллеты, а не коробки. */
+export const isPalletCode = (raw: string): boolean => !!tareCode(raw)?.startsWith(PALLET_PREFIX);
+
+/** Порядковый номер тары из кода: «T-123» → 123. Не наш код — null. */
 export function labelNumber(code: string): number | null {
-  const m = /^UK-(?:BOX|PLT)-(\d+)$/.exec(normalizeCode(code));
-  return m ? Number(m[1]) : null;
+  const tare = tareCode(code);
+  return tare ? Number(tare.slice(tare.indexOf("-") + 1)) : null;
 }
 
 /**
@@ -332,17 +362,13 @@ export function labelNumber(code: string): number | null {
  * набрать руками, не переключив раскладку.
  */
 export function normalizeCode(raw: string): string {
-  return (
-    raw
-      .trim()
-      .toUpperCase()
-      .replace(/\s+/g, "")
-      .replace(/^УК-/, "UK-")
-      .replace(/^УK-/, "UK-")
-      .replace(/^YK-/, "UK-")
-      // Нули слева в номере тары не значат ничего: UK-BOX-000012 и UK-BOX-12 — один ярлык.
-      .replace(/^(UK-(?:BOX|PLT)-)0+(?=\d)/, "$1")
-  );
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "")
+    .replace(/^УК-/, "UK-")
+    .replace(/^УK-/, "UK-")
+    .replace(/^YK-/, "UK-");
 }
 
 /**
@@ -350,8 +376,9 @@ export function normalizeCode(raw: string): string {
  *
  * Сравнивать напрямую нельзя: с одной стороны — то, что выплюнул сканер или
  * набрали руками, с другой — то, что лежит в базе. Нормализуются обе стороны,
- * иначе «uk-box-000012 » мимо «UK-BOX-000012» проходит молча, а кладовщик
- * видит «неизвестная тара» с правильным ярлыком в руках.
+ * иначе «t-12 » мимо «T-12» проходит молча, а кладовщик видит «неизвестная
+ * тара» с правильным ярлыком в руках. Не нашли как есть — пробуем как номер
+ * тары, набранный с нулями или в русской раскладке.
  */
 export function findByCode<T extends { barcode: string }>(
   items: readonly T[],
@@ -360,7 +387,12 @@ export function findByCode<T extends { barcode: string }>(
   const code = normalizeCode(raw);
   // Пустой код не ищем: у объекта без ярлыка `barcode` тоже пустой, и поиск
   // «ничего» вернул бы первый попавшийся.
-  return code ? items.find((it) => normalizeCode(it.barcode) === code) : undefined;
+  if (!code) return undefined;
+  const tare = tareCode(code);
+  return (
+    items.find((it) => normalizeCode(it.barcode) === code) ??
+    (tare ? items.find((it) => normalizeCode(it.barcode) === tare) : undefined)
+  );
 }
 
 /** Коды товара, по которым его узнаёт сканер: основной штрихкод и дополнительные. */

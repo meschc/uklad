@@ -23,7 +23,7 @@ async function start(email, ip) {
   const data = stocked({
     ...base,
     products: [card("box", "s1"), card("req", "s1"), card("old", "s1"), card("free", "s1")],
-    boxes: [{ id: "b1", barcode: "UK-BOX-1", lines: [{ productId: "box", qty: 7 }] }],
+    boxes: [{ id: "b1", barcode: "T-1", lines: [{ productId: "box", qty: 7 }] }],
     requests: [
       { id: "r1", productId: "req", qty: 1, status: "new" },
       { id: "r2", productId: "old", qty: 1, status: "cancelled" },

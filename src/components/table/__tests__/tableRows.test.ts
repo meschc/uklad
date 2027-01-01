@@ -60,7 +60,7 @@ describe("строки таблицы номенклатуры", () => {
     const stock = stockByProduct([
       {
         id: "b1",
-        barcode: "UK-BOX-1",
+        barcode: "T-1",
         address: addr,
         lines: [{ productId: product.id, qty: 2 }],
       } as never,
@@ -79,10 +79,10 @@ describe("строки таблицы номенклатуры", () => {
     const { warehouse: wh, at } = plan();
     const addr = at(0);
     const stock = stockByProduct([
-      { id: "b1", barcode: "UK-BOX-1", lines: [{ productId: product.id, qty: 2 }] } as never,
+      { id: "b1", barcode: "T-1", lines: [{ productId: product.id, qty: 2 }] } as never,
       {
         id: "b2",
-        barcode: "UK-BOX-2",
+        barcode: "T-2",
         address: addr,
         lines: [{ productId: product.id, qty: 0 }],
       } as never,
@@ -100,19 +100,19 @@ describe("строки таблицы номенклатуры", () => {
     const stock = stockByProduct([
       {
         id: "b1",
-        barcode: "UK-BOX-1",
+        barcode: "T-1",
         address: home,
         lines: [{ productId: product.id, qty: 1 }],
       } as never,
       {
         id: "b2",
-        barcode: "UK-BOX-2",
+        barcode: "T-2",
         address: other,
         lines: [{ productId: product.id, qty: 1 }],
       } as never,
       {
         id: "b3",
-        barcode: "UK-BOX-3",
+        barcode: "T-3",
         address: other,
         lines: [{ productId: product.id, qty: 1 }],
       } as never,

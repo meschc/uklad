@@ -142,7 +142,10 @@ export function LookupScreen() {
           {parcel.state === "cancelled" && <ParcelOpen key={parcel.box.id} card={parcel} t={t} />}
         </>
       ) : (
-        <ResultCard result={result} t={t} />
+        <>
+          <ResultCard result={result} t={t} />
+          {printable?.sameCode && <ProductResult result={printable.sameCode} t={t} />}
+        </>
       )}
       <LookupBrowser onCode={onScan} />
     </ScreenShell>

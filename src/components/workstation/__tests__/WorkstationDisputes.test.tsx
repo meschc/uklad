@@ -24,7 +24,7 @@ function login(role: string) {
   });
   useEditor.getState().raiseDispute({
     kind: "shortage",
-    toteCode: "UK-BOX-000007",
+    toteCode: "T-7",
     productId: s.products[0].id,
     qty: 2,
     raisedBy: "other",

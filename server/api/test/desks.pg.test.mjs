@@ -154,9 +154,9 @@ test(
     const edited = {
       ...start.data,
       boxes: [
-        { id: "b1", barcode: "UK-BOX-1", address: cell, lines: [{ productId: "pr1", qty: 3 }] },
-        { id: "t1", barcode: "UK-BOX-7", lines: [] },
-        { id: "b9", barcode: "UK-BOX-9", lines: [{ productId: "pr1", qty: 2 }] },
+        { id: "b1", barcode: "T-1", address: cell, lines: [{ productId: "pr1", qty: 3 }] },
+        { id: "t1", barcode: "T-7", lines: [] },
+        { id: "b9", barcode: "T-9", lines: [{ productId: "pr1", qty: 2 }] },
       ],
       requests: [{ id: "r1", productId: "pr1", qty: 2, status: "new", note: "Тула" }],
     };
@@ -569,8 +569,8 @@ test(
         data: {
           ...start.data,
           boxes: [
-            { id: "b1", barcode: "UK-BOX-1", address: cell, lines: [{ productId: "pr1", qty: 5 }] },
-            { id: "t1", barcode: "UK-BOX-7", lines: [] },
+            { id: "b1", barcode: "T-1", address: cell, lines: [{ productId: "pr1", qty: 5 }] },
+            { id: "t1", barcode: "T-7", lines: [] },
           ],
           requests: [{ id: "r1", productId: "pr1", qty: 3, status: "new", note: "Тула" }],
         },

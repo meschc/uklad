@@ -117,9 +117,7 @@ describe("createCatalogRepository", () => {
     const repo = createCatalogRepository(
       fakePort({
         deleteProducts,
-        boxes: [
-          { id: "b", barcode: "UK-BOX-1", createdAt: 1, lines: [{ productId: "p1", qty: 7 }] },
-        ],
+        boxes: [{ id: "b", barcode: "T-1", createdAt: 1, lines: [{ productId: "p1", qty: 7 }] }],
         requests: [{ id: "r", productId: "p2", qty: 1, status: "new", createdAt: 1, updatedAt: 1 }],
       } as never),
     );

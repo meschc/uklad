@@ -48,7 +48,7 @@ function stand(lines: Box["lines"], requests: FulfillmentRequest[] = []) {
           prod("p2", "4600000000024"),
           prod("p3", "4600000000031"),
         ],
-        boxes: [{ id: "b1", barcode: "UK-BOX-000001", createdAt: 0, lines }],
+        boxes: [{ id: "b1", barcode: "T-1", createdAt: 0, lines }],
         requests,
         receivingEvents: [],
         expectedShipments: [],
@@ -56,7 +56,7 @@ function stand(lines: Box["lines"], requests: FulfillmentRequest[] = []) {
   );
   const s = () => store.getState();
   s().badgeLogin(badgeCode("s1"), "pack");
-  expect(s().packStart("UK-BOX-000001", "UK-OUT-1")).toBeNull();
+  expect(s().packStart("T-1", "UK-OUT-1")).toBeNull();
   /** Полный цикл одной штуки: скан товара → скан напечатанной этикетки. */
   const packOne = (code: string) => {
     const r = s().packScanItem(code);
@@ -115,7 +115,7 @@ describe("стол упаковки от тары", () => {
     // то, что осталось в таре.
     expect(found).toContainEqual(["not_in_tote", "p2", 2, "s1"]);
     expect(found).toContainEqual(["shortage", "p1", 2, "s1"]);
-    expect(s().disputes.every((d) => d.toteCode === "UK-BOX-000001" && !d.resolution)).toBe(true);
+    expect(s().disputes.every((d) => d.toteCode === "T-1" && !d.resolution)).toBe(true);
   });
 
   it("несколько заказов в одной таре: штука находит свой, заказ закрывается своей этикеткой", () => {
@@ -330,7 +330,7 @@ describe("сервер принимает то, что пакует стол", (
         },
       ],
     });
-    expect(store.s().packStart("UK-BOX-000001", "UK-OUT-1")).toBe("ws.tote.receiving");
+    expect(store.s().packStart("T-1", "UK-OUT-1")).toBe("ws.tote.receiving");
   });
 });
 
@@ -346,7 +346,7 @@ describe("заказ в двух тарах", () => {
     st.store.setState({
       boxes: [
         ...st.s().boxes,
-        { id: "b2", barcode: "UK-BOX-2", createdAt: 0, lines: [{ productId: "p2", qty: 1 }] },
+        { id: "b2", barcode: "T-2", createdAt: 0, lines: [{ productId: "p2", qty: 1 }] },
       ],
     });
     return st;
@@ -354,7 +354,7 @@ describe("заказ в двух тарах", () => {
 
   it("половину заказа не пакуют: экран называет вторую тару", () => {
     const { s } = split();
-    expect(s().packScanItem("4600000000017")).toMatchObject({ kind: "held", rest: ["UK-BOX-2"] });
+    expect(s().packScanItem("4600000000017")).toMatchObject({ kind: "held", rest: ["T-2"] });
     s().packFinish();
     // Штука осталась в таре и ждёт вторую часть: это не недостача.
     expect(s().disputes).toEqual([]);
@@ -365,7 +365,7 @@ describe("заказ в двух тарах", () => {
   it("вторая тара пересыпается, и заказ уходит одной посылкой", () => {
     const { s, packOne } = split();
     s().packScanItem("4600000000017");
-    expect(s().packMergeTote("UK-BOX-2")).toMatchObject({ fromId: "b2" });
+    expect(s().packMergeTote("T-2")).toMatchObject({ fromId: "b2" });
     expect(s().boxes.find((b) => b.id === "b2")!.lines).toEqual([]);
     expect(s().requests.map((r) => r.toteId)).toEqual(["b1", "b1"]);
     expect(packOne("4600000000017")).toBe("ok");
@@ -385,7 +385,7 @@ describe("заказ в двух тарах", () => {
         req({ id: "c", productId: "p2", toteId: "b2", externalId: "8", source: "ozon" }),
       ],
     });
-    expect(s().packMergeTote("UK-BOX-2")).toEqual({ problem: "mixed" });
+    expect(s().packMergeTote("T-2")).toEqual({ problem: "mixed" });
   });
 });
 
@@ -438,11 +438,11 @@ describe("заказ отменили после сборки", () => {
 describe("товар не из этой тары", () => {
   it("упаковщик видит, в какой таре товар числится по учёту", () => {
     const boxes: Box[] = [
-      { id: "b1", barcode: "UK-BOX-000001", createdAt: 0, lines: [{ productId: "p1", qty: 1 }] },
-      { id: "b2", barcode: "UK-BOX-000002", createdAt: 0, lines: [{ productId: "p2", qty: 3 }] },
-      { id: "b3", barcode: "UK-BOX-000003", createdAt: 0, lines: [{ productId: "p2", qty: 0 }] },
+      { id: "b1", barcode: "T-1", createdAt: 0, lines: [{ productId: "p1", qty: 1 }] },
+      { id: "b2", barcode: "T-2", createdAt: 0, lines: [{ productId: "p2", qty: 3 }] },
+      { id: "b3", barcode: "T-3", createdAt: 0, lines: [{ productId: "p2", qty: 0 }] },
     ];
-    expect(boxesHolding(boxes, "p2", "b1")).toEqual(["UK-BOX-000002"]);
+    expect(boxesHolding(boxes, "p2", "b1")).toEqual(["T-2"]);
     expect(boxesHolding(boxes, "p3", "b1")).toEqual([]);
   });
 });
@@ -466,7 +466,7 @@ describe("защита от ошибок упаковщика", () => {
     const why = (code: string) => explainScan(s().packSession!, s().boxes[0], s().products, code);
     expect(why(used)).toBe("label_used");
     expect(why("UK-LBL-ЧУЖАЯ-001")).toBe("label_foreign");
-    expect(why("UK-BOX-000001")).toBe("tote_code");
+    expect(why("T-1")).toBe("tote_code");
     expect(why("UK-OUT-1")).toBe("tote_code");
     expect(why("4600000000017")).toBe("product_not_label");
     expect(why(s().packSession!.units.at(-1)!.labelCode)).toBeNull();
@@ -488,7 +488,7 @@ describe("тара сборки", () => {
     { id: "pB", partnerId: "B" },
   ] as Product[];
   const tote = (lines: Box["lines"], patch: Partial<Box> = {}) =>
-    ({ id: "t1", barcode: "UK-BOX-7", createdAt: 0, lines, ...patch }) as Box;
+    ({ id: "t1", barcode: "T-7", createdAt: 0, lines, ...patch }) as Box;
   const req = (id: string, productId: string, note: string, patch = {}) =>
     ({
       id,
@@ -566,7 +566,7 @@ describe("cancelledInTote", () => {
   it("отменили на середине сборки: в таре ждём собранное, а не заказанное", () => {
     const box = {
       id: "b1",
-      barcode: "UK-BOX-1",
+      barcode: "T-1",
       createdAt: 0,
       lines: [{ productId: "p1", qty: 1 }],
     };

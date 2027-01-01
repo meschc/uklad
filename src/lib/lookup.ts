@@ -1,5 +1,5 @@
 import { addressKey, cellDimsCm, parseAddress, type CellDims } from "./address";
-import { BOX_PREFIX, PALLET_PREFIX, findByCode, findProduct, normalizeCode } from "./barcode";
+import { findByCode, findProduct, normalizeCode } from "./barcode";
 import type { Box, CellAddress, Pallet, Product, Warehouse } from "./types";
 
 /**
@@ -31,15 +31,17 @@ export interface LookupLine {
   boxBarcode?: string;
 }
 
+interface ProductLookup {
+  kind: "product";
+  product: Product;
+  total: number;
+  places: LookupPlace[];
+  /** Назначенная товару ячейка: место на плане, а не остаток. */
+  home: string | null;
+}
+
 export type LookupResult =
-  | {
-      kind: "product";
-      product: Product;
-      total: number;
-      places: LookupPlace[];
-      /** Назначенная товару ячейка: место на плане, а не остаток. */
-      home: string | null;
-    }
+  | ProductLookup
   | {
       kind: "box";
       box: Box;
@@ -49,6 +51,8 @@ export type LookupResult =
       placed: boolean;
       lines: LookupLine[];
       total: number;
+      /** Товар продавца с таким же артикулом или штрихкодом. */
+      sameCode: ProductLookup | null;
     }
   | {
       kind: "pallet";
@@ -57,6 +61,7 @@ export type LookupResult =
       placed: boolean;
       boxes: { box: Box; label: string | null; placed: boolean; total: number }[];
       total: number;
+      sameCode: ProductLookup | null;
     }
   | {
       kind: "cell";
@@ -133,14 +138,30 @@ function dimsAt(addr: CellAddress, warehouse: Warehouse): CellDims | null {
   return mod ? cellDimsCm(mod, addr.shelfIndex) : null;
 }
 
+function productResult(code: string, data: LookupData): ProductLookup | null {
+  const product = findProduct(data.products, code);
+  if (!product) return null;
+  const places = placesOf(product, data);
+  const home = data.placements[product.id];
+  return {
+    kind: "product",
+    product,
+    total: places.reduce((s, p) => s + p.qty, 0),
+    places,
+    home: home ? data.format(home) : null,
+  };
+}
+
 export function lookup(raw: string, data: LookupData): LookupResult {
   const code = normalizeCode(raw);
   if (!code) return { kind: "none", code: raw.trim() };
 
-  // 1) Внутренние ярлыки — по префиксу: их формат придуман нами и однозначен.
-  if (code.startsWith(BOX_PREFIX)) {
-    const box = findByCode(data.boxes, code);
-    if (!box) return { kind: "none", code };
+  const product = productResult(code, data);
+
+  // 1) Тара и паллета — по реестру, а не по виду номера: «T-1234» бывает и
+  //    артикулом продавца. Совпало и то и другое — показываем оба ответа.
+  const box = findByCode(data.boxes, code);
+  if (box) {
     const lines = linesOf(box, data.products);
     return {
       kind: "box",
@@ -150,12 +171,12 @@ export function lookup(raw: string, data: LookupData): LookupResult {
       placed: !!box.address,
       lines,
       total: sum(lines),
+      sameCode: product,
     };
   }
 
-  if (code.startsWith(PALLET_PREFIX)) {
-    const pallet = findByCode(data.pallets, code);
-    if (!pallet) return { kind: "none", code };
+  const pallet = findByCode(data.pallets, code);
+  if (pallet) {
     const boxes = data.boxes
       .filter((b) => b.palletId === pallet.id)
       .map((box) => ({
@@ -171,23 +192,13 @@ export function lookup(raw: string, data: LookupData): LookupResult {
       placed: !!pallet.address,
       boxes,
       total: boxes.reduce((s, b) => s + b.total, 0),
+      sameCode: product,
     };
   }
 
   // 2) Товар — по штрихкоду или артикулу: с поля сканера приходит штрихкод, с
   //    клавиатуры чаще набирают артикул.
-  const product = findProduct(data.products, code);
-  if (product) {
-    const places = placesOf(product, data);
-    const home = data.placements[product.id];
-    return {
-      kind: "product",
-      product,
-      total: places.reduce((s, p) => s + p.qty, 0),
-      places,
-      home: home ? data.format(home) : null,
-    };
-  }
+  if (product) return product;
 
   // 3) Ярлык ячейки — это её адрес в том же виде, что в интерфейсе.
   const addr = parseAddress(data.warehouse, raw);

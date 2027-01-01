@@ -23,9 +23,9 @@ const data = () => ({
   },
   products: [{ id: "p1" }, { id: "p2" }],
   boxes: [
-    { id: "b1", barcode: "UK-BOX-1", address: ADDR, lines: [{ productId: "p1", qty: 10 }] },
-    { id: "b2", barcode: "UK-BOX-2", lines: [{ productId: "p1", qty: 4 }] },
-    { id: "b3", barcode: "UK-BOX-3", address: ADDR, sealed: true, lines: [] },
+    { id: "b1", barcode: "T-1", address: ADDR, lines: [{ productId: "p1", qty: 10 }] },
+    { id: "b2", barcode: "T-2", lines: [{ productId: "p1", qty: 4 }] },
+    { id: "b3", barcode: "T-3", address: ADDR, sealed: true, lines: [] },
   ],
   disputes: [],
   placements: {},
@@ -72,7 +72,7 @@ test("меньше учёта — недостача, больше — изли�
   assert.equal(byProduct.p2.kind, "inventory_over");
   assert.equal(byProduct.p2.qty, 3);
   assert.equal(byProduct.p1.raisedBy, "stf-ivan");
-  assert.equal(byProduct.p1.toteCode, "UK-BOX-1");
+  assert.equal(byProduct.p1.toteCode, "T-1");
 });
 
 test("пересчёт не двигает остатки: строки тары те же", () => {
@@ -206,7 +206,7 @@ test("запись стола: решение рядового сотрудни�
 test("тара с нерешённым расхождением заморожена: из неё не собирают", () => {
   const { applyPickUnit } = require("../src/cabinet/deskPick");
   const d = data();
-  d.boxes.push({ id: "tote", barcode: "UK-BOX-9", lines: [] });
+  d.boxes.push({ id: "tote", barcode: "T-9", lines: [] });
   d.requests = [{ id: "r1", productId: "p1", qty: 1, status: "in_progress" }];
   d.staffEvents = [];
   const body = {
@@ -227,7 +227,7 @@ test("тара с нерешённым расхождением: в неё не 
   const { applyRecvUnit, applyRecvAttach } = require("../src/cabinet/deskReceive");
   const d = data();
   d.products.push({ id: "p3" });
-  d.pallets = [{ id: "pl1", barcode: "UK-PLT-1", boxIds: [] }];
+  d.pallets = [{ id: "pl1", barcode: "P-1", boxIds: [] }];
   d.disputes = [open("inventory_short", 2, { boxId: "b2" })];
   const unit = { eventId: "r1", at: AT, productId: "p1", boxId: "b2", qty: 1 };
   assert.equal(applyRecvUnit(d, unit, "stf-ivan").flag, "stock");
@@ -243,7 +243,7 @@ const withPlan = () => ({
     ...data().warehouse,
     floors: [{ id: "f1", modules: [{ id: "m1", shelves: [{ id: "s0", cells: 2 }] }] }],
   },
-  boxes: [...data().boxes, { id: "b4", barcode: "UK-BOX-4", lines: [] }],
+  boxes: [...data().boxes, { id: "b4", barcode: "T-4", lines: [] }],
 });
 const FREE = { ...ADDR, cellIndex: 1 };
 const cellCount = (lines, over = {}) => ({ eventId: "icc-1", at: AT, cell: FREE, lines, ...over });
@@ -309,7 +309,7 @@ test("найденное — только в свободную тару: без
 
 test("ячейка с паллетой — не пустая, с одним назначением — пустая; тара с паллеты — не свободная", () => {
   const found = [{ productId: "p1", qty: 1 }];
-  const pallet = (over) => ({ id: "pl1", barcode: "UK-PLT-1", boxIds: [], ...over });
+  const pallet = (over) => ({ id: "pl1", barcode: "P-1", boxIds: [], ...over });
   // Паллета стоит в этой ячейке.
   const withPallet = { ...withPlan(), pallets: [pallet({ address: FREE })] };
   assert.equal(applyInvCell(withPallet, cellCount([]), "stf-ivan").flag, "busy");

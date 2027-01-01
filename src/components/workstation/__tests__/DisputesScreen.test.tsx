@@ -13,7 +13,7 @@ import { DisputesScreen } from "../DisputesScreen";
 function raise() {
   return useEditor.getState().raiseDispute({
     kind: "not_in_tote",
-    toteCode: "UK-BOX-000007",
+    toteCode: "T-7",
     productId: useEditor.getState().products[0].id,
     raisedBy: "s1",
   });
