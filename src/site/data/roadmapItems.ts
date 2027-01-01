@@ -303,16 +303,28 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
   },
   {
     id: "marketplaces",
-    title: c("Обмен с маркетплейсами", "Exchange with the marketplaces"),
+    title: c("Обмен с Ozon", "Exchange with Ozon"),
     summary: c(
-      "Wildberries, Ozon, Яндекс Маркет, Авито и Мегамаркет: ключи площадок хранятся на сервере зашифрованными, заказы приезжают в задания склада",
-      "Wildberries, Ozon, Yandex Market, Avito and Megamarket: platform keys are stored encrypted on the server, orders arrive as warehouse tasks",
+      "Ключ продавца хранится на сервере зашифрованным, заказы Ozon сами приезжают в задания склада",
+      "The seller key is stored encrypted on the server, Ozon orders arrive as warehouse tasks by themselves",
     ),
     status: "progress",
     track: "integrations",
     milestone: "exchange",
     mapNode: "cab-integrations",
     landing: true,
+  },
+  {
+    id: "marketplaces-next",
+    title: c("Wildberries и Яндекс Маркет", "Wildberries and Yandex Market"),
+    summary: c(
+      "Заказы, ярлыки и остатки с других площадок тем же путём, что и с Ozon",
+      "Orders, labels and stock from other marketplaces, the same way as with Ozon",
+    ),
+    status: "idea",
+    track: "integrations",
+    milestone: "exchange",
+    mapNode: "int-wb-full",
   },
   {
     id: "mobile-picker",
