@@ -153,6 +153,8 @@ export function parseShipmentRows(
     const cells = matrix[r];
     if (!cells || cells.every((c) => (c ?? "").trim() === "")) continue;
     const code = (cells[codeCol] ?? "").trim();
+    // «Итого» под таблицей накладной — не товар.
+    if (!code && matrix[r].some((c) => /^(итого|всего|total)/i.test((c ?? "").trim()))) continue;
     const qty = toQty(cells[qtyCol] ?? "");
     const product = bySku.get(code.toLowerCase()) ?? byBarcode.get(code);
 

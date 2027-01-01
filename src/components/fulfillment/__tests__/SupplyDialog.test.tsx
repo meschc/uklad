@@ -39,11 +39,12 @@ describe("список поставки файлом", () => {
       ["2", a.sku, a.name, "6"],
       ["3", b.barcode, b.name, "5"],
       ["4", "НЕТ-1", "Чужое", "3"],
+      ["", "", "Итого", "38"],
     ];
     render(<SupplyDialog onClose={onClose} />);
     await upload(user);
     expect(await screen.findByText(/Товаров из файла: 2/)).toBeInTheDocument();
-    expect(screen.getByText(/НЕТ-1/)).toBeInTheDocument();
+    expect(screen.getByText(/Не добавили строк: 1\..*НЕТ-1/)).toBeInTheDocument();
 
     // Второй раз тот же файл ничего не удваивает.
     await upload(user);
