@@ -24,10 +24,10 @@ import { href, routePath, type Page, type Route } from "./route";
 const TITLES: Record<Page, Copy> = {
   // Заголовок первого экрана (Кирилл 25 дек): тот же текст стоит в шаблоне
   // `index.html` — он попадает в превью до того, как отработает предрендер.
-  // С 21 окт на главной открывается страница для складов — заголовок её же.
+  // С 29.12 на главной — страница для FBS-фулфилмента, заголовок её первого экрана.
   landing: c(
-    "Адаптивная система управления складом — Уклад",
-    "An adaptive warehouse management system — Uklad",
+    "WMS для FBS-фулфилмента: Ozon, Wildberries, Маркет — Уклад",
+    "A WMS for FBS fulfilment: Ozon, Wildberries, Market — Uklad",
   ),
   warehouses: c(
     "Адаптивная система управления складом — Уклад",
@@ -55,8 +55,8 @@ const TITLES: Record<Page, Copy> = {
  */
 const DESCRIPTIONS: Record<Page, Copy> = {
   landing: c(
-    `Хранение и учёт товара, сотрудники и задачи, связь с селлерами в одной системе. Внедрим и адаптируем под ваши процессы. ${freeMonthsTitle()}.`,
-    `Stock and storage, staff and tasks, and seller communication in one system. We roll it out and adapt it to your processes. ${OFFER.freeMonths} months free.`,
+    `Заказы Ozon, Wildberries и Маркета в одной очереди по сроку отгрузки, сборка по ячейкам, ярлык площадки на упаковке. ${freeMonthsTitle()}.`,
+    `Ozon, Wildberries and Market orders in one queue by shipping deadline, picking by cell, the marketplace label at packing. ${OFFER.freeMonths} months free.`,
   ),
   warehouses: c(
     `Хранение и учёт товара, сотрудники и задачи, связь с селлерами в одной системе. Внедрим и адаптируем под ваши процессы. ${freeMonthsTitle()}.`,

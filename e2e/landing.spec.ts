@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 import { acceptCookies, expectNoOverflow, scrollTo } from "./helpers";
 
 /**
- * Главная глазами склада, который пришёл первый раз. С 21 окт на главной
- * открывается страница для складов (Кирилл: «главная сейчас это то, что для
- * складов»); прежняя главная для селлеров на паузе.
+ * Главная глазами склада, который пришёл первый раз. С 29.12 на главной —
+ * страница для FBS-фулфилмента (Кирилл выбрал «Сделать её главной»); страница
+ * складов хранения живёт на `/warehouses/`, прежняя главная для селлеров на паузе.
  */
 test.describe("Главная", () => {
   test.beforeEach(async ({ page }) => {
@@ -14,13 +14,11 @@ test.describe("Главная", () => {
 
   test("первый экран объясняет, что это", async ({ page }) => {
     await expect(page).toHaveTitle(/Уклад/);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "система управления складом",
-    );
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("FBS-заказы");
   });
 
   test("все секции страницы на месте", async ({ page }) => {
-    for (const id of ["inside", "tariffs", "faq", "connect"]) {
+    for (const id of ["tariffs", "faq", "connect"]) {
       await expect(page.locator(`#${id}`)).toBeAttached();
     }
   });
@@ -45,9 +43,7 @@ test.describe("Главная", () => {
         page.evaluate(() => document.getElementById("tariffs")!.getBoundingClientRect().top),
       )
       .toBeLessThan(200);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "система управления складом",
-    );
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("FBS-заказы");
   });
 
   test("подвал раскрывает владельца сайта", async ({ page }) => {
