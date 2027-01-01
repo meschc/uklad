@@ -44,8 +44,8 @@ const T = {
   fCompanyPh: c("ООО или ИП, необязательно", "Company or sole trader, optional"),
   fNeed: c("Что нужно", "What you need"),
   fNeedPh: c(
-    "Например: 1 200 SKU, отгружаем на Wildberries и Ozon, ищем склад в Подмосковье",
-    "For example: 1,200 SKUs, we ship to Wildberries and Ozon, looking for a warehouse near Moscow",
+    "Например: 1 200 SKU, отгружаем на Ozon, ищем склад в Подмосковье",
+    "For example: 1,200 SKUs, we ship to Ozon, looking for a warehouse near Moscow",
   ),
   formTitle: c("Написать нам", "Write to us"),
   send: c("Отправить", "Send"),

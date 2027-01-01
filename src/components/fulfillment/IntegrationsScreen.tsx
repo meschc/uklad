@@ -82,7 +82,8 @@ export function IntegrationsScreen() {
                   spec={spec}
                   config={integrations[spec.id] ?? {}}
                   on={isOn(spec)}
-                  soon={isSoon(spec)}
+                  // Подключённую раньше не запираем: ключ должно быть можно удалить.
+                  soon={isSoon(spec) && !isOn(spec)}
                   onChange={(patch) => updateIntegration(spec.id, patch)}
                   t={t}
                 />
