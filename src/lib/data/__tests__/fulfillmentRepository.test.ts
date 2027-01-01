@@ -204,7 +204,7 @@ describe("createFulfillmentRepository", () => {
     const res = await repo.crossDock("prod-1", 5, "ship-1", "box-1");
 
     // Assert
-    expect(applyCrossDock).toHaveBeenCalledWith("prod-1", 5, "ship-1", "box-1");
+    expect(applyCrossDock).toHaveBeenCalledWith("prod-1", 5, "ship-1", "box-1", undefined);
     expect(res).toEqual({ ok: true, data: 3 });
   });
 
