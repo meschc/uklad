@@ -202,9 +202,7 @@ test.describe("Правовая информация", () => {
     await footer.scrollIntoViewIfNeeded();
     await footer.getByRole("link", { name: "Тарифы" }).click();
 
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "система управления складом",
-    );
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("FBS-заказы");
     await expect
       .poll(async () =>
         page.evaluate(() => document.getElementById("tariffs")!.getBoundingClientRect().top),
