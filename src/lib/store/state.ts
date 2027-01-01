@@ -497,6 +497,8 @@ export interface ReceiveInput {
   marks?: string[];
   /** Сколько штук без кода ЧЗ: спорным «Нет кода ЧЗ» старшему, в карантин. */
   unmarked?: number;
+  /** Заявка, ради которой штука легла в тару на упаковку (приёмка с подсказкой). */
+  requestId?: string;
 }
 
 export interface FulfillmentSlice {
@@ -625,7 +627,14 @@ export interface RequestsSlice {
    * Возвращает, сколько единиц ушло в заявки (остальное — на склад как обычно).
    * `boxId` — тара приёмки, куда товар лёг: ушедшее в заявки из неё снимается.
    */
-  applyCrossDock: (productId: string, qty: number, shipmentId?: string, boxId?: string) => number;
+  applyCrossDock: (
+    productId: string,
+    qty: number,
+    shipmentId?: string,
+    boxId?: string,
+    /** Раздать только этой заявке — приёмка с подсказкой. */
+    requestId?: string,
+  ) => number;
   /**
    * Отменённое без места (`cancelledLoose`): старший кладёт товар в тару.
    * `false` — класть нечего или тара не подходит.

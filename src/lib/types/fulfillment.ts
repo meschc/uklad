@@ -190,6 +190,22 @@ export interface ReceivingProgress {
   boxId: string | null;
   /** Принято этим кладовщиком за текущий заход — цифра «за смену» в полосе. */
   received: number;
+  /** Тары, которые приёмщик назначил под свой тип товара (`receivingGuide.ts`). */
+  totes?: GuideTote[];
+  /** Приёмщик перешёл на приём количеством, без подсказок. */
+  manual?: boolean;
+}
+
+/** Тип тары на приёмке: что в неё кладут. */
+export type ToteKind = "small" | "large" | "multi" | "store";
+
+/** Тара, назначенная под тип товара, пока её не закрыли. */
+export interface GuideTote {
+  kind: ToteKind;
+  /** Назначение заказов в таре; у хранения его нет. */
+  target?: string;
+  boxId: string;
+  shipmentId: string;
 }
 
 /**

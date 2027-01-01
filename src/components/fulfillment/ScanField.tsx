@@ -3,7 +3,7 @@ import { ScanLine } from "lucide-react";
 import { useScannerInput } from "@/lib/useScannerInput";
 import { fixKeyboardLayout } from "@/lib/emailTyping";
 import { useT } from "@/lib/i18n";
-import { SHIFT_CODE_PREFIX } from "@/lib/workstation";
+import { takeScan } from "@/lib/stationScan";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { eyebrow } from "@/components/ui/eyebrow";
@@ -20,15 +20,6 @@ import { CameraScanButton } from "./CameraScan";
  * нужно. Фильтр по «такому же коду» здесь был бы вреден: на сборке один и тот
  * же артикул сканируют подряд, и каждая вторая единица просто терялась бы.
  */
-
-/** Событие окна: отсканирован код отметки смены. */
-export const SHIFT_SCAN_EVENT = "uklad:shift-scan";
-
-/** Время последнего скана — по нему шапка стола видит, что сканер работает. */
-/** Событие окна: в любое поле скана пришёл код. */
-export const SCAN_EVENT = "uklad:scan";
-
-export let lastScanAt: number | null = null;
 
 export type ScanStatus = "idle" | "ok" | "warn" | "error";
 
@@ -69,18 +60,11 @@ export function ScanField({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const submit = (raw: string) => {
-    const code = raw.trim();
-    if (!code || disabled) return;
-    lastScanAt = Date.now();
-    window.dispatchEvent(new Event(SCAN_EVENT));
+    if (!raw.trim() || disabled) return;
     setValue("");
     setTyping(false);
-    // Код отметки смены не относится к шагу экрана: его ловит рабочее место.
-    if (code.toUpperCase().startsWith(SHIFT_CODE_PREFIX)) {
-      window.dispatchEvent(new CustomEvent(SHIFT_SCAN_EVENT, { detail: code }));
-      return;
-    }
-    onSubmit(code);
+    const code = takeScan(raw);
+    if (code) onSubmit(code);
   };
 
   useScannerInput({

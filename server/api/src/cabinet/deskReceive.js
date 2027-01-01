@@ -48,9 +48,9 @@ const orderedInTote = (data, boxId, productId) =>
     .filter((r) => r.productId === productId)
     .reduce((n, r) => n + (Number(r.pickedQty) || 0), 0);
 
-/** Тара, в которую уже принимали по этой кроссдок-поставке. */
+/** Тара, в которую уже принимали по этой поставке под заказы. */
 function dockTote(data, box, shipment) {
-  if (!shipment?.crossDock) return false;
+  if (!shipment) return false;
   const lines = new Set(list(shipment.lines).map((l) => l.id));
   return list(data.receivingEvents).some(
     (e) => e.boxId === box.id && lines.has(e.expectedShipmentLineId),
@@ -63,9 +63,9 @@ function dockTote(data, box, shipment) {
  * старшинству; начатую в другой таре и другое назначение не берём. В таре
  * заказов лежит только товар заказов: лишняя штука на упаковке стала бы
  * «недостачей». Возвращает «заявка → сколько» или null, если `qty` целиком в
- * заявки не уходит.
+ * заявки не уходит. `only` — раздать одной названной заявке.
  */
-function dockPlan(data, box, productId, qty, shipmentId) {
+function dockPlan(data, box, productId, qty, shipmentId, only) {
   const loose = list(box.lines).some(
     (l) => Number(l.qty) > orderedInTote(data, box.id, l.productId),
   );
@@ -75,6 +75,7 @@ function dockPlan(data, box, productId, qty, shipmentId) {
   const mine = (r) => (r.reservedShipmentId === shipmentId ? 0 : 1);
   const order = list(data.requests)
     .filter((r) => r.productId === productId && OPEN.has(r.status))
+    .filter((r) => only === undefined || r.id === only)
     .sort((a, b) => mine(a) - mine(b) || (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
   const took = new Map();
   let left = qty;
@@ -89,6 +90,17 @@ function dockPlan(data, box, productId, qty, shipmentId) {
   }
   return left ? null : took;
 }
+
+/**
+ * Приёмка с подсказкой (Кирилл 01.01.2027): стол называет заявку, ради которой
+ * штука легла в тару на упаковку (`requestId`). Сервер верит не на слово: та же
+ * поставка, тот же товар, заявка открыта, не начата в другой таре, назначение
+ * как у остальных в таре, посторонних штук в ней нет. Заявку успели закрыть или
+ * отменить — берём другую подходящую по общему правилу (`dockPlan`).
+ */
+const guidedPlan = (data, box, body, shipment) =>
+  dockPlan(data, box, body.productId, body.qty, shipment.id, body.requestId) ??
+  dockPlan(data, box, body.productId, body.qty, shipment.id);
 
 /**
  * Принятое закрывает заявки по плану. Тара приёмки становится их тарой
@@ -129,6 +141,10 @@ function applyRecvUnit(data, body, staffRef, who = {}) {
   if (qty < 1 || qty > MAX_QTY) return { flag: "bad" };
   if (body.discrepancy !== undefined && !DISCREPANCY.has(body.discrepancy)) return { flag: "bad" };
   if (body.defect !== undefined && body.defect !== true) return { flag: "bad" };
+  // Заявка — только вместе со строкой поставки: без неё сверять не с чем.
+  if (body.requestId !== undefined && (!isId(body.requestId) || body.lineId === undefined)) {
+    return { flag: "bad" };
+  }
   // Само расхождение ставит сервер при записи (`markReceived` в
   // `deskStock.js`): со стола принимается только отметка недостачи.
   const product = list(data.products).find((p) => p.id === body.productId);
@@ -169,15 +185,21 @@ function applyRecvUnit(data, body, staffRef, who = {}) {
     return { flag: "mixed" };
   }
 
-  // Кроссдок решает поставка на сервере, а не стол. Лишнее сверх заявленной
+  // Кроссдок решает поставка на сервере, а не стол; на приёмке с подсказкой
+  // стол называет заявку, а сервер её проверяет (`guidedPlan`). Лишнее сверх заявленной
   // строки, брак и штуки без кода ЧЗ в заявки не уходят: они в карантине до
   // решения старшего (`overageHold.js`).
   const line = list(shipment?.lines).find((l) => l.id === body.lineId);
   const over = line ? overReceived(line, qty) : 0;
   const clean = body.defect !== true && marks.unmarked === 0 && over === 0;
-  const took =
-    shipment?.crossDock && clean ? dockPlan(data, box, body.productId, qty, shipment.id) : null;
-  // В тару с заказами принимают только дальше, по той же кроссдок-поставке и
+  const took = !clean
+    ? null
+    : shipment && body.requestId !== undefined
+      ? guidedPlan(data, box, body, shipment)
+      : shipment?.crossDock
+        ? dockPlan(data, box, body.productId, qty, shipment.id)
+        : null;
+  // В тару с заказами принимают только дальше, по той же поставке и
   // только то, что целиком уйдёт в заказы.
   if (collecting(data, box.id) && !(took && dockTote(data, box, shipment))) {
     return { flag: "tote" };

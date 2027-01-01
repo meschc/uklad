@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { beep } from "./beep";
+import { beep, beepNotes } from "./beep";
 
 /**
  * Сигнал скана рамкой рабочего места: три уровня, у каждого свой смысл.
@@ -47,6 +47,8 @@ const WARN_KEYS = new Set<string>([
   "ws.tote.targetBad",
   // Не та тара или паллета на приёмке и сборке: товар цел, нужен другой код.
   "recv.box.unknown",
+  "recv.guide.scanTote",
+  "recv.guide.scanProduct",
   "recv.box.placed",
   "recv.pallet.unknown",
   // Перестановка тары: не тот ярлык или ячейка, товар цел.
@@ -71,6 +73,7 @@ export const OK_MS = 700;
 
 let flashLevel: SignalLevel | null = null;
 let held: "warn" | null = null;
+let tint: FrameTint | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
@@ -81,6 +84,7 @@ export function signal(level: SignalLevel, opts: { quiet?: boolean } = {}): void
   clearTimeout(timer);
   flashLevel = level;
   if (level === "ok") {
+    tint = null;
     timer = setTimeout(() => {
       flashLevel = null;
       emit();
@@ -99,9 +103,29 @@ export function holdSignal(level: "warn" | null): void {
   emit();
 }
 
+/** Цвет рамки, который значит не «верно / неверно», а «куда положить». */
+export interface FrameTint {
+  /** CSS-переменная цвета (HSL без `hsl()`). */
+  token: string;
+  /** На этом цвете текст тёмный. */
+  darkInk: boolean;
+  /** Две ноты при появлении цвета. */
+  notes: [number, number];
+}
+
+/** Залить рамку цветом подсказки и сыграть её звук; ошибка скана важнее цвета. */
+export function showTint(next: FrameTint): void {
+  clearTimeout(timer);
+  flashLevel = null;
+  tint = next;
+  beepNotes(next.notes);
+  emit();
+}
+
 /** Сбросить всё: смена шага, выход со стола. */
 export function clearSignal(): void {
   clearTimeout(timer);
+  tint = null;
   flashLevel = null;
   held = null;
   emit();
@@ -117,6 +141,15 @@ export function useStationSignal(): SignalLevel | null {
   return useSyncExternalStore(
     subscribe,
     () => flashLevel ?? held,
+    () => null,
+  );
+}
+
+/** Цвет подсказки, пока нет вспышки скана. */
+export function useStationTint(): FrameTint | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => (flashLevel ? null : tint),
     () => null,
   );
 }

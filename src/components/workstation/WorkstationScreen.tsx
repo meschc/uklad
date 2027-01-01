@@ -26,10 +26,10 @@ import { mayDecideGoods } from "@/lib/docFlow";
 import { sizeLabel, useLabelPrinter } from "@/lib/labelPrinter";
 import { useT, type MsgKey } from "@/lib/i18n";
 import { shiftState } from "@/lib/workstation";
-import { lastScanAt, SCAN_EVENT } from "@/components/fulfillment/ScanField";
+import { lastScanAt, SCAN_EVENT } from "@/lib/stationScan";
 import { ShiftCodes } from "./ShiftCodes";
 import { cn } from "@/lib/utils";
-import { clearSignal, useStationSignal } from "@/lib/scanSignal";
+import { clearSignal, useStationSignal, useStationTint } from "@/lib/scanSignal";
 import { useNetwork } from "@/lib/useNetwork";
 import { Button } from "@/components/ui/button";
 import { EmbeddedShell } from "@/components/fulfillment/embeddedShell";
@@ -114,6 +114,8 @@ export function WorkstationScreen() {
   useSwitchWatch();
   const station = session?.station ?? "pack";
   const signalLevel = useStationSignal();
+  // Подсказка «куда положить» (приёмка): своим цветом, пока нет сигнала скана.
+  const tint = useStationTint();
   // Сменился человек или участок — прошлый сигнал к нему не относится.
   useEffect(() => clearSignal(), [member?.id, station]);
 
@@ -135,7 +137,9 @@ export function WorkstationScreen() {
         // белые, на жёлтом тёмные — серый и зелёный текст там не читается.
         (signalLevel === "ok" || signalLevel === "error") && ON_COLOR_LIGHT,
         signalLevel === "warn" && ON_COLOR_DARK,
+        tint && (tint.darkInk ? ON_COLOR_DARK : ON_COLOR_LIGHT),
       )}
+      style={tint ? { backgroundColor: `hsl(var(${tint.token}))` } : undefined}
     >
       {/* Высота шапки постоянная: кнопки и таймеры не должны двигать экран. */}
       {/* Фон при наведении — от цвета текста: шапка лежит на сером поле, и
@@ -300,7 +304,7 @@ export function WorkstationScreen() {
             )}
           </div>
         ) : (
-          <div className="mx-auto flex max-w-5xl flex-col gap-5 px-4 py-6">
+          <div className="mx-auto flex min-h-full max-w-5xl flex-col gap-5 px-4 py-6">
             <ShiftGate staffId={member.id}>
               <OfflineGate>
                 <DeskTasks staffId={member.id} />
