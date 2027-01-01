@@ -243,6 +243,33 @@ describe("приёмка со стола на сервере уходит опе
       }),
     );
 
+  it("перестановка тары уходит с прежней ячейкой, чужая ячейка — отказ до записи", async () => {
+    const q = queue();
+    const to = { ...cell, cellIndex: cell.cellIndex + 1 };
+    const taken = { ...cell, cellIndex: cell.cellIndex + 2 };
+    const placeBox = vi.fn();
+    const boxes = [
+      { id: "b1", barcode: "UK-BOX-1", lines: [{ productId: "p1", qty: 2 }], address: cell },
+      { id: "b2", barcode: "UK-BOX-2", lines: [{ productId: "p2", qty: 1 }], address: taken },
+      { id: "b3", barcode: "UK-BOX-3", lines: [] },
+    ] as unknown as EditorState["boxes"];
+    const repo = createFulfillmentRepository(
+      desk({ boxes, placeBox, requests: [], disputes: [], placements: {} }),
+      q,
+    );
+    expect(await repo.moveBox("b1", taken)).toEqual({ ok: false, error: "tote.move.busy" });
+    expect(await repo.moveBox("b1", cell)).toEqual({ ok: false, error: "tote.move.same" });
+    expect(await repo.moveBox("b3", to)).toEqual({ ok: false, error: "tote.move.loose" });
+    expect(await repo.moveBox("нет", to)).toEqual({ ok: false, error: "tote.move.unknown" });
+    expect(q.enqueue).not.toHaveBeenCalled();
+    expect((await repo.moveBox("b1", to)).ok).toBe(true);
+    expect(placeBox).toHaveBeenCalledWith("b1", to);
+    expect(q.enqueue).toHaveBeenCalledWith(
+      "recv_place",
+      expect.objectContaining({ boxId: "b1", from: cell, cell: to }),
+    );
+  });
+
   it("принятое уходит тем же id события, что в журнале приёмки, с числом из стора", async () => {
     const q = queue();
     const state: Partial<EditorState> = {

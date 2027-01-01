@@ -678,7 +678,14 @@ test(
       }),
       // Отменить скан с лишним, по которому ждёт старший, — к старшему.
       op("undo", "recv_undo", { undoes: "ev-recv-extra" }),
-      op("place", "recv_place", { boxId: "b5", cell }),
+      op("put", "recv_place", { boxId: "b5", cell: { ...cell, cellIndex: 1 } }),
+      // Переставили; второй стол видел тару на старом месте.
+      op("place", "recv_place", { boxId: "b5", from: { ...cell, cellIndex: 1 }, cell }),
+      op("stale", "recv_place", {
+        boxId: "b5",
+        from: { ...cell, cellIndex: 1 },
+        cell: { ...cell, cellIndex: 0 },
+      }),
       op("close", "recv_close", { shipmentId: "s1" }),
     ]);
     assert.deepEqual(
@@ -690,7 +697,9 @@ test(
         ["key-recv-again", "applied", null],
         ["key-recv-extra", "applied", null],
         ["key-recv-undo", "flagged", "disputed"],
+        ["key-recv-put", "applied", null],
         ["key-recv-place", "applied", null],
+        ["key-recv-stale", "flagged", "place"],
         ["key-recv-close", "applied", null],
       ],
     );

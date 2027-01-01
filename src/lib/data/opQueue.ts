@@ -110,6 +110,8 @@ export interface DeskOpBody {
   /** Отмена скана приёмки (`recv_undo`): id отменяемого события. */
   undoes?: string;
   cell?: { floorId: string; moduleId: string; shelfIndex: number; cellIndex: number };
+  /** Перестановка тары (`recv_place`): ячейка, где она стояла. */
+  from?: { floorId: string; moduleId: string; shelfIndex: number; cellIndex: number };
   partial?: boolean;
   // Приёмка (`recv_*`).
   unitId?: string;
@@ -164,6 +166,8 @@ type OpFlag =
   | "tote"
   | "mixed"
   | "busy"
+  // Тару уже увезли не туда, где её видел стол (`recv_place` с `from`).
+  | "place"
   | "taken"
   | "closed"
   // Заказ посылки отменили после упаковки (`orderCancel.js`) или пока он
@@ -192,6 +196,7 @@ const REASON_KEYS: Record<string, MsgKey> = {
   "recv:stock": "ws.opRecvStock",
   "recv:mixed": "ws.opRecvMixed",
   "recv:busy": "ws.opRecvBusy",
+  "recv:place": "ws.opRecvPlace",
   "ship:stock": "ws.opShipStock",
   "ship:mixed": "ws.opShipMixed",
   "ship:cancelled": "ws.opShipCancelled",

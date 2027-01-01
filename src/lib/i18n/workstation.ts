@@ -98,6 +98,7 @@ export const ru = {
     "По этой таре открыто расхождение, пока его не решит старший, её не трогают. Возьмите другую тару",
   "ws.opRecvMixed":
     "В этой таре товар другого продавца. Возьмите отдельную тару для этого продавца",
+  "ws.opRecvPlace": "Тару уже переставили: она не там, где её видел стол. Отсканируйте её ещё раз",
   "ws.opRecvBusy": "Ячейка уже занята другой тарой. Выберите другую ячейку",
   "ws.opShipStock":
     "В рейс нечего грузить: упакованное уже ушло или не готово. Экран обновлён: проверьте список рейса",
@@ -882,6 +883,7 @@ export const en: Record<keyof typeof ru, string> = {
   "ws.opRecvStock":
     "This tote has an open discrepancy and stays untouched until a senior decides. Take a different tote",
   "ws.opRecvMixed": "This tote holds another seller's goods. Take a separate tote for this seller",
+  "ws.opRecvPlace": "The tote has already been moved from where this desk saw it. Scan it again",
   "ws.opRecvBusy": "The cell is already taken by another tote. Choose a different cell",
   "ws.opShipStock":
     "Nothing to load: the packed goods have already left or are not ready. The screen is refreshed: check the run list",

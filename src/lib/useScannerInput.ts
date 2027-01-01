@@ -94,6 +94,13 @@ export function useScannerInput({
         return;
       }
 
+      // Скан идёт в другое поле скана на экране (два поля в «Что это?»): оно
+      // примет код само, второй приём увёл бы экран с шага.
+      if (e.target instanceof HTMLInputElement && e.target.dataset.scannerTarget) {
+        reset();
+        return;
+      }
+
       const now = performance.now();
       const gap = now - lastAt;
       lastAt = now;

@@ -449,6 +449,18 @@ function cleanBody(body) {
   }
   if (isObject(body.dispute)) out.dispute = body.dispute;
   if (isObject(body.cell)) out.cell = body.cell;
+  // Откуда переставили тару (`recv_place`).
+  if (isObject(body.from)) {
+    const { floorId, moduleId, shelfIndex, cellIndex } = body.from;
+    const id = (v) => (typeof v === "string" ? v.slice(0, 200) : null);
+    const no = (v) => (Number.isInteger(v) ? v : null);
+    out.from = {
+      floorId: id(floorId),
+      moduleId: id(moduleId),
+      shelfIndex: no(shelfIndex),
+      cellIndex: no(cellIndex),
+    };
+  }
   if (typeof body.partial === "boolean") out.partial = body.partial;
   if (Number.isInteger(body.ms)) out.ms = body.ms;
   for (const k of ["qty", "unmarked", "pallets", "boxes", "declaredPallets", "declaredBoxes"]) {

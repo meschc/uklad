@@ -441,15 +441,21 @@ function cellBusy(data, box, cell) {
 }
 
 /**
- * Закрытая тара встаёт в ячейку. Переставить уже стоящую тару стол не
- * может: это перемещение, и решает его не приёмка.
+ * Закрытая тара встаёт в ячейку. Стоящую тару переставляют той же операцией
+ * (Кирилл 29.12), но стол называет, откуда её взял (`from`): без этого скан
+ * стоящей тары в мастере приёмки — промах мимо нужного ярлыка (`tote`), а
+ * если тару уже увезли в третье место, стол видел старое (`place`).
  */
 function applyRecvPlace(data, body) {
   if (!isId(body.boxId) || !cellExists(data, body.cell)) return { flag: "bad" };
   const boxes = list(data.boxes);
   const box = boxes.find((b) => b.id === body.boxId);
   if (!box) return { flag: "bad" };
-  if (box.address) return sameCell(box.address, body.cell) ? { data } : { flag: "tote" };
+  if (box.address && sameCell(box.address, body.cell)) return { data };
+  if (body.from !== undefined) {
+    if (!isObject(body.from)) return { flag: "bad" };
+    if (!box.address || !sameCell(box.address, body.from)) return { flag: "place" };
+  } else if (box.address) return { flag: "tote" };
   if (frozenBox(data, box.id)) return { flag: "stock" };
   if (box.sealed || collecting(data, box.id)) return { flag: "tote" };
   if (cellBusy(data, box, body.cell)) return { flag: "busy" };
