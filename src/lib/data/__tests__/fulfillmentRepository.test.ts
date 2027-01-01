@@ -249,9 +249,9 @@ describe("приёмка со стола на сервере уходит опе
     const taken = { ...cell, cellIndex: cell.cellIndex + 2 };
     const placeBox = vi.fn();
     const boxes = [
-      { id: "b1", barcode: "UK-BOX-1", lines: [{ productId: "p1", qty: 2 }], address: cell },
-      { id: "b2", barcode: "UK-BOX-2", lines: [{ productId: "p2", qty: 1 }], address: taken },
-      { id: "b3", barcode: "UK-BOX-3", lines: [] },
+      { id: "b1", barcode: "T-1", lines: [{ productId: "p1", qty: 2 }], address: cell },
+      { id: "b2", barcode: "T-2", lines: [{ productId: "p2", qty: 1 }], address: taken },
+      { id: "b3", barcode: "T-3", lines: [] },
     ] as unknown as EditorState["boxes"];
     const state = { boxes, placeBox, requests: [], disputes: [], placements: {} };
     const atDesk = createFulfillmentRepository(desk({ ...state }), q);

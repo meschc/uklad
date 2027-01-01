@@ -118,7 +118,7 @@ test("заявка не уезжает без своего короба, тар�
   const stored = data();
   stored.boxes.push({ id: "t2", barcode: "T-2", address: { moduleId: "m1" }, lines: [] });
   stored.pallets = [{ id: "pl1", barcode: "P-1", sealed: true, boxIds: [] }];
-  for (const u of ["T-2", "uk-plt-000001"]) {
+  for (const u of ["T-2", "p-1"]) {
     assert.equal(applyShipRun(stored, run({ units: ["UK-OUT-1", u] }), "stf-ivan").flag, "bad");
   }
   // Паллета, собранная под отгрузку (не на хранении), едет как раньше.

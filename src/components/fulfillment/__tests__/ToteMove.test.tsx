@@ -41,8 +41,8 @@ describe("два поля скана на экране", () => {
         <ScanField label="Ячейка" onSubmit={second} />
       </>,
     );
-    await user.type(screen.getAllByRole("textbox")[1], "UK-BOX-7{Enter}");
-    expect(second).toHaveBeenCalledWith("UK-BOX-7");
+    await user.type(screen.getAllByRole("textbox")[1], "T-7{Enter}");
+    expect(second).toHaveBeenCalledWith("T-7");
     expect(first).not.toHaveBeenCalled();
   });
 });
