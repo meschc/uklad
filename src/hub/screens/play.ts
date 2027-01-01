@@ -2,7 +2,7 @@ import { useEditor } from "@/lib/store";
 import { workstationRepository } from "@/lib/data";
 import { translate, type MsgKey } from "@/lib/i18n";
 import { badgeCode } from "@/lib/workstation";
-import type { Act } from "./shots";
+import type { Act } from "./types";
 
 /**
  * Проиграть действия кадра на живом экране. Скан — нажатия клавиш в документ,
