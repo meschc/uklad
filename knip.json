@@ -10,7 +10,9 @@
     "scripts/staging/run.mjs",
     "scripts/hub/terminal.mjs",
     "e2e/**/*.ts",
-    "hub/index.html"
+    "hub/index.html",
+    "hub/screen.html",
+    "hub/screen.ts"
   ],
   "project": ["src/**/*.{ts,tsx}", "scripts/**/*.mjs"]
 }

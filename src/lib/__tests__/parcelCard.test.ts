@@ -59,11 +59,13 @@ describe("openParcelCheck", () => {
     tote("t2", { lines: [{ productId: "p1", qty: 1 }] }),
     tote("t3", { address: {} as Box["address"] }),
   ];
-  it("вскрыть можно только отменённую и только в пустую свободную тару", () => {
-    expect(openParcelCheck(parcelCard("UK-ORD-2", data), boxes, "T-1")).toEqual({
+  it("вскрыть можно любую, пока не уехала, и только в пустую свободную тару", () => {
+    expect(openParcelCheck(parcelCard("UK-ORD-3", data), boxes, "T-1")).toEqual({
       ok: false,
-      error: "parcel.open.notCancelled",
+      error: "parcel.open.gone",
     });
+    expect(openParcelCheck(null, boxes, "T-1")).toMatchObject({ error: "parcel.open.gone" });
+    expect(openParcelCheck(parcelCard("UK-ORD-2", data), boxes, "T-1").ok).toBe(true);
     const gone = parcelCard("UK-ORD-1", data);
     expect(openParcelCheck(gone, boxes, "T-2")).toMatchObject({
       error: "parcel.open.toteBusy",
@@ -115,6 +117,36 @@ describe("Вскрыть отменённую посылку в тару", () =>
     expect(s.boxes[0].lines).toEqual([{ productId: "p1", qty: 2 }]);
     expect(s.outboundBoxes.map((b) => b.id)).toEqual(["o2", "o3"]);
     expect(units(s)).toBe(before);
+  });
+
+  it("короб FBO без заказов: товар в таре, заявки не тронуты", async () => {
+    const fbo = parcel("o5", "UK-OUT-5", []);
+    const { store, repo } = make({ outboundBoxes: [fbo] });
+    const requests = store.getState().requests;
+    expect((await repo.openParcel("UK-OUT-5", "T-1")).ok).toBe(true);
+    expect(store.getState().boxes[0].lines).toEqual([{ productId: "p1", qty: 2 }]);
+    expect(store.getState().outboundBoxes).toEqual([]);
+    expect(store.getState().requests).toBe(requests);
+  });
+
+  it("живой заказ возвращается на упаковку; пустое грузовое место пропадает", async () => {
+    const sortCode = "UK-SORT-A-1";
+    const place = { ...parcel("pl", "UK-OUT-9", [], { sortCode, place: "pallet" }), lines: [] };
+    const { store, repo } = make({
+      outboundBoxes: [
+        parcel("o2", "UK-ORD-2", ["r2"], { sortCode }),
+        parcel("o6", "UK-ORD-6", [], { sortCode }),
+        place,
+      ],
+      boxes: [tote("t1"), tote("t2")],
+      requests: [{ ...req("r2", "done"), packedAt: 5 }],
+    } as Partial<EditorState>);
+    expect((await repo.openParcel("UK-ORD-2", "T-1")).ok).toBe(true);
+    expect(store.getState().requests[0]).toMatchObject({ status: "done", toteId: "t1" });
+    expect(store.getState().requests[0].packedAt).toBeUndefined();
+    expect(store.getState().outboundBoxes.map((b) => b.id)).toEqual(["o6", "pl"]);
+    expect((await repo.openParcel("UK-ORD-6", "T-2")).ok).toBe(true);
+    expect(store.getState().outboundBoxes).toEqual([]);
   });
 
   it("второе нажатие и вторая вкладка — отказ, товар не удваивается", async () => {
