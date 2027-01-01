@@ -16,6 +16,7 @@ import { nowMs, uid } from "../utils";
 import { frozenBoxes } from "../inventory";
 import { sellerOnServer, sellerPost } from "./sellerServer";
 import { openParcelCheck, parcelCard } from "../parcelCard";
+import { cellProblem, toteProblem } from "../toteMove";
 
 /** «Везу товар» продавца на сервере (`POST /api/supplies`): ключ повтора — один на нажатие. */
 async function createSupplyOnServer(
@@ -62,6 +63,8 @@ export interface FulfillmentRepository {
   /** Вскрыть отменённую посылку в пустую тару: тара с товаром. */
   openParcel: (parcelCode: string, toteCode: string) => Promise<Result<Box>>;
   placeBox: (boxId: string, addr: CellAddress) => Promise<Result<void>>;
+  /** Переставить тару, которая уже стоит в ячейке (`toteMove.ts`). */
+  moveBox: (boxId: string, addr: CellAddress) => Promise<Result<void>>;
   createPallet: () => Promise<Result<Pallet>>;
   attachBox: (boxId: string, palletId: string) => Promise<Result<void>>;
   acceptCargo: (
@@ -202,6 +205,17 @@ export function createFulfillmentRepository(
               () => ({ boxId, cell: addr }),
             ),
           ),
+    moveBox: async (boxId, addr) => {
+      const s = port.get();
+      // Стол снимок не пишет (ADR 0010): переставляет старший в кабинете.
+      if (s.stationSession?.staffId && onServer(port)) return fail("tote.move.cabinetOnly");
+      const box = s.boxes.find((b) => b.id === boxId);
+      const problem =
+        toteProblem(box, s.requests, s.disputes ?? []) ??
+        cellProblem(box!, addr, s.boxes, s.placements);
+      if (problem) return fail(problem);
+      return attempt(() => port.get().placeBox(boxId, addr));
+    },
     createPallet: () => attempt(() => port.get().createPallet()),
     attachBox: async (boxId, palletId) =>
       frozen(boxId)
