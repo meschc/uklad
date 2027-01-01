@@ -92,12 +92,14 @@ export function Zoom(props: { k: number; zoomBy: (f: number) => void; onFit: () 
 export function SearchBox(props: {
   value: string;
   onChange: (v: string) => void;
+  onEscape?: () => void;
   placeholder: string;
 }) {
   return (
     <Input
       value={props.value}
       onChange={(e) => props.onChange(e.target.value)}
+      onKeyDown={(e) => e.key === "Escape" && props.onEscape?.()}
       placeholder={props.placeholder}
       aria-label={props.placeholder}
       className="w-64"

@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, Check, Copy, Smartphone, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogHeader, DialogShell } from "@/components/ui/dialog-shell";
+import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import type { Call, CodeFacts } from "./codeFacts";
@@ -11,6 +12,9 @@ import type { Process, Step } from "./flows/types";
 import { ProcessPoster } from "./ProcessPoster";
 import { dataName, fill, permOf, question, tableName, whoOf } from "./processText";
 import { Crumbs, TILES } from "./ui";
+import { ProcessSearch } from "./ProcessSearch";
+import { SCREENS, screensOf } from "./findProcess";
+import { Screens } from "./DeskScreens";
 import { groupsForOps } from "./screens/shots";
 
 /**
@@ -24,14 +28,12 @@ export function Processes({
   onGo,
   onNode,
   onTable,
-  onScreens,
 }: {
   map: HubMap | null;
   at: string;
   onNode: (id: string) => void;
   onGo: (n: string) => void;
   onTable: (id: string) => void;
-  onScreens: (group: string) => void;
 }) {
   const [facts, setFacts] = useState<CodeFacts | null>(null);
   const [error, setError] = useState("");
@@ -54,7 +56,7 @@ export function Processes({
     const status = statusOf(s.node);
     return status ? STATUS_WORD[status] : "ещё нет";
   };
-  const [id, stepId] = at.split("/");
+  const [id, stepId, shotId] = at.split("/");
   const p = PROCESSES.find((x) => x.id === id);
   const step = p?.steps.find((s) => s.id === stepId);
   const problem = error && (
@@ -70,6 +72,20 @@ export function Processes({
         <List facts={facts} onGo={onGo} />
       </>
     );
+  const screens = screensOf(p);
+  const onScreens = stepId === SCREENS && screens.length > 0;
+  const head = (
+    <ProcessHead process={p} onGo={onGo} screens={screens.length > 0} onScreens={onScreens}>
+      {problem}
+    </ProcessHead>
+  );
+  if (onScreens)
+    return (
+      <div className="flex flex-col gap-6 px-6 pb-6">
+        <div className="sticky top-0 z-10 -mx-6 border-b border-border bg-background">{head}</div>
+        <Screens groups={screens} at={shotId} />
+      </div>
+    );
   return (
     <>
       {/* key: у каждой схемы своё место холста и свои сдвинутые карточки. */}
@@ -81,15 +97,55 @@ export function Processes({
         selected={step?.id}
         onStep={(s) => onGo(`${p.id}/${s}`)}
       />
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-4 p-4">
-        <div className="pointer-events-auto rounded-lg bg-background/90 px-2 py-1">
-          <Crumbs path={[{ label: "Все процессы", to: "root" }]} onGo={onGo} />
-          <h1 className="text-xl font-semibold tracking-tight">{p.title}</h1>
-          <p className="max-w-xl text-sm text-muted-foreground">{p.sub}</p>
-          {problem}
-        </div>
+      <div className="pointer-events-none absolute inset-x-0 top-0">{head}</div>
+      {step && (
+        <StepPanel
+          process={p}
+          step={step}
+          facts={facts}
+          status={step.node ? onMap(step) : ""}
+          onClose={() => onGo(p.id)}
+          onGo={onGo}
+          onNode={onNode}
+          onTable={onTable}
+        />
+      )}
+    </>
+  );
+}
+
+/** Шапка процесса: где мы, схема или экраны, поиск и другой процесс. */
+function ProcessHead(props: {
+  process: Process;
+  screens: boolean;
+  onScreens: boolean;
+  onGo: (n: string) => void;
+  children: ReactNode;
+}) {
+  const { process: p, onGo } = props;
+  return (
+    <div className="flex items-start justify-between gap-4 p-4">
+      <div className="pointer-events-auto rounded-lg bg-background/90 px-2 py-1">
+        <Crumbs path={[{ label: "Все процессы", to: "root" }]} onGo={onGo} />
+        <h1 className="text-xl font-semibold tracking-tight">{p.title}</h1>
+        <p className="max-w-xl text-sm text-muted-foreground">{p.sub}</p>
+        {props.children}
+      </div>
+      <div className="pointer-events-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
+        {props.screens && (
+          <Segmented
+            ariaLabel="Что показать"
+            value={props.onScreens ? "screens" : "scheme"}
+            options={[
+              { value: "scheme", label: "Схема" },
+              { value: "screens", label: "Экраны" },
+            ]}
+            onChange={(v) => onGo(v === "screens" ? `${p.id}/${SCREENS}` : p.id)}
+          />
+        )}
+        <ProcessSearch onGo={onGo} />
         <Select
-          className="pointer-events-auto w-64 shrink-0"
+          className="w-64"
           aria-label="Другой процесс"
           value={p.id}
           onChange={(e) => onGo(e.target.value)}
@@ -105,20 +161,7 @@ export function Processes({
           ))}
         </Select>
       </div>
-      {step && (
-        <StepPanel
-          process={p}
-          step={step}
-          facts={facts}
-          status={step.node ? onMap(step) : ""}
-          onClose={() => onGo(p.id)}
-          onGo={onGo}
-          onNode={onNode}
-          onTable={onTable}
-          onScreens={onScreens}
-        />
-      )}
-    </>
+    </div>
   );
 }
 
@@ -134,10 +177,13 @@ function List({ facts, onGo }: { facts: CodeFacts; onGo: (n: string) => void }) 
   const count = (ready?: Process["ready"]) => flows.filter((p) => p.ready === ready).length;
   return (
     <div className="flex flex-col gap-8">
-      <p className="text-sm">
-        Всего процессов {flows.length}. Работают {count()}, сделаны наполовину {count("part")}, ещё
-        нет {count("none")}.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm">
+          Всего процессов {flows.length}. Работают {count()}, сделаны наполовину {count("part")},
+          ещё нет {count("none")}.
+        </p>
+        <ProcessSearch onGo={onGo} />
+      </div>
       {facts.loose.length > 0 && (
         <section>
           <h2 className="text-base font-heading">Ещё не на схеме</h2>
@@ -212,7 +258,6 @@ function StepPanel(props: {
   onGo: (n: string) => void;
   onNode: (id: string) => void;
   onTable: (id: string) => void;
-  onScreens: (group: string) => void;
 }) {
   const { process: p, step: s, facts, onClose, onGo, onNode, onTable } = props;
   // Шаг, который делают за столом, открывает свои экраны (`screens/shots.ts`).
@@ -244,7 +289,12 @@ function StepPanel(props: {
               </Button>
             )}
             {screens.map((g) => (
-              <Button key={g.id} size="sm" variant="outline" onClick={() => props.onScreens(g.id)}>
+              <Button
+                key={g.id}
+                size="sm"
+                variant="outline"
+                onClick={() => onGo(`${p.id}/${SCREENS}/${g.shots[0].id}`)}
+              >
                 <Smartphone /> Экраны стола: {g.title.toLowerCase()}
               </Button>
             ))}

@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Segmented } from "@/components/ui/segmented";
 import { eyebrow } from "@/components/ui/eyebrow";
 import { cn } from "@/lib/utils";
-import { GROUPS, type Shot, type ShotGroup } from "./screens/shots";
+import type { Shot, ShotGroup } from "./screens/shots";
 
 /**
  * «Экраны стола» (Кирилл 1.01.2027): каждый шаг рабочего места — настоящим
@@ -13,52 +12,32 @@ import { GROUPS, type Shot, type ShotGroup } from "./screens/shots";
  * правка экрана видна здесь сразу, без пересъёмки.
  */
 
-/** Рамки: ТСД с экраном 4–5" и обычный телефон. */
-const DEVICES = {
-  tsd: { label: "ТСД 360×640", w: 360, h: 640 },
-  phone: { label: "Телефон 390×844", w: 390, h: 844 },
-} as const;
-type Device = keyof typeof DEVICES;
+/** Рамка ТСД — та же, что у макетов рабочего места. */
+const W = 360;
+const H = 640;
 
-export function Screens({ at, onGo }: { at: string; onGo: (n: string) => void }) {
-  const group = GROUPS.find((g) => g.id === at) ?? GROUPS[0];
-  const [device, setDevice] = useState<Device>("tsd");
+/** `at` — кадр, к которому прокрутить: из поиска или из шага схемы. */
+export function Screens({ groups, at }: { groups: ShotGroup[]; at?: string }) {
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center gap-3">
-        {GROUPS.length > 1 && (
-          <Segmented
-            value={group.id}
-            options={GROUPS.map((g) => ({ value: g.id, label: g.title }))}
-            onChange={onGo}
-            ariaLabel="Стол"
-          />
-        )}
-        <Segmented
-          value={device}
-          options={(Object.keys(DEVICES) as Device[]).map((d) => ({
-            value: d,
-            label: DEVICES[d].label,
-          }))}
-          onChange={setDevice}
-          ariaLabel="Рамка"
-        />
-        <p className="text-sm text-muted-foreground">
-          {group.title}: {group.sub}
-        </p>
-      </div>
-      <ol className="flex flex-wrap gap-6">
-        {group.shots.map((s, i) => (
-          <ShotCard key={`${s.id}-${device}`} group={group} shot={s} n={i + 1} device={device} />
-        ))}
-      </ol>
+    <div className="flex flex-col gap-8">
+      {groups.map((g) => (
+        <section key={g.id}>
+          <h2 className="text-base font-heading">{g.title}</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">{g.sub}</p>
+          <ol className="mt-4 flex flex-wrap gap-6">
+            {g.shots.map((s, i) => (
+              <ShotCard key={s.id} group={g} shot={s} n={i + 1} current={s.id === at} />
+            ))}
+          </ol>
+        </section>
+      ))}
     </div>
   );
 }
 
-function ShotCard(props: { group: ShotGroup; shot: Shot; n: number; device: Device }) {
-  const { group, shot, n } = props;
-  const { w, h } = DEVICES[props.device];
+function ShotCard(props: { group: ShotGroup; shot: Shot; n: number; current: boolean }) {
+  const { group, shot, n, current } = props;
+  const card = useRef<HTMLLIElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [run, setRun] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -71,8 +50,12 @@ function ShotCard(props: { group: ShotGroup; shot: Shot; n: number; device: Devi
     addEventListener("message", on);
     return () => removeEventListener("message", on);
   }, []);
+  useEffect(() => {
+    if (current) card.current?.scrollIntoView({ block: "start" });
+  }, [current]);
   return (
-    <li className="flex flex-col gap-2" style={{ width: w }}>
+    // Отступ прокрутки — под липкую шапку процесса.
+    <li ref={card} className="flex scroll-mt-36 flex-col gap-2" style={{ width: W }}>
       <div className="flex items-start gap-2">
         <span className={cn(eyebrow({ tone: "muted" }), "pt-0.5 tabular-nums")}>{n}</span>
         <div className="min-w-0 flex-1">
@@ -104,8 +87,11 @@ function ShotCard(props: { group: ShotGroup; shot: Shot; n: number; device: Devi
         title={shot.title}
         src={`/screen.html?embed&g=${group.id}&s=${shot.id}`}
         loading="lazy"
-        className="rounded-2xl border border-border bg-shell"
-        style={{ width: w, height: h }}
+        className={cn(
+          "rounded-2xl border bg-shell",
+          current ? "border-primary ring-2 ring-primary/30" : "border-border",
+        )}
+        style={{ width: W, height: H }}
       />
     </li>
   );
