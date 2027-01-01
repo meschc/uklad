@@ -283,7 +283,7 @@ describe("приёмка со стола на сервере уходит опе
       placeBox: vi.fn(),
       openUnit: vi.fn(),
     };
-    const repo = createFulfillmentRepository(desk({ ...state }), q);
+    const repo = createFulfillmentRepository(desk(state), q);
     await repo.openUnit("b1");
     await repo.receive({ productId: "p1", qty: 2.4, boxId: "b1", shipmentId: "s1", lineId: "l1" });
     await repo.placeBox("b1", cell);
