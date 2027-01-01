@@ -207,19 +207,14 @@ export function createFulfillmentRepository(
           ),
     moveBox: async (boxId, addr) => {
       const s = port.get();
+      // Стол снимок не пишет (ADR 0010): переставляет старший в кабинете.
+      if (s.stationSession?.staffId && onServer(port)) return fail("tote.move.cabinetOnly");
       const box = s.boxes.find((b) => b.id === boxId);
       const problem =
         toteProblem(box, s.requests, s.disputes ?? []) ??
         cellProblem(box!, addr, s.boxes, s.placements);
       if (problem) return fail(problem);
-      const from = box!.address!;
-      return attempt(() =>
-        atDesk(
-          () => port.get().placeBox(boxId, addr),
-          "recv_place",
-          () => ({ boxId, from, cell: addr }),
-        ),
-      );
+      return attempt(() => port.get().placeBox(boxId, addr));
     },
     createPallet: () => attempt(() => port.get().createPallet()),
     attachBox: async (boxId, palletId) =>

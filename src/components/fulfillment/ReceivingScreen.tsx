@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useState } from "react";
-import { ArrowLeft, MoveRight, PackageCheck, Truck, Undo2 } from "lucide-react";
+import { ArrowLeft, PackageCheck, Truck, Undo2 } from "lucide-react";
 import { useEditor } from "@/lib/store";
 import { handOverReceiving } from "@/lib/receiving";
 import { dockSplit, holdsOrders, isDockTote } from "@/lib/crossDock";
@@ -18,7 +18,6 @@ import { Segmented } from "@/components/ui/segmented";
 import { ProductDialog } from "@/components/table/ProductDialog";
 import { ScreenShell } from "./ScreenShell";
 import { type ScanStatus } from "./ScanField";
-import { ToteMove } from "./ToteMove";
 import { ShipmentPicker } from "./ShipmentPicker";
 import { mayDecideGoods } from "@/lib/docFlow";
 import { DiscrepancyAlert } from "./DiscrepancyAlert";
@@ -123,8 +122,6 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
   } | null>(null);
   const [newProductCode, setNewProductCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  /** Переставляют стоящую тару: поставка для этого не нужна. */
-  const [moving, setMoving] = useState(false);
   // Ярлык новой тары уходит на печать только со стола: в кабинете окно
   // печати на каждое нажатие мешало бы.
   const atDesk = useEditor((s) => !!s.stationSession);
@@ -509,22 +506,12 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
   return (
     <ScreenShell
       title={t("recv.title")}
-      subtitle={t(moving && step === "shipment" ? "tote.move.subtitle" : "recv.subtitle")}
+      subtitle={t("recv.subtitle")}
       actions={
-        step !== "shipment" ? (
+        step !== "shipment" && (
           <Button size="sm" variant="ghost" onClick={backToShipment}>
             <ArrowLeft className="size-3.5" />
             {t("recv.changeShipment")}
-          </Button>
-        ) : moving ? (
-          <Button size="sm" variant="ghost" onClick={() => setMoving(false)}>
-            <ArrowLeft className="size-3.5" />
-            {t("tote.move.back")}
-          </Button>
-        ) : (
-          <Button size="sm" variant="outline" onClick={() => setMoving(true)}>
-            <MoveRight className="size-3.5" />
-            {t("tote.move.start")}
           </Button>
         )
       }
@@ -551,9 +538,7 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
 
       <ScanStatusLine status={scan.status} msg={scan.msg} />
 
-      {step === "shipment" && moving && <ToteMove t={t} />}
-
-      {step === "shipment" && !moving && (
+      {step === "shipment" && (
         <div className="flex flex-col gap-4">
           {twoStage && (
             <div>

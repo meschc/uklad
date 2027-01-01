@@ -128,7 +128,7 @@ export function LookupScreen() {
   return (
     <ScreenShell title={t("lookup.title")} subtitle={t("lookup.subtitle")} wide>
       {/* Поле скана на экране одно: пока переставляют тару, код — это ячейка. */}
-      {moving ? <ToteMove boxId={moving.id} onMoved={() => onScan(moving.barcode)} t={t} /> : field}
+      {moving ? <ToteMove box={moving} onMoved={() => onScan(moving.barcode)} t={t} /> : field}
 
       <div className="flex flex-wrap gap-2 empty:hidden">
         {printable && templates[0] && (

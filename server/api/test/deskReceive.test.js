@@ -185,30 +185,6 @@ test("тара в ячейку: только существующая ячейк
   assert.equal(applyRecvPlace(data(), { boxId: "t1", cell: CELL, at: AT }).flag, "tote");
 });
 
-test("стоящую тару переставляют, назвав, откуда её взяли", () => {
-  const to = { ...CELL, cellIndex: 2 };
-  const placed = applyRecvPlace(data(), { boxId: "b1", cell: CELL, at: AT }).data;
-  const move = (d, over = {}) =>
-    applyRecvPlace(d, { boxId: "b1", from: CELL, cell: to, at: AT, ...over });
-  const moved = move(placed).data;
-  assert.deepEqual(moved.boxes[0].address, to);
-  // Повтор — то же самое; старый адрес или тара без места — отказ.
-  assert.equal(move(moved).data, moved);
-  assert.equal(move(moved, { cell: { ...CELL, cellIndex: 3 } }).flag, "place");
-  assert.equal(move(data()).flag, "place");
-  assert.equal(move(placed, { from: "f1" }).flag, "bad");
-  assert.equal(move(placed, { cell: { ...to, moduleId: "m9" } }).flag, "bad");
-  // Чужой товар в ячейке, расхождение по таре, тара сборки.
-  const busy = structuredClone(placed);
-  busy.boxes.push({ id: "b3", lines: [{ productId: "p2", qty: 1 }], address: to });
-  assert.equal(move(busy).flag, "busy");
-  const frozen = { ...placed, disputes: [{ id: "d1", kind: "inventory_short", boxId: "b1" }] };
-  assert.equal(move(frozen).flag, "stock");
-  const picking = structuredClone(placed);
-  picking.requests[0].toteId = "b1";
-  assert.equal(move(picking).flag, "tote");
-});
-
 test("тара на паллету и закрытие поставки — с повтором", () => {
   const a = applyRecvAttach(data(), { boxId: "b1", palletId: "pl1", at: AT }).data;
   assert.deepEqual([a.boxes[0].palletId, a.pallets[0].boxIds], ["pl1", ["b1"]]);
