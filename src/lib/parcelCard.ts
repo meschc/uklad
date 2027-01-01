@@ -87,16 +87,17 @@ export function parcelCard(raw: string, data: ParcelData): ParcelCard | null {
 }
 
 /**
- * Вскрыть отменённую посылку в тару (решение Кирилла 23.11: в кабинете, «Что
- * это?»). Товар посылки уходит в пустую тару, посылка исчезает из отгрузки,
- * тару дальше размещают как обычно. Отказ — ключ словаря, иначе тара.
+ * Вскрыть посылку в тару (решение Кирилла 23.11: в кабинете, «Что это?»).
+ * С 29.12 — любую, пока не уехала: отменённую, с живым заказом (его пакуют
+ * заново) и короб FBO без заказов, когда поставка сорвалась. Товар уходит в
+ * пустую тару, посылка исчезает из отгрузки. Отказ — ключ словаря, иначе тара.
  */
 export function openParcelCheck(
   card: ParcelCard | null,
   boxes: readonly Box[],
   toteCode: string,
 ): { ok: true; tote: Box } | { ok: false; error: MsgKey } {
-  if (!card || card.state !== "cancelled") return { ok: false, error: "parcel.open.notCancelled" };
+  if (!card || card.state === "shipped") return { ok: false, error: "parcel.open.gone" };
   const tote = findByCode(boxes as Box[], toteCode);
   if (!tote || tote.address || tote.sealed) return { ok: false, error: "parcel.open.badTote" };
   if (tote.lines.some((l) => l.qty > 0)) return { ok: false, error: "parcel.open.toteBusy" };

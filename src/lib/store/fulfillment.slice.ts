@@ -4,8 +4,16 @@ import { EMPTY_RECEIVING, resumeProgress } from "../receiving";
 import { mergeCargo } from "../cargo";
 import { planRecvUndo, takeOut } from "../recvUndo";
 import { defectDisputeId, noMarkDisputeId, overageDisputeId, overReceived } from "../disputes";
-import type { Box, Dispute, ExpectedShipment, Pallet, ReceivingEvent } from "../types";
-import type { FulfillmentSlice, SliceCreator } from "./state";
+import type { Box, Dispute, ExpectedShipment, OutboundBox, Pallet, ReceivingEvent } from "../types";
+import type { EditorState, FulfillmentSlice, SliceCreator } from "./state";
+
+/** Грузовое место `place` остаётся без посылок, когда вскрывают `parcel`. */
+const emptied = (s: EditorState, parcel: OutboundBox, place: OutboundBox): boolean =>
+  !!parcel.sortCode &&
+  place.sortCode === parcel.sortCode &&
+  !s.outboundBoxes.some(
+    (b) => !b.place && !b.shipmentId && b.id !== parcel.id && b.sortCode === parcel.sortCode,
+  );
 
 /**
  * Приёмка: ожидаемые поставки, факты приёмки, коробки и паллеты.
@@ -212,7 +220,11 @@ export const createFulfillmentSlice: SliceCreator<FulfillmentSlice> = (set, get)
         boxes: s.boxes.map((b) =>
           b.id === toteId ? { ...b, lines: parcel.lines.map((l) => ({ ...l })) } : b,
         ),
-        outboundBoxes: s.outboundBoxes.filter((b) => b.id !== outboundId),
+        // Посылка была на закрытом месте сортировки последней: ярлыки грузовых
+        // мест без посылок звали бы грузить пустоту — место снова свободно.
+        outboundBoxes: s.outboundBoxes.filter(
+          (b) => b.id !== outboundId && !(b.place && !b.shipmentId && emptied(s, parcel, b)),
+        ),
         // В посылке был и живой заказ: он не должен зависнуть упакованным без
         // посылки. Заявки посылки возвращаются в тару неупакованными: живую
         // пакуют заново, отменённую стол упаковки не даст упаковать

@@ -11,12 +11,22 @@ import { FormError } from "@/components/ui/field";
 import { ScanField } from "./ScanField";
 
 /**
- * Вскрыть отменённую посылку (решение Кирилла 23.11: в кабинете, «Что это?»).
+ * Вскрыть посылку (решение Кирилла 23.11: в кабинете, «Что это?»; с 29.12 —
+ * любую, пока не уехала).
  * Два скана: пустая тара — товар посылки уходит в неё, посылка пропадает из
  * отгрузки; потом ячейка — тара встаёт на место, товар снова в остатке и идёт
  * по кругу. Ячейку можно не сканировать: тара останется неразмещённой.
  */
-export function ParcelOpen({ card, t }: { card: ParcelCard; t: TFunc }) {
+export function ParcelOpen({
+  card,
+  onDone,
+  t,
+}: {
+  card: ParcelCard;
+  /** Сканов больше не нужно: экран возвращает своё поле поиска. */
+  onDone: () => void;
+  t: TFunc;
+}) {
   const warehouse = useEditor((s) => s.warehouse);
   const products = useEditor((s) => s.products);
   const boxes = useEditor((s) => s.boxes);
@@ -33,6 +43,7 @@ export function ParcelOpen({ card, t }: { card: ParcelCard; t: TFunc }) {
     if (!res.ok) return setError({ key: res.error });
     setError(null);
     setTote(res.data);
+    if (card.live > 0) onDone();
   };
 
   const onCell = async (code: string) => {
@@ -50,6 +61,7 @@ export function ParcelOpen({ card, t }: { card: ParcelCard; t: TFunc }) {
     if (!res.ok) return setError({ key: res.error });
     setError(null);
     setPlaced(hit.label ?? code.trim());
+    onDone();
   };
 
   if (placed && tote)
@@ -61,7 +73,13 @@ export function ParcelOpen({ card, t }: { card: ParcelCard; t: TFunc }) {
 
   // В посылке был живой заказ: тару несут на упаковку, а не на полку.
   if (tote && card.live > 0)
-    return <p className="text-sm font-medium">{t("parcel.open.repack", { code: tote.barcode })}</p>;
+    return (
+      <p className="text-sm font-medium">
+        {t(card.state === "cancelled" ? "parcel.open.repack" : "parcel.open.repackAll", {
+          code: tote.barcode,
+        })}
+      </p>
+    );
 
   return (
     <div className="flex flex-col gap-3">
@@ -77,13 +95,20 @@ export function ParcelOpen({ card, t }: { card: ParcelCard; t: TFunc }) {
           />
         </>
       ) : (
-        <ScanField
-          key="tote"
-          label={t("parcel.open.tote")}
-          status={error ? "error" : "idle"}
-          disabled={open.pending}
-          onSubmit={(c) => void onTote(c)}
-        />
+        <>
+          {card.state !== "cancelled" && (
+            <p className="text-sm font-medium">
+              {t(card.live > 0 ? "parcel.open.willRepack" : "parcel.open.willStock")}
+            </p>
+          )}
+          <ScanField
+            key="tote"
+            label={t("parcel.open.tote")}
+            status={error ? "error" : "idle"}
+            disabled={open.pending}
+            onSubmit={(c) => void onTote(c)}
+          />
+        </>
       )}
       {error && <FormError>{t(error.key, { code: error.code ?? "" })}</FormError>}
     </div>
