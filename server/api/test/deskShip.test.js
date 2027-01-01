@@ -102,6 +102,7 @@ test("заявка не уезжает без своего короба, тар�
   assert.deepEqual(r.data.shipments[0].requestIds, ["r1", "r2"]);
   assert.equal(r.data.requests[3].status, "done");
   // Ни одна заявка без короба не уедет — рейса нет.
+  two.pallets = [{ id: "pl77", barcode: "P-77", boxIds: [] }];
   assert.equal(
     applyShipRun(two, run({ requestIds: ["r9"], units: ["P-77"] }), "stf-ivan").flag,
     "stock",
@@ -118,10 +119,12 @@ test("заявка не уезжает без своего короба, тар�
   const stored = data();
   stored.boxes.push({ id: "t2", barcode: "T-2", address: { moduleId: "m1" }, lines: [] });
   stored.pallets = [{ id: "pl1", barcode: "P-1", sealed: true, boxIds: [] }];
-  for (const u of ["T-2", "p-1"]) {
+  // Нули слева — тот же номер мимо сверки, а номера вне учёта — чей-то артикул.
+  for (const u of ["T-2", "p-1", "T-02", "P-01", "T-500", "P-500"]) {
     assert.equal(applyShipRun(stored, run({ units: ["UK-OUT-1", u] }), "stf-ivan").flag, "bad");
   }
   // Паллета, собранная под отгрузку (не на хранении), едет как раньше.
+  stored.pallets.push({ id: "pl777", barcode: "P-777", boxIds: [] });
   assert.equal(
     applyShipRun(stored, run({ units: ["UK-OUT-1", "P-777"] }), "stf-ivan").flag,
     undefined,
@@ -144,6 +147,7 @@ test("собранное и не упакованное в рейс не идё�
   assert.equal(applyShipRun(d, run({ units: ["UK-OUT-1", "t-1"] }), "stf-ivan").flag, "unpacked");
   // Кроссдок: тары нет, товар держит сама заявка — едет как раньше.
   delete d.requests[3].toteId;
+  d.pallets = [{ id: "pl7", barcode: "P-7", boxIds: [] }];
   assert.equal(only(["P-7"]), undefined);
 });
 

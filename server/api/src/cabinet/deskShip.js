@@ -31,7 +31,8 @@ const code = (v) =>
 // Посылки FBS (этикетки `UK-LBL-`/`UK-ORD-`) грузятся вместе с грузовым
 // местом сортировки (`UK-OUT-`), а не по одной.
 // Подчёркивание — в коде заказа из заявки продавца (`UK-ORD-C8D7_0`).
-const LOAD_RE = /^(?:[TP]-\d{1,12}|UK-(?:OUT|LBL|ORD)-[A-Z0-9_-]{1,40})$/;
+// Номер тары — без нулей слева: «T-012» прошёл бы мимо сверки с «T-12».
+const LOAD_RE = /^(?:[TP]-[1-9]\d{0,11}|UK-(?:OUT|LBL|ORD)-[A-Z0-9_-]{1,40})$/;
 const target = (r) => requestDestination(r);
 
 /**
@@ -70,13 +71,17 @@ function applyShipRun(data, body, staffRef) {
   const loaded = new Set(units);
   // Тара на хранении (на полке или невскрытое место приёмки) в машину не
   // едет: по документам уехало бы то, что стоит на складе.
-  const stored = [...list(data.boxes), ...list(data.pallets)].filter((x) => x.address || x.sealed);
+  const tare = [...list(data.boxes), ...list(data.pallets)];
+  const stored = tare.filter((x) => x.address || x.sealed);
+  const known = new Set(tare.map((x) => code(x.barcode)));
   // Тара сборки с неупакованным — не место погрузки: сначала стол упаковки.
   const waiting = new Set(requests.filter(waitsPacking).map((r) => r.toteId));
   if (list(data.boxes).some((b) => waiting.has(b.id) && loaded.has(code(b.barcode)))) {
     return { flag: "unpacked" };
   }
   for (const u of units) {
+    // Номер тары короткий и совпадает с артикулами: нет такой тары — отказ.
+    if (/^[TP]-/.test(u) && !known.has(u)) return { flag: "bad" };
     if (stored.some((x) => code(x.barcode) === u)) return { flag: "bad" };
     // Уехавший короб второй раз не грузят.
     const isOpen = open.some((b) => code(b.code) === u);
