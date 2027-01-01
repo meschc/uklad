@@ -49,6 +49,12 @@ const WARN_KEYS = new Set<string>([
   "recv.box.unknown",
   "recv.box.placed",
   "recv.pallet.unknown",
+  // Перестановка тары: не тот ярлык или ячейка, товар цел.
+  "tote.move.unknown",
+  "tote.move.loose",
+  "tote.move.picking",
+  "tote.move.same",
+  "tote.move.busy",
   "pick.tote.unknown",
   "pick.tote.placed",
   "pick.tote.sealed",

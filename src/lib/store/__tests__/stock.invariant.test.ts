@@ -447,6 +447,8 @@ describe("товар не теряется и не двоится на пути 
     expect(s().boxes.find((b) => b.id === empty.id)!.lines).toEqual([{ productId: "p-a", qty: 2 }]);
     s().placeBox(empty.id, C2);
     check("тара на месте");
+    s().placeBox(empty.id, C1);
+    check("тара переставлена");
     expect(onHand(s()).get("p-a")).toBe(3);
   });
 
