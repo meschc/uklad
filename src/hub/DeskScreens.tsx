@@ -111,8 +111,11 @@ function ShotCard(props: { group: ShotGroup; shot: Shot; n: number }) {
       <div className="flex items-start gap-2">
         <span className={cn(eyebrow({ tone: "muted" }), "pt-0.5 tabular-nums")}>{n}</span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold">{shot.title}</h3>
-          <p className="text-xs text-muted-foreground">{shot.note}</p>
+          <h3 className="truncate text-sm font-semibold">{shot.title}</h3>
+          {/* Всегда две строки: рамки соседних экранов стоят на одном уровне. */}
+          <p className="line-clamp-2 h-8 text-xs text-muted-foreground" title={shot.note}>
+            {shot.note}
+          </p>
         </div>
         <Button
           variant="ghost"
