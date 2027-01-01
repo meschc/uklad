@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { RotateCcw, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, RotateCcw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { eyebrow } from "@/components/ui/eyebrow";
 import { cn } from "@/lib/utils";
 import type { Shot, ShotGroup } from "./screens/shots";
@@ -16,8 +17,8 @@ import type { Shot, ShotGroup } from "./screens/shots";
 const W = 360;
 const H = 640;
 
-/** `at` — кадр, к которому прокрутить: из поиска или из шага схемы. */
-export function Screens({ groups, at }: { groups: ShotGroup[]; at?: string }) {
+/** Все экраны процесса сразу, по столам и по порядку. */
+export function Screens({ groups }: { groups: ShotGroup[] }) {
   return (
     <div className="flex flex-col gap-8">
       {groups.map((g) => (
@@ -26,7 +27,7 @@ export function Screens({ groups, at }: { groups: ShotGroup[]; at?: string }) {
           <p className="mt-0.5 text-sm text-muted-foreground">{g.sub}</p>
           <ol className="mt-4 flex flex-wrap gap-6">
             {g.shots.map((s, i) => (
-              <ShotCard key={s.id} group={g} shot={s} n={i + 1} current={s.id === at} />
+              <ShotCard key={s.id} group={g} shot={s} n={i + 1} />
             ))}
           </ol>
         </section>
@@ -35,9 +36,64 @@ export function Screens({ groups, at }: { groups: ShotGroup[]; at?: string }) {
   );
 }
 
-function ShotCard(props: { group: ShotGroup; shot: Shot; n: number; current: boolean }) {
-  const { group, shot, n, current } = props;
-  const card = useRef<HTMLLIElement>(null);
+/**
+ * Экраны одного этапа в его окне справа (Кирилл 1.01.2027): по одному, дальше
+ * — стрелками или из списка. `at` — открытый кадр, без него первый.
+ */
+export function StepScreens(props: {
+  groups: ShotGroup[];
+  at?: string;
+  onPick: (shot: string) => void;
+  /** Все экраны процесса разом. */
+  onAll: () => void;
+}) {
+  const all = props.groups.flatMap((g) => g.shots.map((s) => ({ g, s })));
+  const i = Math.max(
+    0,
+    all.findIndex((x) => x.s.id === props.at),
+  );
+  const { g, s } = all[i];
+  const arrow = (to: number, label: string, Icon: typeof ChevronLeft) => (
+    <Button
+      variant="outline"
+      size="icon-sm"
+      aria-label={label}
+      disabled={!all[to]}
+      onClick={() => props.onPick(all[to].s.id)}
+    >
+      <Icon />
+    </Button>
+  );
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center gap-2">
+        {arrow(i - 1, "Предыдущий экран", ChevronLeft)}
+        {arrow(i + 1, "Следующий экран", ChevronRight)}
+        <Select
+          className="min-w-0 flex-1"
+          aria-label="Экран"
+          value={s.id}
+          onChange={(e) => props.onPick(e.target.value)}
+        >
+          {all.map((x, n) => (
+            <option key={`${x.g.id}/${x.s.id}`} value={x.s.id}>
+              {`${n + 1}. ${x.s.title}`}
+            </option>
+          ))}
+        </Select>
+        <Button size="sm" variant="outline" onClick={props.onAll}>
+          Все сразу
+        </Button>
+      </div>
+      <ul className="flex justify-center">
+        <ShotCard key={`${g.id}/${s.id}`} group={g} shot={s} n={i + 1} />
+      </ul>
+    </div>
+  );
+}
+
+function ShotCard(props: { group: ShotGroup; shot: Shot; n: number }) {
+  const { group, shot, n } = props;
   const frame = useRef<HTMLIFrameElement>(null);
   const [run, setRun] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -50,12 +106,8 @@ function ShotCard(props: { group: ShotGroup; shot: Shot; n: number; current: boo
     addEventListener("message", on);
     return () => removeEventListener("message", on);
   }, []);
-  useEffect(() => {
-    if (current) card.current?.scrollIntoView({ block: "start" });
-  }, [current]);
   return (
-    // Отступ прокрутки — под липкую шапку процесса.
-    <li ref={card} className="flex scroll-mt-36 flex-col gap-2" style={{ width: W }}>
+    <li className="flex flex-col gap-2" style={{ width: W }}>
       <div className="flex items-start gap-2">
         <span className={cn(eyebrow({ tone: "muted" }), "pt-0.5 tabular-nums")}>{n}</span>
         <div className="min-w-0 flex-1">
@@ -87,10 +139,7 @@ function ShotCard(props: { group: ShotGroup; shot: Shot; n: number; current: boo
         title={shot.title}
         src={`/screen.html?embed&g=${group.id}&s=${shot.id}`}
         loading="lazy"
-        className={cn(
-          "rounded-2xl border bg-shell",
-          current ? "border-primary ring-2 ring-primary/30" : "border-border",
-        )}
+        className="rounded-2xl border border-border bg-shell"
         style={{ width: W, height: H }}
       />
     </li>

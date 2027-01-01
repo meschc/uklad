@@ -15,11 +15,12 @@ import "../../index.css";
 const params = new URLSearchParams(location.search);
 const found = findShot(params.get("g") ?? "", params.get("s") ?? "");
 
-// Стол сам ставит фокус в поле скана, а браузер прокручивает к нему и страницу
-// хаба: восемь кадров уводили её в середину. Фокус оставляем, прокрутку — нет.
+// Стол сам держит фокус в поле скана. В хабе это мешало: кадр забирал его у
+// поиска и прокручивал страницу. Фокус берём, только если в кадр нажали.
 const focus = HTMLElement.prototype.focus;
 HTMLElement.prototype.focus = function (options) {
-  focus.call(this, { ...options, preventScroll: true });
+  if (parent === window || parent.document.activeElement === window.frameElement)
+    focus.call(this, { ...options, preventScroll: true });
 };
 
 ReactDOM.createRoot(document.getElementById("root")!).render(

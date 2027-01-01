@@ -7,7 +7,7 @@ describe("поиск по процессам", () => {
     const kinds = new Set(searchProcesses("упаковка").map((h) => h.kind));
     expect(kinds).toContain("step");
     expect(kinds).toContain("screen");
-    expect(searchProcesses("не тот товар")[0].to).toBe(`goods/${SCREENS}/wrong`);
+    expect(searchProcesses("не тот товар")[0].to).toBe("goods/pack/wrong");
     for (const p of PROCESSES) expect(searchProcesses(p.title).map((h) => h.to)).toContain(p.id);
   });
 

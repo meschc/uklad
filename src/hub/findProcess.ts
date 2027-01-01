@@ -8,7 +8,7 @@ import { groupsForOps, type ShotGroup } from "./screens/shots";
  */
 export type Hit = { kind: "process" | "step" | "screen"; title: string; where: string; to: string };
 
-/** Место экранов в адресе схемы: `<схема>/screens/<кадр>`. Шага с таким id нет. */
+/** Все экраны процесса — адрес `<схема>/screens`. Шага с таким id нет. */
 export const SCREENS = "screens";
 
 /** Экраны стола, которые встречаются в процессе, — по операциям его шагов. */
@@ -19,6 +19,10 @@ export const screensOf = (p: Process): ShotGroup[] => [
 const plain = (s: string) => s.toLowerCase().replace(/ё/g, "е");
 /** «упаковка» находит и «упаковки», и «упаковку»: у длинных слов срезаем окончание. */
 const stem = (w: string) => (w.length > 5 ? w.slice(0, -2) : w.length > 4 ? w.slice(0, -1) : w);
+
+/** Этап, в окне которого открываются экраны этого стола. */
+const stepWith = (p: Process, g: ShotGroup) =>
+  p.steps.find((s) => groupsForOps(s.ops).includes(g))?.id;
 
 type Entry = Hit & { name: string; text: string };
 
@@ -54,7 +58,7 @@ const ENTRIES: Entry[] = PROCESSES.flatMap((p) => {
               kind: "screen",
               title: x.title,
               where: `${p.title} · ${g.title}`,
-              to: `${p.id}/${SCREENS}/${x.id}`,
+              to: `${p.id}/${stepWith(p, g)}/${x.id}`,
             },
             [x.note, "экран"],
           ),

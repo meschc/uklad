@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRight, Check, Copy, Smartphone, X } from "lucide-react";
+import { ArrowRight, Check, Copy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogHeader, DialogShell } from "@/components/ui/dialog-shell";
 import { Segmented } from "@/components/ui/segmented";
@@ -14,7 +14,7 @@ import { dataName, fill, permOf, question, tableName, whoOf } from "./processTex
 import { Crumbs, TILES } from "./ui";
 import { ProcessSearch } from "./ProcessSearch";
 import { SCREENS, screensOf } from "./findProcess";
-import { Screens } from "./DeskScreens";
+import { Screens, StepScreens } from "./DeskScreens";
 import { groupsForOps } from "./screens/shots";
 
 /**
@@ -83,7 +83,7 @@ export function Processes({
     return (
       <div className="flex flex-col gap-6 px-6 pb-6">
         <div className="sticky top-0 z-10 -mx-6 border-b border-border bg-background">{head}</div>
-        <Screens groups={screens} at={shotId} />
+        <Screens groups={screens} />
       </div>
     );
   return (
@@ -102,6 +102,7 @@ export function Processes({
         <StepPanel
           process={p}
           step={step}
+          shot={shotId}
           facts={facts}
           status={step.node ? onMap(step) : ""}
           onClose={() => onGo(p.id)}
@@ -252,6 +253,8 @@ function Strip({ process: p }: { process: Process }) {
 function StepPanel(props: {
   process: Process;
   step: Step;
+  /** Открытый экран этапа: `<схема>/<шаг>/<кадр>`. */
+  shot?: string;
   facts: CodeFacts;
   status: string;
   onClose: () => void;
@@ -260,7 +263,7 @@ function StepPanel(props: {
   onTable: (id: string) => void;
 }) {
   const { process: p, step: s, facts, onClose, onGo, onNode, onTable } = props;
-  // Шаг, который делают за столом, открывает свои экраны (`screens/shots.ts`).
+  // Шаг, который делают за столом, показывает свои экраны (`screens/shots.ts`).
   const screens = groupsForOps(s.ops);
   const deeper = PROCESSES.find((x) => x.id === s.opens);
   const code = facts.steps[`${p.id}/${s.id}`];
@@ -280,6 +283,15 @@ function StepPanel(props: {
         </Button>
       </DialogHeader>
       <div className="flex flex-col gap-6 overflow-y-auto px-5 py-4 text-sm">
+        {/* Экраны первыми: ради них этап и открывают, рамка должна влезть без прокрутки. */}
+        {screens.length > 0 && (
+          <StepScreens
+            groups={screens}
+            at={props.shot}
+            onPick={(x) => onGo(`${p.id}/${s.id}/${x}`)}
+            onAll={() => onGo(`${p.id}/${SCREENS}`)}
+          />
+        )}
         <div>
           <p className="leading-relaxed">{fill(s.more, facts)}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -288,16 +300,6 @@ function StepPanel(props: {
                 Открыть «{deeper.title}» <ArrowRight />
               </Button>
             )}
-            {screens.map((g) => (
-              <Button
-                key={g.id}
-                size="sm"
-                variant="outline"
-                onClick={() => onGo(`${p.id}/${SCREENS}/${g.shots[0].id}`)}
-              >
-                <Smartphone /> Экраны стола: {g.title.toLowerCase()}
-              </Button>
-            ))}
             <AskButton text={question(p.title, s)} />
           </div>
         </div>
