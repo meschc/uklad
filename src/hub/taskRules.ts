@@ -1,4 +1,5 @@
 import type { HubMap, Task } from "./data";
+import { CLOSED } from "./marks";
 
 /** Счёт по задачам Кирилла: что сделано, что горит, что следующее. Без DOM. */
 
@@ -6,7 +7,10 @@ export const doneSteps = (map: HubMap, t: Task) => {
   const mark = map.marks.find((m) => m.id === t.id);
   return new Set(t.steps.filter((s) => mark?.[s.id]).map((s) => s.id));
 };
-export const isDone = (map: HubMap, t: Task) => doneSteps(map, t).size >= t.steps.length;
+/** Закрыта целиком, даже если не все шаги отмечены. */
+export const isClosed = (map: HubMap, t: Task) => !!map.marks.find((m) => m.id === t.id)?.[CLOSED];
+export const isDone = (map: HubMap, t: Task) =>
+  isClosed(map, t) || doneSteps(map, t).size >= t.steps.length;
 
 /** Дней до срока: 0 — сегодня, меньше нуля — просрочено. */
 export function daysLeft(due: string, now = new Date()): number {

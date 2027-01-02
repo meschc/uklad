@@ -83,7 +83,7 @@ export type Task = {
   steps: TaskStep[];
 };
 
-/** Отметки шагов, `map/marks/<задача>.json`: шаг → день. Пишет хаб, не Claude. */
+/** Отметки, `map/marks/<задача>.json`: шаг или `_closed` → день. Пишет хаб, не Claude. */
 type Marks = { id: string } & Record<string, string>;
 
 export type HubMap = {
