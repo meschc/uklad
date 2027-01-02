@@ -58,7 +58,7 @@ export function Processes({
   };
   const [id, stepId, shotId] = at.split("/");
   // Один выбор на окно этапа и «Все сразу»: сравнивают экраны одного устройства.
-  const [device, setDevice] = useState<Device>("tsd");
+  const [picked, setDevice] = useState<Device | null>(null);
   const p = PROCESSES.find((x) => x.id === id);
   const step = p?.steps.find((s) => s.id === stepId);
   const problem = error && (
@@ -75,6 +75,11 @@ export function Processes({
       </>
     );
   const screens = screensOf(p);
+  // Пока не выбрали сами — то, на чём работают: пакуют только за компьютером
+  // (Кирилл 02.01.2027), остальное с ТСД в руке.
+  const shownHere = step ? groupsForOps(step.ops) : screens;
+  const device =
+    picked ?? (shownHere.length > 0 && shownHere.every((g) => g.desktop) ? "desktop" : "tsd");
   const onScreens = stepId === SCREENS && screens.length > 0;
   const head = (
     <ProcessHead process={p} onGo={onGo} screens={screens.length > 0} onScreens={onScreens}>

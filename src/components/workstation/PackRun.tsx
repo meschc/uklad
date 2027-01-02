@@ -1,15 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  Ban,
-  Check,
-  History,
-  Package,
-  Printer,
-  Tag,
-  TriangleAlert,
-  Undo2,
-  UserRound,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { History, Keyboard, PackageCheck, TriangleAlert, Undo2 } from "lucide-react";
 import { useEditor } from "@/lib/store";
 import { workstationRepository } from "@/lib/data";
 import {
@@ -21,52 +11,56 @@ import {
   packSummary,
   pendingLabel,
   targetCode,
-  toteContents,
   toteOrders,
   packedForCancelled,
   toteShortage,
   type ItemScan,
   type ToteOrder,
 } from "@/lib/packing";
-
-/** Площадки, чей ярлык стол печатает сам (WB — после «собран» в поставке). */
-const PLATFORM_LABEL = new Set(["ozon", "yandex-market", "wildberries"]);
 import { findByCode } from "@/lib/barcode";
 import type { PackSession } from "@/lib/types";
 import { useT, type MsgKey } from "@/lib/i18n";
-import { sizeLabel, useLabelPrinter } from "@/lib/labelPrinter";
-import { autoPrintOnce, printByHand, usePrintMode } from "@/lib/silentPrint";
+import { useLabelPrinter } from "@/lib/labelPrinter";
+import { printByHand } from "@/lib/silentPrint";
 import { beepNotes } from "@/lib/beep";
-import { holdSignal, levelFor, signal } from "@/lib/scanSignal";
+import { clearSignal, holdSignal, levelFor, signal } from "@/lib/scanSignal";
 import { destinationMark } from "@/lib/destinationMark";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { eyebrow } from "@/components/ui/eyebrow";
-import { QrSvg } from "@/components/table/QrSvg";
+import { parseDeskCommand, type DeskCommand } from "@/lib/deskCommands";
+import { takeScan } from "@/lib/stationScan";
+import { useScannerInput } from "@/lib/useScannerInput";
+import { allowedMarks, shiftMarkCode, shiftState } from "@/lib/workstation";
 import { ScanField, type ScanStatus } from "@/components/fulfillment/ScanField";
 import { Modal } from "@/components/fulfillment/Modal";
-import { PrintableLabel } from "./PrintableLabel";
-import { PlatformLabel } from "./PlatformLabel";
+import { CodeTail, CodeText } from "@/components/fulfillment/CodeTail";
 import { platformLabelRepository } from "@/lib/data/platformLabelRepository";
+import { CommandCodes, type CommandCode } from "./CommandCodes";
+import { DestinationChip } from "./DestinationChip";
+import { DemoCodes, LastItemPanel, PackLabel } from "./PackPanels";
+import { PackAction, PackFacts, PackLeft, PackName, PackPhoto } from "./PackView";
+import { PlatformLabel } from "./PlatformLabel";
+import { StepMenu, type StepMenuItem } from "./StepMenu";
 import { shortId } from "./useNow";
 import { useDemoHints } from "./useDemoHints";
-import { DestinationChip } from "./DestinationChip";
-import { CodeTail, CodeText } from "@/components/fulfillment/CodeTail";
+
+/** Площадки, чей ярлык стол печатает сам (WB — после «собран» в поставке). */
+const PLATFORM_LABEL = new Set(["ozon", "yandex-market", "wildberries"]);
 
 export type PackResult = ReturnType<typeof packSummary> & { source: string; target: string };
 
 type Feedback = {
   status: ScanStatus;
   key: MsgKey;
-  name?: string;
+  /** Отсканированный товар: при ошибке крупно показываем его. */
+  productId?: string;
   box?: string;
   order?: string;
 } | null;
 
 /**
- * Поштучный цикл упаковки. Поле скана одно и всегда в фокусе: сканер сам
- * решает, что пришло — товар или этикетка. Текущая штука показана крупно —
- * монитор стоит на расстоянии вытянутой руки, а то и дальше.
+ * Поштучный цикл упаковки за компьютером: в руках сканер, клавиатуры нет, мышь
+ * — запасной путь (Кирилл 02.01.2027). Поля ввода на экране нет, сканер сам
+ * решает, что пришло: товар, этикетка или код команды с монитора. Крупнее всего
+ * — товар в руках, действие мельче, всё на одном экране без прокрутки.
  */
 export function PackRun({
   session,
@@ -77,34 +71,34 @@ export function PackRun({
 }) {
   const demoHints = useDemoHints();
   const t = useT();
+  const printer = useLabelPrinter();
   const products = useEditor((s) => s.products);
   const requests = useEditor((s) => s.requests);
   const box = useEditor((s) => s.boxes.find((b) => b.id === session.sourceBoxId));
+  const canBreak = useEditor((s) =>
+    allowedMarks(shiftState(s.staffEvents, session.staffId, Date.now())).includes("break_start"),
+  );
   const [feedback, setFeedback] = useState<Feedback>(null);
+  /** Что случилось без ошибки (отменили, пересыпали): до следующего скана. */
+  const [note, setNote] = useState<string | null>(null);
   const [showLast, setShowLast] = useState(false);
+  const [typing, setTyping] = useState(false);
   const [closing, setClosing] = useState(false);
   // Недостача идёт к старшему, а не оформляется сама: сначала показываем, чего нет.
   const [handoff, setHandoff] = useState(false);
-  // Брак — решение про учёт: переспрашиваем в панели справа (класс `confirm`).
+  // Брак — решение про учёт: переспрашиваем, ответ тоже кодом на экране.
   const [rejecting, setRejecting] = useState(false);
-  // Зелёная вспышка «принято»: гаснет сама, ошибка остаётся до следующего скана.
-  const [okText, setOkText] = useState<string | null>(null);
-  const okTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(okTimer.current), []);
-  const flashOk = (text: string, quiet = false) => {
+
+  const ok = (text: string | null = null, quiet = false) => {
     signal("ok", { quiet });
     setFeedback(null);
-    setOkText(text);
-    window.clearTimeout(okTimer.current);
-    okTimer.current = window.setTimeout(() => setOkText(null), 2200);
+    setNote(text);
   };
   const flashError = (f: NonNullable<Feedback>) => {
     const level = levelFor(f.key);
     signal(level);
-    f = { ...f, status: level };
-    window.clearTimeout(okTimer.current);
-    setOkText(null);
-    setFeedback(f);
+    setNote(null);
+    setFeedback({ ...f, status: level });
   };
 
   // Заказ из нескольких штук собран не весь — долгий жёлтый, пока не наполнится.
@@ -114,8 +108,12 @@ export function PackRun({
     return () => holdSignal(null);
   }, [partial]);
 
+  useScannerInput({
+    onScan: (raw) => void onScan(raw),
+    enabled: !!box && !typing && !handoff,
+  });
+
   if (!box) return null;
-  const contents = toteContents(box);
   const cancelled = cancelledInTote(requests, box);
   // Заказ, ждущий вторую тару, остаётся в таре: не недостача (`heldInTote`).
   const held = heldInTote(requests, useEditor.getState().boxes, box);
@@ -129,14 +127,81 @@ export function PackRun({
   const unit = session.units.find((u) => !u.confirmedAt);
   const orderLabel = !unit ? session.orderLabels.find((l) => !l.confirmedAt) : undefined;
   const summary = packSummary(session, box, kept);
+  const allDone = !label && summary.shortage === 0;
   // Назначение короба отгрузки этой сессии: короб один на адрес (`targetCode`).
   const dest = orders.find((o) => o.target && targetCode(o.target) === session.targetCode)?.target;
-  const nameOf = (id: string) => products.find((p) => p.id === id)?.name ?? id;
+  const productOf = (id: string) => products.find((p) => p.id === id);
+  const nameOf = (id: string) => productOf(id)?.name ?? id;
 
-  const onScan = async (code: string) => {
+  // --- команды: кодом с монитора, кнопкой или из меню «⋯» ---------------------
+
+  const undo = async () => {
+    const r = await workstationRepository.packUndo();
+    if (!r.ok) return flashError({ status: "error", key: r.error });
+    ok(t("ws.run.undone"));
+  };
+  // Перепечатка без подтверждения, но в журнал: старший видит дубли.
+  const reprint = () => {
+    if (label && printByHand(label)) void workstationRepository.packReprint(label);
+  };
+  const reject = async () => {
+    setRejecting(false);
+    if (!unit) return;
+    const res = await workstationRepository.packReject();
+    if (!res.ok) return flashError({ status: "error", key: res.error });
+    ok(t("ws.run.rejected", { name: nameOf(unit.productId) }), true);
+  };
+  const askReject = () => {
+    clearSignal();
+    setFeedback(null);
+    setRejecting(true);
+  };
+
+  const finish = async () => {
+    const result: PackResult = { ...summary, source: box.barcode, target: session.targetCode };
+    const res = await workstationRepository.packFinish();
+    if (res.ok) onDone(result);
+    else flashError({ status: "error", key: res.error });
+  };
+  // Закрытие короба поставки подтверждается сканом короба: упакованное не
+  // уедет в чужой. У тары посылок короба нет — посылки идут на сортировку.
+  const startClose = () => {
+    if (!session.targetCode) return void finish();
+    setFeedback(null);
+    setClosing(true);
+  };
+  // Недостача: сначала старшему, потом закрытие.
+  const close = () => (summary.shortage > 0 ? setHandoff(true) : startClose());
+
+  /** Команда действует, только пока её код на экране: чужой шаг не трогает. */
+  const command = (c: DeskCommand | "unknown") => {
+    if (rejecting) {
+      if (c === "yes") return void reject();
+      if (c === "no") return setRejecting(false);
+    } else if (closing) {
+      if (c === "no") return setClosing(false);
+    } else if (c === "undo" && session.units.length > 0) return void undo();
+    else if (c === "print" && label) return reprint();
+    else if (c === "defect" && unit) return askReject();
+    else if (c === "done" && allDone) return close();
+    flashError({ status: "warn", key: "ws.cmd.notNow" });
+  };
+
+  // --- скан -----------------------------------------------------------------
+
+  const onScan = async (raw: string) => {
+    const code = takeScan(raw);
+    if (!code) return;
+    setTyping(false);
+    setShowLast(false);
+    const cmd = parseDeskCommand(code);
+    if (cmd) return command(cmd);
+    if (rejecting) return flashError({ status: "warn", key: "ws.reject.answer" });
+    const isTarget =
+      !!session.targetCode && code.toUpperCase() === session.targetCode.toUpperCase();
+    // Всё упаковано — скан короба закрывает его сам, без кнопки.
+    if (isTarget && (closing || allDone)) return void finish();
     if (closing) {
-      // Закрытие подтверждается сканом короба: упакованное не уедет в чужой.
-      if (code.trim().toUpperCase() === session.targetCode.toUpperCase()) return void finish();
       return flashError({ status: "error", key: "ws.chk.closeWrong", box: session.targetCode });
     }
     // Вторая тара заказа: пересыпать её в эту (`toteMerge.ts`).
@@ -144,7 +209,7 @@ export function PackRun({
     if (other && other.id !== box.id && !label) {
       const res = await workstationRepository.packMerge(code);
       if (!res.ok) return flashError({ status: "error", key: res.error, box: other.barcode });
-      return flashOk(t("ws.merge.done", { box: other.barcode }));
+      return ok(t("ws.merge.done", { box: other.barcode }));
     }
     const mistake = explainScan(session, box, products, code);
     if (mistake) {
@@ -157,7 +222,7 @@ export function PackRun({
       if (res.ok) {
         // Свой звук назначения: на слух ясно, в какой короб класть.
         if (dest) beepNotes(destinationMark(dest).notes);
-        return flashOk(t("ws.ok.label"), !!dest);
+        return ok(null, !!dest);
       }
       // Не этикетка, а товар — значит, этикетку ещё не наклеили.
       const item = await workstationRepository.packItem(code);
@@ -174,327 +239,259 @@ export function PackRun({
       return flashError({
         status: "error",
         key: where.length ? "ws.run.not_in_tote" : "ws.run.not_in_toteNowhere",
-        name: nameOf(res.data.productId),
+        productId: res.data.productId,
         box: where.slice(0, 3).join(", ") + (where.length > 3 ? " …" : ""),
       });
     }
-    const fb = feedbackFor(res.data, nameOf);
+    const fb = feedbackFor(res.data);
     if (fb) return flashError(fb);
-    flashOk(t("ws.ok.item", { name: nameOf((res.data as { productId: string }).productId) }));
+    ok();
   };
 
-  // Закрытие короба поставки подтверждается сканом короба: упакованное не
-  // уедет в чужой. У тары посылок короба нет — посылки идут на сортировку.
-  const startClose = () => {
-    if (!session.targetCode) return void finish();
-    setClosing(true);
-    setFeedback({ status: "idle", key: "ws.chk.closeBody", box: session.targetCode });
-  };
+  // --- экран ----------------------------------------------------------------
 
-  const finish = async () => {
-    const result: PackResult = { ...summary, source: box.barcode, target: session.targetCode };
-    const res = await workstationRepository.packFinish();
-    if (res.ok) onDone(result);
-  };
-
-  const product = unit && products.find((p) => p.id === unit.productId);
-  const doneOfProduct = unit
-    ? session.units.filter((u) => u.productId === unit.productId).length
-    : 0;
   const order = unit?.orderId ? orders.find((o) => o.id === unit.orderId) : undefined;
+  const wholeOrder = orderLabel && orders.find((o) => o.id === orderLabel.orderId);
+  const sourceOf = (o: ToteOrder | undefined) =>
+    o?.external
+      ? requests.find((x) => o.requestIds.includes(x.id) && x.source && x.externalId)
+      : undefined;
   // Заявка площадки, чей ярлык нужен посылке: у заказа из одной штуки
   // посылка — эта штука, у большего — когда печатается этикетка заказа.
   const parcelOf = (o: ToteOrder | undefined) => {
-    if (!o?.external || !platformLabelRepository.available()) return null;
-    const r = requests.find((x) => o.requestIds.includes(x.id) && x.source && x.externalId);
+    if (!platformLabelRepository.available()) return null;
+    const r = sourceOf(o);
     return r?.source && PLATFORM_LABEL.has(r.source) ? { requestId: r.id, source: r.source } : null;
   };
-  const parcel = parcelOf(
-    order?.units === 1
-      ? order
-      : orderLabel
-        ? orders.find((o) => o.id === orderLabel.orderId)
-        : undefined,
+  const parcel = parcelOf(order?.units === 1 ? order : wholeOrder);
+
+  const missing = [...remaining].filter(([, n]) => n > 0);
+  const tone =
+    feedback?.status === "error" ? "error" : feedback?.status === "warn" ? "warn" : undefined;
+  const wrong = feedback?.productId ? productOf(feedback.productId) : undefined;
+  // Товар крупно: в руках, а если взяли не тот — он.
+  const shown = wrong ?? (unit && productOf(unit.productId));
+  const actionText = feedback
+    ? t(feedback.key, {
+        box: feedback.box ?? "",
+        id: feedback.order ? shortId(feedback.order) : "",
+      })
+    : rejecting
+      ? t("ws.reject.body", { box: box.barcode })
+      : closing
+        ? t("ws.chk.closeBody", { box: session.targetCode })
+        : label
+          ? t(unit ? "ws.idle.label" : "ws.run.orderLabelHint")
+          : allDone
+            ? t(session.targetCode ? "ws.idle.close" : "ws.run.allDoneHint")
+            : t("ws.idle.item");
+
+  const facts = [
+    { label: t("ws.run.from"), value: <CodeTail code={box.barcode} /> },
+    ...(session.targetCode
+      ? [{ label: t("ws.run.outTote"), value: <CodeTail code={session.targetCode} /> }]
+      : []),
+    ...(order ? [{ label: t("ws.run.order"), value: orderNo(order.id) }] : []),
+    {
+      label: t("ws.run.packed"),
+      value: t("ws.run.unitOf", {
+        i: summary.packed,
+        n: summary.packed + summary.shortage + (unit ? 1 : 0),
+      }),
+    },
+  ];
+
+  const undoCode: CommandCode = {
+    code: "undo",
+    label: t("ws.run.undoLast"),
+    onSelect: () => void undo(),
+  };
+  const back: CommandCode = {
+    code: "no",
+    label: t(rejecting ? "ws.reject.no" : "ws.chk.closeCancel"),
+    onSelect: () => (rejecting ? setRejecting(false) : setClosing(false)),
+  };
+  const commands: CommandCode[] = rejecting
+    ? [back, { code: "yes", label: t("ws.reject.yes"), onSelect: () => void reject() }]
+    : closing
+      ? [back]
+      : label
+        ? [
+            {
+              code: "print",
+              label: t(printer.autoPrint ? "ws.run.reprint" : "ws.run.print"),
+              onSelect: reprint,
+            },
+            ...(unit
+              ? [{ code: "defect" as const, label: t("ws.run.defect"), onSelect: askReject }]
+              : []),
+          ]
+        : [
+            ...(allDone && !session.targetCode
+              ? [{ code: "done" as const, label: t("ws.run.finish"), onSelect: close }]
+              : []),
+            ...(session.units.length > 0 ? [undoCode] : []),
+            ...(canBreak && !(allDone && !session.targetCode)
+              ? [
+                  {
+                    code: { raw: shiftMarkCode("break_start") },
+                    label: t("ws.mark.break_start"),
+                    onSelect: () => void takeScan(shiftMarkCode("break_start")),
+                  },
+                ]
+              : []),
+          ];
+
+  const menu: StepMenuItem[] = [
+    {
+      key: "code",
+      label: t("recv.guide.menu.code"),
+      icon: <Keyboard />,
+      onSelect: () => setTyping((v) => !v),
+    },
+    ...(label
+      ? [
+          {
+            key: "undo",
+            label: t("ws.run.undoLast"),
+            icon: <Undo2 />,
+            onSelect: () => void undo(),
+          },
+        ]
+      : []),
+    {
+      key: "last",
+      label: t(showLast ? "ws.run.lastHide" : "ws.run.last"),
+      icon: <History />,
+      onSelect: () => setShowLast((v) => !v),
+    },
+    ...(!label && !rejecting && !closing
+      ? [
+          {
+            key: "finish",
+            label:
+              summary.shortage > 0
+                ? t("ws.run.finishShort", { n: summary.shortage })
+                : t("ws.run.finish"),
+            icon: <PackageCheck />,
+            onSelect: close,
+          },
+        ]
+      : []),
+  ];
+
+  const big = (title: string) => (
+    <p className="text-balance text-3xl font-semibold leading-tight tracking-tight md:text-5xl">
+      {title}
+    </p>
   );
 
-  const idleText = closing ? t("ws.idle.close") : label ? t("ws.idle.label") : t("ws.idle.item");
-  const missing = [...remaining].filter(([, n]) => n > 0);
-  // Жёлтое (не тот порядок, лишняя штука) показываем так же, как ошибку, но
-  // своим цветом: рамка стола и полоса горят одинаково.
-  const isError = feedback?.status === "error" || feedback?.status === "warn";
-  const warn = feedback?.status === "warn";
-  const bannerText = isError
-    ? t(feedback.key, fbVars(feedback))
-    : okText
-      ? okText
-      : feedback
-        ? t(feedback.key, fbVars(feedback))
-        : idleText;
-
   return (
-    <div className="flex flex-col gap-5">
-      <section className="flex flex-col gap-3">
-        <div className="flex items-end gap-3">
-          <div className="min-w-0 flex-1">
-            <ScanField
-              label={t("ws.run.scan")}
-              status={isError ? (warn ? "warn" : "error") : okText ? "ok" : "idle"}
-              actionLabel={t(label ? "ws.act.confirm" : "ws.act.pack")}
-              onSubmit={(c) => void onScan(c)}
+    <div className="flex min-h-full flex-1 flex-col gap-4">
+      <StepMenu items={menu} />
+      <div className="grid flex-1 gap-6 md:grid-cols-2 lg:gap-11">
+        <div className="flex items-center justify-center">
+          {shown ? (
+            <PackPhoto
+              key={shown.id}
+              product={shown}
+              className="ws-in w-full max-w-[min(37.5rem,100dvh-11rem)] rounded-[1.25rem] max-md:max-w-56"
             />
-          </div>
-          {/* Отмена своей последней штуки, пока тара на столе: штуку кладут
-              обратно в тару, её этикетка не в счёт (`pack_undo`). */}
-          {session.units.length > 0 && !closing && (
-            <Button
-              variant="ghost"
-              className="shrink-0 max-md:px-2.5"
-              aria-label={t("ws.run.undoLast")}
-              onClick={() =>
-                void workstationRepository.packUndo().then((r) => {
-                  if (r.ok) flashOk(t("ws.run.undone"));
-                  else flashError({ status: "error", key: r.error });
-                })
-              }
-            >
-              <Undo2 />
-              <span className="hidden md:inline">{t("ws.run.undoLast")}</span>
-            </Button>
-          )}
-          {/* На телефоне — только значок: подпись съела бы поле скана. */}
-          <Button
-            variant="ghost"
-            className="shrink-0 max-md:px-2.5"
-            aria-label={showLast ? t("ws.run.lastHide") : t("ws.run.last")}
-            onClick={() => setShowLast((v) => !v)}
-          >
-            <History />
-            <span className="hidden md:inline">
-              {showLast ? t("ws.run.lastHide") : t("ws.run.last")}
+          ) : orderLabel || closing || allDone ? (
+            <span className="grid aspect-square w-full max-w-[min(37.5rem,100dvh-11rem)] place-items-center rounded-[1.25rem] bg-muted text-muted-foreground max-md:max-w-56">
+              <PackageCheck className="size-1/4" strokeWidth={1.25} />
             </span>
-          </Button>
-        </div>
-
-        {/* Результат скана читается краем глаза: красное — стоп, жёлтое —
-            не то. Принятое цветом не красим: звук, галочка и текст. */}
-        <div
-          role={isError ? "alert" : "status"}
-          className={cn(
-            "flex min-h-14 items-center gap-3 rounded-xl px-4 py-3 text-xl font-semibold transition-colors duration-200",
-            isError
-              ? warn
-                ? "bg-warning text-black"
-                : "bg-destructive text-destructive-foreground"
-              : okText
-                ? "bg-muted text-foreground"
-                : "bg-muted text-muted-foreground",
-          )}
-        >
-          {isError ? (
-            feedback.key.startsWith("ws.run.not_in_tote") ? (
-              <UserRound className="size-6 shrink-0" />
-            ) : (
-              <TriangleAlert className="size-6 shrink-0" />
-            )
-          ) : okText ? (
-            <Check className="size-6 shrink-0" />
-          ) : null}
-          <span className="min-w-0 leading-snug">
-            <CodeText text={bannerText} />
-          </span>
-        </div>
-
-        {showLast && <LastItemPanel session={session} />}
-
-        {demoHints && (
-          <DemoCodes
-            codes={
-              closing
-                ? [{ code: session.targetCode, hint: t("ws.demo.target") }]
-                : label
-                  ? [{ code: label, hint: t("ws.demo.label") }]
-                  : [...remaining.keys()].map((id) => ({
-                      code: products.find((p) => p.id === id)?.barcode ?? id,
-                      hint: nameOf(id),
-                    }))
-            }
-            onScan={(c) => void onScan(c)}
-          />
-        )}
-
-        {unit && product ? (
-          <div key={unit.labelCode} className="ws-in grid gap-6 pt-2 md:grid-cols-[3fr_2fr]">
-            {/* Картинка крупно: упаковщик сверяет, что в руках то же, что на фото. */}
-            {product.imageUrl ? (
-              <img
-                src={product.imageUrl}
-                alt=""
-                className="aspect-square max-h-[36rem] w-full rounded-xl object-cover"
-              />
-            ) : (
-              <span className="flex aspect-square max-h-[36rem] w-full items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                <Package className="size-32" />
-              </span>
-            )}
-            <div className="flex min-w-0 flex-col gap-3">
-              {/* Название с площадки бывает огромным: не больше трёх строк, полное —
-                  в подсказке. Главное на экране — картинка. */}
-              <p
-                title={product.name}
-                className="line-clamp-3 break-words text-xl font-semibold leading-snug md:text-2xl"
-              >
-                {product.name}
-              </p>
-              <p className="font-mono text-base text-muted-foreground">{product.sku}</p>
-              <p className="text-3xl font-semibold tabular-nums">
-                {t("ws.run.unitOf", { i: doneOfProduct, n: contents.get(product.id) ?? 0 })}
-              </p>
-              {order && (
-                <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                  {t("ws.run.forOrder", { id: orderNo(order.id) })}
-                  {order.target && <DestinationChip destination={order.target} />}
-                </p>
-              )}
-              <div className="mt-auto flex flex-col items-start gap-3">
-                <LabelBlock
-                  code={unit.labelCode}
-                  title={t("ws.run.labelPrinted")}
-                  lines={[
-                    product.name,
-                    product.sku,
-                    ...(order ? [t("ws.run.forOrder", { id: orderNo(order.id) })] : []),
-                  ]}
-                />
-                {parcel && <PlatformLabel key={parcel.requestId} {...parcel} />}
-                {/* Брак — средняя по опасности: жёлтая, красная оставлена для необратимого. */}
-                <Button variant="warning" onClick={() => setRejecting(true)}>
-                  <Ban />
-                  {t("ws.run.defect")}
-                </Button>
-              </div>
-            </div>
-          </div>
-        ) : orderLabel ? (
-          <div key={orderLabel.labelCode} className="ws-in flex flex-col gap-4 pt-2">
-            <p className="text-2xl font-semibold">
-              {t("ws.run.orderLabel", { id: orderNo(orderLabel.orderId) })}
-            </p>
-            <p className="text-sm text-muted-foreground">{t("ws.run.orderLabelHint")}</p>
-            <LabelBlock
-              code={orderLabel.labelCode}
-              title={t("ws.run.labelPrinted")}
-              lines={[
-                t("ws.run.forOrder", { id: orderNo(orderLabel.orderId) }),
-                t("ws.run.labelUnits", {
-                  n: orders.find((o) => o.id === orderLabel.orderId)?.units ?? 0,
-                }),
-              ]}
+          ) : (
+            <PackLeft
+              tote={box.barcode}
+              rows={missing.map(([id, n]) => ({ id, n, product: productOf(id) }))}
             />
-            {parcel && <PlatformLabel key={parcel.requestId} {...parcel} />}
-          </div>
-        ) : (
-          <div className="flex min-h-40 flex-col items-center justify-center gap-2 text-center">
-            <p className="text-2xl font-semibold">{t("ws.run.next")}</p>
-          </div>
-        )}
-      </section>
-
-      <div className="grid gap-5 md:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
-          <h3 className={eyebrow({ tone: "muted", size: "xs" })}>
-            {t("ws.run.tote")} · <CodeTail code={box.barcode} className="normal-case" />
-          </h3>
-          <ul className="flex flex-col divide-y divide-border">
-            {[...contents].map(([id, total]) => {
-              const left = remaining.get(id) ?? 0;
-              return (
-                <li
-                  key={id}
-                  className="grid grid-cols-[minmax(0,1fr)_4rem] gap-2 px-3 py-2 text-sm"
-                >
-                  <span
-                    className={cn("truncate", left === 0 && "text-muted-foreground line-through")}
-                  >
-                    {nameOf(id)}
-                  </span>
-                  <span className="text-right tabular-nums">
-                    {total - left} / {total}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+          )}
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <h3 className={eyebrow({ tone: "muted", size: "xs" })}>{t("ws.run.orders")}</h3>
-          {/* Заказ, ждущий вторую тару: где остальное — сразу видно. */}
-          {held.map((h) => (
-            <p key={h.id} className="text-sm warn-chip">
-              <CodeText
-                text={
-                  h.rest.length
-                    ? t("ws.run.heldRow", { id: orderNo(h.id), box: h.rest.join(", ") })
-                    : t("ws.run.heldRowPicking", { id: orderNo(h.id) })
+        <div className="flex min-w-0 flex-col gap-5">
+          <div className="flex flex-1 flex-col justify-center gap-5">
+            {rejecting && <p className="text-xl font-semibold">{t("ws.reject.title")}</p>}
+            {shown ? (
+              <PackName product={shown} />
+            ) : orderLabel ? (
+              big(t("ws.run.orderLabel", { id: orderNo(orderLabel.orderId) }))
+            ) : closing || allDone ? (
+              big(session.targetCode || t("ws.run.allDone"))
+            ) : null}
+            {note && <p className="text-lg font-medium">{note}</p>}
+            <PackAction text={actionText} tone={tone} />
+            {dest && !rejecting && <DestinationChip destination={dest} className="self-start" />}
+            <PackFacts items={facts} />
+            {label && !rejecting && (
+              <PackLabel
+                key={label}
+                code={label}
+                lines={
+                  unit
+                    ? [
+                        nameOf(unit.productId),
+                        productOf(unit.productId)?.sku ?? "",
+                        ...(order ? [t("ws.run.forOrder", { id: orderNo(order.id) })] : []),
+                      ]
+                    : [
+                        t("ws.run.forOrder", { id: orderNo(orderLabel!.orderId) }),
+                        t("ws.run.labelUnits", { n: wholeOrder?.units ?? 0 }),
+                      ]
                 }
               />
-            </p>
-          ))}
-          {orders.length === 0 && held.length === 0 ? (
-            <p className="text-xs text-muted-foreground">{t("ws.run.ordersNone")}</p>
-          ) : orders.length === 0 ? null : (
-            <ul className="flex flex-col gap-1 text-sm">
-              {orders.map((o) => {
-                const packed = session.units.filter(
-                  (u) => u.orderId === o.id && u.confirmedAt,
-                ).length;
-                return (
-                  <li key={o.id} className="grid grid-cols-[minmax(0,1fr)_4rem] gap-2">
-                    <span className="truncate">
-                      {orderNo(o.id)} · {o.target ?? "—"}
-                    </span>
-                    <span className="text-right tabular-nums">
-                      {packed} / {o.units}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+            )}
+            {parcel && !rejecting && <PlatformLabel key={parcel.requestId} {...parcel} />}
+            {/* Заказ, ждущий вторую тару: где остальное — сразу видно. */}
+            {!label &&
+              held.slice(0, 2).map((h) => (
+                <p key={h.id} className="self-start text-sm warn-chip">
+                  <CodeText
+                    text={
+                      h.rest.length
+                        ? t("ws.run.heldRow", { id: orderNo(h.id), box: h.rest.join(", ") })
+                        : t("ws.run.heldRowPicking", { id: orderNo(h.id) })
+                    }
+                  />
+                </p>
+              ))}
+            {pulled.length > 0 && (
+              <div role="alert" className="flex items-start gap-2 rounded-xl bg-destructive/10 p-4">
+                <TriangleAlert className="mt-0.5 size-5 shrink-0 text-destructive" />
+                <p className="text-sm">
+                  <span className="font-semibold">
+                    {t("ws.run.cancelledPacked", {
+                      id: orderNo(pulled[0].orderId!),
+                      n: pulled.length,
+                    })}
+                  </span>{" "}
+                  {t("ws.run.cancelledPackedHint", { box: box.barcode })}
+                </p>
+              </div>
+            )}
+            {showLast && <LastItemPanel session={session} />}
+            {typing && (
+              <ScanField label={t("recv.guide.menu.code")} onSubmit={(raw) => void onScan(raw)} />
+            )}
+          </div>
+          <CommandCodes items={commands} />
         </div>
       </div>
 
-      {pulled.length > 0 && (
-        <div role="alert" className="flex items-start gap-2 rounded-xl bg-destructive/10 p-4">
-          <TriangleAlert className="mt-0.5 size-5 shrink-0 text-destructive" />
-          <p className="text-sm">
-            <span className="font-semibold">
-              {t("ws.run.cancelledPacked", {
-                id: orderNo(pulled[0].orderId ?? ""),
-                n: pulled.length,
-              })}
-            </span>{" "}
-            {t("ws.run.cancelledPackedHint", { box: box.barcode })}
-          </p>
-        </div>
-      )}
-
-      {rejecting && unit && (
-        <Modal
-          title={t("ws.reject.title")}
-          icon={<Ban className="size-4 text-muted-foreground" />}
-          submitLabel={t("ws.run.defect")}
-          onClose={() => setRejecting(false)}
-          onSubmit={async () => {
-            const res = await workstationRepository.packReject();
-            setRejecting(false);
-            if (res.ok) flashOk(t("ws.run.rejected", { name: nameOf(unit.productId) }), true);
-          }}
-        >
-          <p className="text-base font-medium">{nameOf(unit.productId)}</p>
-          <p className="text-sm">{t("ws.reject.body", { box: box.barcode })}</p>
-          <p className="text-sm text-muted-foreground">{t("ws.reject.label")}</p>
-        </Modal>
+      {demoHints && !rejecting && (
+        <DemoCodes
+          codes={
+            closing || (allDone && session.targetCode)
+              ? [{ code: session.targetCode, hint: t("ws.demo.target") }]
+              : label
+                ? [{ code: label, hint: t("ws.demo.label") }]
+                : missing.map(([id]) => ({
+                    code: productOf(id)?.barcode ?? id,
+                    hint: nameOf(id),
+                  }))
+          }
+          onScan={(c) => void onScan(c)}
+        />
       )}
 
       {handoff && (
@@ -516,231 +513,30 @@ export function PackRun({
           </ul>
         </Modal>
       )}
-
-      <footer className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border pt-4">
-        {/* Счётчики — второстепенное: упаковщик смотрит на товар, а не на цифры. */}
-        <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-          <Stat label={t("ws.run.packed")} value={String(summary.packed)} />
-          <Stat
-            label={t("ws.run.avg")}
-            value={
-              summary.avgMs == null ? "—" : t("ws.run.sec", { n: Math.round(summary.avgMs / 1000) })
-            }
-          />
-          <Stat
-            label={t("ws.run.defects")}
-            value={String(summary.defects)}
-            tone={summary.defects > 0}
-          />
-          <Stat
-            label={t("ws.run.errors")}
-            value={String(summary.errors)}
-            tone={summary.errors > 0}
-          />
-        </dl>
-        <div className="ml-auto flex flex-wrap items-center gap-3">
-          <p className="text-xs text-muted-foreground">
-            {session.targetCode ? (
-              <>
-                {t("ws.run.outTote")} <CodeTail code={session.targetCode} />
-                {dest && <DestinationChip destination={dest} className="ml-2 text-xs" />}
-              </>
-            ) : (
-              t("ws.run.parcels")
-            )}
-          </p>
-          <Button
-            size="lg"
-            variant={summary.shortage > 0 ? "warning" : "default"}
-            disabled={!!label}
-            onClick={() => {
-              // Недостача: сначала старшему, потом закрытие.
-              if (summary.shortage > 0) return setHandoff(true);
-              startClose();
-            }}
-          >
-            {summary.shortage > 0
-              ? t("ws.run.finishShort", { n: summary.shortage })
-              : t("ws.run.finish")}
-          </Button>
-          {closing && (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setClosing(false);
-                setFeedback(null);
-              }}
-            >
-              {t("ws.chk.closeCancel")}
-            </Button>
-          )}
-        </div>
-      </footer>
     </div>
   );
 }
 
-function fbVars(f: NonNullable<Feedback>) {
-  return { name: f.name ?? "", box: f.box ?? "", id: f.order ? shortId(f.order) : "" };
-}
-
-function feedbackFor(r: ItemScan, nameOf: (id: string) => string): Feedback {
+function feedbackFor(r: ItemScan): Feedback {
   // Удачный скан говорит сам за себя: товар крупно и этикетка рядом.
   if (r.kind === "ok") return null;
   if (r.kind === "not_in_tote" || r.kind === "extra")
-    return { status: "error", key: `ws.run.${r.kind}`, name: nameOf(r.productId) };
+    return { status: "error", key: `ws.run.${r.kind}`, productId: r.productId };
   if (r.kind === "held")
     return {
       status: "warn",
       key: r.picking && !r.rest.length ? "ws.run.heldPicking" : "ws.run.held",
-      name: nameOf(r.productId),
+      productId: r.productId,
       box: r.rest.join(", "),
     };
   if (r.kind === "cancelled")
     return {
       status: "error",
       key: "ws.run.cancelled",
-      name: nameOf(r.productId),
+      productId: r.productId,
       order: r.orderId,
     };
   return { status: "error", key: `ws.run.${r.kind}` };
-}
-
-/**
- * Строка этикетки: название с площадки бывает в сотню знаков, а строка длиннее
- * 18 знаков на ленте 58×40 мельчит весь текст до нечитаемого, и раскладка его
- * прячет (`planLabel`). Начала хватает, чтобы упаковщик увидел, что этикетка
- * не от этого товара (сдвиг этикеток — `lib/unlabeled.ts`).
- */
-const LABEL_LINE_MAX = 18;
-function clip(name: string): string {
-  const s = name.trim().replace(/\s+/g, " ");
-  return s.length > LABEL_LINE_MAX ? `${s.slice(0, LABEL_LINE_MAX - 1).trimEnd()}…` : s;
-}
-
-/**
- * Этикетка, которая «вышла из принтера». Печатается сама, как только появилась
- * (если стол не переключили на печать по кнопке): в Chrome с тихой печатью
- * лента выходит без окна, в обычном браузере окно открывается само. Кнопка
- * остаётся — перепечатать, если этикетка не вышла или помялась.
- */
-function LabelBlock({ code, title, lines }: { code: string; title: string; lines: string[] }) {
-  const t = useT();
-  const printer = useLabelPrinter();
-  const mode = usePrintMode();
-  const size = sizeLabel(printer);
-  useEffect(() => {
-    if (printer.autoPrint) autoPrintOnce(code);
-    // Печать — один раз на появление этикетки, правка настройки её не повторяет.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code]);
-  return (
-    <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-1 text-sm">
-      <PrintableLabel code={code} lines={lines.map(clip)} printer={printer} />
-      <Tag className="size-4 shrink-0 text-primary" />
-      <span className="font-medium text-primary">{title}</span>
-      <CodeTail code={code} className="text-xs text-muted-foreground" />
-      <Button
-        variant="ghost"
-        size="sm"
-        className="ml-auto"
-        onClick={() => {
-          // Перепечатка без подтверждения, но в журнал: старший видит дубли.
-          if (printByHand(code)) void workstationRepository.packReprint(code);
-        }}
-      >
-        <Printer />
-        {t(printer.autoPrint ? "ws.run.reprint" : "ws.run.print")}
-      </Button>
-      <p className="basis-full text-xs text-muted-foreground">
-        {mode === "silent"
-          ? t("ws.run.printedSilent", { size })
-          : printer.name
-            ? t("ws.run.printerOn", { name: printer.name, size })
-            : t("ws.run.printerSizeOnly", { size })}
-      </p>
-    </div>
-  );
-}
-
-function Stat({ label, value, tone }: { label: string; value: string; tone?: boolean }) {
-  return (
-    <div className="flex items-baseline gap-1.5">
-      <dt>{label}</dt>
-      <dd className={cn("font-medium tabular-nums text-foreground", tone && "text-destructive")}>
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-/**
- * Последняя упакованная штука: упаковщик отвлёкся или не расслышал сигнал —
- * открыл и увидел, что именно и с какой этикеткой ушло в короб.
- */
-function LastItemPanel({ session }: { session: PackSession }) {
-  const t = useT();
-  const products = useEditor((s) => s.products);
-  const last = session.units.filter((u) => u.confirmedAt).at(-1);
-  const product = last && products.find((p) => p.id === last.productId);
-  if (!last || !product) {
-    return <p className="text-sm text-muted-foreground">{t("ws.run.lastNone")}</p>;
-  }
-  return (
-    <div className="flex items-center gap-4">
-      {product.imageUrl ? (
-        <img src={product.imageUrl} alt="" className="size-16 shrink-0 rounded-lg object-cover" />
-      ) : (
-        <span className="flex size-16 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-          <Package className="size-7" />
-        </span>
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="text-lg font-semibold leading-tight">{product.name}</p>
-        <p className="font-mono text-sm text-muted-foreground">{product.sku}</p>
-        <p className="text-xs text-muted-foreground">
-          <CodeTail code={last.labelCode} />
-        </p>
-      </div>
-      <div className="rounded bg-white p-1.5">
-        <QrSvg code={last.labelCode} size={56} showCode={false} />
-      </div>
-    </div>
-  );
-}
-
-/**
- * Демо-коды: сканера под рукой нет — клик по коду делает то же, что скан.
- * Показывает ровно то, что сейчас ждёт стол: товар из тары, напечатанную
- * этикетку или короб отгрузки при закрытии. На сервере плашки нет.
- */
-function DemoCodes({
-  codes,
-  onScan,
-}: {
-  codes: { code: string; hint: string }[];
-  onScan: (code: string) => void;
-}) {
-  const t = useT();
-  if (codes.length === 0) return null;
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="text-xs text-muted-foreground">
-        <span className="font-semibold text-foreground">{t("ws.demo.title")}</span> ·{" "}
-        {t("ws.demo.hint")}
-      </p>
-      <ul className="flex flex-wrap gap-2">
-        {codes.slice(0, 8).map(({ code, hint }) => (
-          <li key={code}>
-            <Button variant="outline" size="sm" onClick={() => onScan(code)} title={hint}>
-              <CodeTail code={code} />
-              <span className="max-w-40 truncate text-muted-foreground">{hint}</span>
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 /** Последний упакованный заказ ещё не полон: часть его штук впереди. */

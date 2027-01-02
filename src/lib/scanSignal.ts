@@ -30,6 +30,8 @@ type FrameLevel = Exclude<SignalLevel, "ok">;
  */
 const WARN_KEYS = new Set<string>([
   "ws.run.label_pending",
+  "ws.cmd.notNow",
+  "ws.reject.answer",
   "ws.run.extra",
   "ws.run.cancelled",
   "ws.chk.label_not_item",

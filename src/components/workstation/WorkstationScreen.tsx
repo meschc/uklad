@@ -124,6 +124,14 @@ export function WorkstationScreen() {
       !!s.receiving.shipmentId &&
       !s.receiving.manual,
   );
+  // Тара на столе упаковки: весь экран — товар, свои коды стол рисует сам.
+  const packing = useEditor(
+    (s) =>
+      s.stationSession?.station === "pack" &&
+      !!s.packSession &&
+      s.packSession.staffId === s.stationSession.staffId &&
+      shiftState(s.staffEvents, s.packSession.staffId, Date.now()) === "on",
+  );
   const signalLevel = useStationSignal();
   // Подсказка «куда положить» (приёмка): своим цветом, пока нет сигнала скана.
   const tint = useStationTint();
@@ -316,16 +324,21 @@ export function WorkstationScreen() {
             )}
           </div>
         ) : (
-          <div className="mx-auto flex min-h-full max-w-5xl flex-col gap-5 px-4 py-6">
+          <div
+            className={cn(
+              "mx-auto flex min-h-full flex-col gap-5 px-4",
+              packing ? "max-w-7xl py-4" : "max-w-5xl py-6",
+            )}
+          >
             <ShiftGate staffId={member.id}>
               <OfflineGate>
-                {!guided && <DeskTasks staffId={member.id} />}
+                {!guided && !packing && <DeskTasks staffId={member.id} />}
                 <StepMenuSlot.Provider value={menuSlot}>
                   <StationTask station={station} staffId={member.id} />
                 </StepMenuSlot.Provider>
               </OfflineGate>
             </ShiftGate>
-            <ShiftCodes staffId={member.id} />
+            <ShiftCodes staffId={member.id} hidden={packing} />
           </div>
         )}
       </main>

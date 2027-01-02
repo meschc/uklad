@@ -13,7 +13,7 @@ import { useNow } from "./useNow";
  * и смена или перерыв отмечаются без мыши. Показываем только допустимые
  * сейчас отметки; результат — уведомлением справа.
  */
-export function ShiftCodes({ staffId }: { staffId: string }) {
+export function ShiftCodes({ staffId, hidden }: { staffId: string; hidden?: boolean }) {
   const t = useT();
   const events = useEditor((s) => s.staffEvents);
   const now = useNow(60_000);
@@ -45,6 +45,8 @@ export function ShiftCodes({ staffId }: { staffId: string }) {
     return () => window.removeEventListener(SHIFT_SCAN_EVENT, onScan);
   }, []);
 
+  // Шаг показывает свои коды сам (упаковка): здесь остаётся только приём скана.
+  if (hidden) return null;
   return (
     // На телефоне коды не нужны: смена и перерыв — в нижней панели.
     <ul className="mt-6 hidden flex-wrap justify-center gap-6 border-t border-border pt-6 md:flex">

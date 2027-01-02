@@ -1,5 +1,6 @@
 import type { EditorState } from "@/lib/store/state";
 import { TARGET_PREFIX, toteContents } from "@/lib/packing";
+import { deskCommandCode } from "@/lib/deskCommands";
 import { onShift, type Act, type ShotGroup } from "./types";
 
 const PACKER = "Кладовщик";
@@ -32,6 +33,7 @@ export const PACK: ShotGroup = {
   id: "pack",
   title: "Упаковка",
   sub: "Тара с товаром → короб отгрузки → штука → этикетка",
+  desktop: true,
   ops: ["pack_event", "pack_done", "pack_merge"],
   shots: [
     {
@@ -65,21 +67,28 @@ export const PACK: ShotGroup = {
     {
       id: "item",
       title: "Сканируйте товар",
-      note: "Цикл начался: что в таре и сколько осталось.",
+      note: "Что осталось в таре — крупно, с фото: берут любую штуку.",
       acts: running,
       see: "ws.idle.item",
     },
     {
       id: "label",
       title: "Товар принят, нужна этикетка",
-      note: "Штука совпала с тарой; этикетку наклеить и отсканировать.",
+      note: "Крупнее всего товар в руках; печать и брак — кодом с монитора.",
       acts: itemTaken,
       see: "ws.idle.label",
     },
     {
+      id: "defect",
+      title: "Брак: переспросить",
+      note: "Ответ тоже кодом с монитора, без мыши.",
+      acts: [...itemTaken, { scan: deskCommandCode("defect") }],
+      see: "ws.reject.title",
+    },
+    {
       id: "labelled",
       title: "Этикетка принята",
-      note: "Штука упакована, стол ждёт следующую. Зелёная вспышка — 0,7 с.",
+      note: "Штука упакована, стол ждёт следующую; последнюю можно отменить.",
       acts: [...itemTaken, { scan: pendingLabel }],
       see: "ws.idle.item",
     },
