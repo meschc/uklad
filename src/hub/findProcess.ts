@@ -1,6 +1,7 @@
 import { PROCESSES } from "./flows";
 import type { Process } from "./flows/types";
-import { groupsForOps, type ShotGroup } from "./screens/shots";
+import { groupsForOps } from "./screens/shots";
+import type { ShotGroup } from "./screens/types";
 
 /**
  * Поиск по «Процессам» (Кирилл 1.01.2027): процесс, этап или экран — одной

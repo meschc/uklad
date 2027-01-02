@@ -21,7 +21,8 @@ export function seedDockOrders(
     .filter((p): p is Product => !!p && !p.marked);
   const small = goods.filter((p) => !isLarge(p));
   const large = goods.filter(isLarge);
-  const truckDate = now + 86_400_000;
+  // Срок позже, чем у заявок на полке: сборщику первыми идут те, чей товар уже есть.
+  const truckDate = now + 5 * 86_400_000;
   const order = (n: number, ...items: (Product | undefined)[]): FulfillmentRequest[] =>
     items
       .filter((p): p is Product => !!p)

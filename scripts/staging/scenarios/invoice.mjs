@@ -1,11 +1,15 @@
 // Счёт продавцу (#410): строки считает сервер. Услуга видна в месяце сразу,
 // счёт за текущий месяц и с чужой суммой не выставляется. Полный путь
-// (выставить → отменить) идёт, когда у прошлого месяца есть услуги с ценой:
-// цену задним числом сервер не принимает, поэтому в первый месяц его нет.
+// (выставить → отменить → выставить снова → оплатить) идёт, когда цена
+// действовала уже в прошлом месяце: задним числом сервер её не принимает.
+// Продавец свой (`p_inv`): у `p1` копятся приёмка и сборка без цены, а со
+// строкой без цены счёт не выставить. Оплаченный счёт остаётся в компании
+// прогона, поэтому полный путь проходит раз в месяц.
 import { saveCabinet, snapshot } from "../client.mjs";
 import { world } from "../world.mjs";
 
 const month = (ms) => new Date(ms + 3 * 3_600_000).toISOString().slice(0, 7);
+const PARTNER = "p_inv";
 const ACCOUNT = {
   org: "ООО Прогон Склад",
   inn: "7700000000",
@@ -21,12 +25,11 @@ export async function run({ fresh, check }) {
   const cur = (await snapshot(office))?.data ?? {};
   const settings = cur.serviceSettings ?? { enabled: {}, prices: {} };
   const base = world(n);
-  base.warehouse.partners[0].inn = "5000000001";
   const period = month(now);
   const bill = async (p) => {
     const r = await office.call(`/api/cabinet/seller-bills?warehouse=wh_run&period=${p}`);
     if (r.status !== 200) throw new Error(`услуги месяца: ${r.status}`);
-    return r.json.bills.find((b) => b.partnerId === "p1")?.lines ?? [];
+    return r.json.bills.find((b) => b.partnerId === PARTNER)?.lines ?? [];
   };
   const marked = async () =>
     (await bill(period))
@@ -35,7 +38,7 @@ export async function run({ fresh, check }) {
   const issue = (p, total) =>
     office.call("/api/cabinet/seller-invoices", {
       warehouse: "wh_run",
-      partner: "p1",
+      partner: PARTNER,
       period: p,
       total,
     });
@@ -53,7 +56,7 @@ export async function run({ fresh, check }) {
         },
   });
   const before = await marked();
-  const task = { kind: "marking", qty: 3, partnerId: "p1", status: "done", createdAt: now };
+  const task = { kind: "marking", qty: 3, partnerId: PARTNER, status: "done", createdAt: now };
   await saveCabinet(office, { tasks: [{ id: `inv-${n}`, ...task, doneAt: now }] });
   const after = await marked();
   check("услуга сразу в месяце у сервера", after - before === 3, { before, after });
@@ -71,18 +74,44 @@ export async function run({ fresh, check }) {
   const wrong = await issue(prev, 1);
   check("чужая сумма не выставлена", wrong.status === 409, wrong);
 
-  const lines = await bill(prev);
-  if (lines.length === 0 || lines.some((l) => l.price === null)) {
-    console.log("  прошлый месяц без услуг с ценой — выставление пропущено");
+  const list = async () =>
+    (await office.call("/api/cabinet/seller-invoices?warehouse=wh_run")).json.invoices;
+  const live = (await list()).find(
+    (i) => i.partnerId === PARTNER && i.period === prev && !i.cancelledAt,
+  );
+  if (live) {
+    console.log(`  счёт за ${prev} уже есть (№ ${live.number}) — выставление пропущено`);
     return;
   }
+  // Последняя минута прошлого месяца: услуга там, если цена уже действовала.
+  const at = Date.parse(`${period}-01T00:00:00+03:00`) - 60_000;
+  const log = (await snapshot(office)).data.serviceSettings.priceLog?.marking ?? [];
+  if (log.length > 0 && log[0].from > at) {
+    console.log("  в прошлом месяце у услуги не было цены — выставление пропущено");
+    return;
+  }
+  const old = { ...task, createdAt: at, doneAt: at };
+  await saveCabinet(office, { tasks: [{ id: `inv-prev-${prev}`, ...old }] });
+  const lines = await bill(prev);
   const total = lines.reduce((s, l) => s + Math.round(l.qty * Math.round(l.price * 100)), 0);
-  const inv = await issue(prev, total);
-  check("счёт за прошлый месяц выставлен", inv.status === 200, inv);
-  if (inv.status !== 200) return;
-  const off = await office.call("/api/cabinet/seller-invoices/cancel", {
-    id: inv.json.invoice.id,
-    reason: "прогон",
-  });
+  const first = await issue(prev, total);
+  check("счёт за прошлый месяц выставлен", first.status === 200, first);
+  if (first.status !== 200) return;
+  const twice = await issue(prev, total);
+  check("второй за тот же месяц не выставить", twice.json?.error === "exists", twice);
+  const mark = (kind, id, body) =>
+    office.call(`/api/cabinet/seller-invoices/${kind}`, { id, ...body });
+  const off = await mark("cancel", first.json.invoice.id, { reason: "прогон" });
   check("и отменён с причиной", off.status === 200, off);
+  const second = await issue(prev, total);
+  check(
+    "после отмены — новый номер",
+    second.json?.invoice?.number > first.json.invoice.number,
+    second,
+  );
+  if (second.status !== 200) return;
+  const paid = await mark("paid", second.json.invoice.id);
+  check("отмечен оплаченным", Boolean(paid.json?.invoice?.paidAt), paid);
+  const late = await mark("cancel", second.json.invoice.id, { reason: "прогон" });
+  check("оплаченный не отменить", late.json?.error === "paid", late);
 }

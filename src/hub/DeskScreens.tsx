@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { eyebrow } from "@/components/ui/eyebrow";
 import { cn } from "@/lib/utils";
-import type { Shot, ShotGroup } from "./screens/shots";
+import type { Shot, ShotGroup } from "./screens/types";
 
 /**
  * «Экраны стола» (Кирилл 1.01.2027): каждый шаг рабочего места — настоящим
