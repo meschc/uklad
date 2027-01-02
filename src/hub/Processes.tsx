@@ -263,7 +263,7 @@ function StepPanel(props: {
   onTable: (id: string) => void;
 }) {
   const { process: p, step: s, facts, onClose, onGo, onNode, onTable } = props;
-  // Шаг, который делают за столом, показывает свои экраны (`screens/shots.ts`).
+  // Шаг, который делают за столом, показывает свои экраны (папка `screens/`).
   const screens = groupsForOps(s.ops);
   const deeper = PROCESSES.find((x) => x.id === s.opens);
   const code = facts.steps[`${p.id}/${s.id}`];
