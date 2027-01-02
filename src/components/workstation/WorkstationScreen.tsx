@@ -26,13 +26,14 @@ import { mayDecideGoods } from "@/lib/docFlow";
 import { sizeLabel, useLabelPrinter } from "@/lib/labelPrinter";
 import { useT, type MsgKey } from "@/lib/i18n";
 import { shiftState } from "@/lib/workstation";
-import { lastScanAt, SCAN_EVENT } from "@/components/fulfillment/ScanField";
+import { lastScanAt, SCAN_EVENT } from "@/lib/stationScan";
 import { ShiftCodes } from "./ShiftCodes";
 import { cn } from "@/lib/utils";
-import { clearSignal, useStationSignal } from "@/lib/scanSignal";
+import { clearSignal, useStationSignal, useStationTint } from "@/lib/scanSignal";
 import { useNetwork } from "@/lib/useNetwork";
 import { Button } from "@/components/ui/button";
 import { EmbeddedShell } from "@/components/fulfillment/embeddedShell";
+import { StepMenuSlot } from "./stepMenuSlot";
 import { ReceivingScreen } from "@/components/fulfillment/ReceivingScreen";
 import { PickingScreen } from "@/components/fulfillment/PickingScreen";
 import { EmptyState } from "@/components/fulfillment/ScreenShell";
@@ -95,6 +96,7 @@ export function WorkstationScreen() {
   const openDisputes = useEditor((s) => s.disputes.filter((d) => !d.resolution).length);
   const [opened, setOpened] = useState<{ panel: Panel; owner?: string }>({ panel: null });
   const [unbinding, setUnbinding] = useState(false);
+  const [menuSlot, setMenuSlot] = useState<HTMLElement | null>(null);
   // Привязанный стол открывается и без сети; отвязанный — обычный компьютер.
   useEffect(() => (device ? enableOfflineShell() : disableOfflineShell()), [device]);
 
@@ -113,7 +115,18 @@ export function WorkstationScreen() {
   // Своя заявка на смену процесса: разрешил старший — процесс меняется сам.
   useSwitchWatch();
   const station = session?.station ?? "pack";
+  // Идёт приёмка с подсказкой: весь экран — «куда положить», работы стола видны
+  // на выборе поставки.
+  const guided = useEditor(
+    (s) =>
+      s.stationSession?.station === "receiving" &&
+      s.receiving.step !== "shipment" &&
+      !!s.receiving.shipmentId &&
+      !s.receiving.manual,
+  );
   const signalLevel = useStationSignal();
+  // Подсказка «куда положить» (приёмка): своим цветом, пока нет сигнала скана.
+  const tint = useStationTint();
   // Сменился человек или участок — прошлый сигнал к нему не относится.
   useEffect(() => clearSignal(), [member?.id, station]);
 
@@ -128,14 +141,15 @@ export function WorkstationScreen() {
         "flex h-full flex-col bg-shell transition-colors duration-150",
         // Сигнал скана заливает всё поле вокруг окна (Кирилл 13.11): цвет
         // читается краем глаза с любого места у стола.
-        signalLevel === "ok" && "bg-success",
         signalLevel === "warn" && "bg-[hsl(var(--tag-market))]",
         signalLevel === "error" && "bg-destructive",
-        // Подписи шапки и нижней панели на цветном поле: на зелёном и красном
+        // Подписи шапки и нижней панели на цветном поле: на красном
         // белые, на жёлтом тёмные — серый и зелёный текст там не читается.
-        (signalLevel === "ok" || signalLevel === "error") && ON_COLOR_LIGHT,
+        signalLevel === "error" && ON_COLOR_LIGHT,
         signalLevel === "warn" && ON_COLOR_DARK,
+        tint && (tint.darkInk ? ON_COLOR_DARK : ON_COLOR_LIGHT),
       )}
+      style={tint ? { backgroundColor: `hsl(var(${tint.token}))` } : undefined}
     >
       {/* Высота шапки постоянная: кнопки и таймеры не должны двигать экран. */}
       {/* Фон при наведении — от цвета текста: шапка лежит на сером поле, и
@@ -190,6 +204,8 @@ export function WorkstationScreen() {
               </Button>
             </h1>
           )}
+          {/* Меню шага «⋯» — на полях, а не в окне, подальше от «Выйти». */}
+          <span ref={setMenuSlot} className="contents" />
           <Equipment onPrinter={() => setPanel("printer")} canOpen={!!member} />
           <PendingOps />
         </div>
@@ -258,9 +274,9 @@ export function WorkstationScreen() {
       </header>
 
       <NetworkBanner />
-      {/* Рамка рабочей области — сигнал скана (`scanSignal`): зелёная вспышка —
-          принято, жёлтая держится, пока дело не доделано, красная — до верного
-          скана: цветом заливается поле вокруг окна (см. корень экрана). */}
+      {/* Рамка рабочей области — сигнал скана (`scanSignal`): принятый скан
+          её не красит, жёлтая держится, пока дело не доделано, красная — до
+          верного скана: цветом заливается поле вокруг окна (см. корень экрана). */}
       <main
         className={cn(
           "mx-2 mb-2 min-h-0 flex-1 overflow-y-auto rounded-2xl border border-border bg-background",
@@ -300,11 +316,13 @@ export function WorkstationScreen() {
             )}
           </div>
         ) : (
-          <div className="mx-auto flex max-w-5xl flex-col gap-5 px-4 py-6">
+          <div className="mx-auto flex min-h-full max-w-5xl flex-col gap-5 px-4 py-6">
             <ShiftGate staffId={member.id}>
               <OfflineGate>
-                <DeskTasks staffId={member.id} />
-                <StationTask station={station} staffId={member.id} />
+                {!guided && <DeskTasks staffId={member.id} />}
+                <StepMenuSlot.Provider value={menuSlot}>
+                  <StationTask station={station} staffId={member.id} />
+                </StepMenuSlot.Provider>
               </OfflineGate>
             </ShiftGate>
             <ShiftCodes staffId={member.id} />

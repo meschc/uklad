@@ -203,7 +203,7 @@ export function InventoryStation() {
             </section>
           )}
           {done && (
-            <p role="status" className="text-sm font-medium text-success">
+            <p role="status" className="text-sm font-medium">
               {t(
                 done === "matched"
                   ? "ws.count.matched"

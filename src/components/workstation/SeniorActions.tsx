@@ -141,7 +141,7 @@ function ToteMove() {
         />
       )}
       {note?.status === "ok" && (
-        <p role="status" className="text-sm text-success">
+        <p role="status" className="text-sm">
           <CodeText text={t(note.key, { box: note.box ?? "" })} />
         </p>
       )}

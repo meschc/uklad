@@ -91,6 +91,7 @@ export function handOverReceiving(saved: ReceivingProgress, staffId: string): Re
     staffId,
     boxId: null,
     received: 0,
+    totes: [],
     step: resumeStep(saved.step, false),
   };
 }

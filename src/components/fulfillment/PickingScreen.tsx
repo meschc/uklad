@@ -1,8 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  AlertTriangle,
   ArrowLeft,
-  Check,
   CheckCircle2,
   MapPin,
   Package,
@@ -24,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { eyebrow } from "@/components/ui/eyebrow";
 import { card } from "@/components/ui/card";
 import { ScreenShell, EmptyState } from "./ScreenShell";
+import { ScanStatusLine } from "./receiving/ScanStatusLine";
 import { ScanField, type ScanStatus } from "./ScanField";
 import { pickToteProblem, type PickToteProblem } from "@/lib/packing";
 import { useDemoHints } from "@/components/workstation/useDemoHints";
@@ -343,24 +342,7 @@ export function PickingScreen({ autoStart = false }: { autoStart?: boolean } = {
         )
       }
     >
-      {scan.msg && (
-        <div
-          className={cn(
-            "flex items-center gap-2 rounded-lg border px-3 py-2 text-xs",
-            scan.status === "ok"
-              ? "border-success/40 bg-success/10 text-success"
-              : "border-destructive/40 bg-destructive/10 text-destructive",
-          )}
-          role="status"
-        >
-          {scan.status === "ok" ? (
-            <Check className="size-3.5 shrink-0" />
-          ) : (
-            <AlertTriangle className="size-3.5 shrink-0" />
-          )}
-          <CodeText text={scan.msg} />
-        </div>
-      )}
+      <ScanStatusLine status={scan.status} msg={scan.msg} />
 
       {undoId && staffId && (
         <PickUndoPanel

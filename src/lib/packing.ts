@@ -176,7 +176,7 @@ function splitByOrder<G extends { items: FulfillmentRequest[] }>(g: G): G[] {
 }
 
 /** Ключ заказа площадки (`source` + `externalId`); заявка без номера — сама себе заказ. */
-function orderKey(r: FulfillmentRequest): string {
+export function orderKey(r: FulfillmentRequest): string {
   return r.externalId ? `${r.source ?? ""}:${r.externalId.trim().toLowerCase()}` : `#${r.id}`;
 }
 
