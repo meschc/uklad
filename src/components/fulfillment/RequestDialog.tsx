@@ -10,7 +10,7 @@ import { matchesQuery, normalizeQuery } from "@/lib/productSearch";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
-import { ORDER_SOURCES, type OrderSource } from "@/lib/types";
+import type { OrderSource } from "@/lib/types";
 import { Modal } from "./Modal";
 import { Field } from "@/components/ui/field";
 import { digitsFor } from "@/lib/numberLimits";
@@ -19,6 +19,9 @@ import { toIso } from "@/components/ui/dates";
 
 /** Сколько подсказок показываем: список под полем, а не второй каталог. */
 const MAX_MATCHES = 8;
+
+/** До запуска из площадок только Ozon (Кирилл 01.01.2027), остальные — после. */
+const SOURCES: readonly OrderSource[] = ["manual", "ozon"];
 
 /**
  * Заявка на отгрузку (п.26, п.9). Реальная заявка — это НЕ одна позиция:
@@ -236,7 +239,7 @@ export function RequestDialog({
           value={source}
           onChange={setSource}
           ariaLabel={t("seller.source")}
-          options={ORDER_SOURCES.map((s) => ({
+          options={SOURCES.map((s) => ({
             value: s,
             label: t(`order.source.${s}` as MsgKey),
           }))}

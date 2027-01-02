@@ -251,7 +251,7 @@ export interface OutboundBox {
  * подключатся API площадок, источник и номер придут сами. Значения совпадают с
  * идентификаторами площадок в `integrations.ts`.
  */
-export const ORDER_SOURCES = ["manual", "ozon", "wildberries", "yandex-market"] as const;
+const ORDER_SOURCES = ["manual", "ozon", "wildberries", "yandex-market"] as const;
 export type OrderSource = (typeof ORDER_SOURCES)[number];
 
 export function isOrderSource(v: unknown): v is OrderSource {
