@@ -95,14 +95,12 @@ const describe = (act: Act) =>
 /**
  * Код сканера: символы подряд без пауз и Enter в конце. Сканер ТСД — это
  * клавиатура: есть на экране поле скана — код печатается в него, нет — его
- * ловит `useScannerInput` на документе. Поле берём любое, а не только то, что
- * в фокусе: в хабе кадров много, фокус у одного, а скан нужен каждому.
+ * ловит `useScannerInput` на документе. Берём именно поле скана, а не первое
+ * на экране: на компьютере выше него стоит счётчик «Сделано» из «Работ».
+ * В фокусе поле или нет, неважно: кадров в хабе много, а фокус у одного.
  */
 function scan(code: string) {
-  const field =
-    document.activeElement instanceof HTMLInputElement
-      ? document.activeElement
-      : document.querySelector<HTMLInputElement>("input:not([type=hidden]):not([disabled])");
+  const field = document.querySelector<HTMLInputElement>("input[data-scanner-target]:enabled");
   if (field) {
     // React следит за значением через свой сеттер: ставим через прототип.
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, code);
