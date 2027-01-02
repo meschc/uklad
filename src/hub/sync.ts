@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { CLOSED } from "./marks";
 
 /**
  * Отметки задач и обмен папки данных с GitHub (Node, грузит `vite.hub.config.ts`).
@@ -27,7 +28,7 @@ const inTurn = <T>(job: () => Promise<T>): Promise<T> => {
   return next;
 };
 
-/** Ставит или снимает отметку. false — нет такой задачи или шага. */
+/** Ставит или снимает отметку шага либо всей задачи (`CLOSED`). false — нет такой задачи или шага. */
 export async function setMark(dir: string, body: unknown): Promise<boolean> {
   const { task, step, on } = (body ?? {}) as { task?: unknown; step?: unknown; on?: unknown };
   if (typeof task !== "string" || typeof step !== "string") return false;
@@ -35,7 +36,7 @@ export async function setMark(dir: string, body: unknown): Promise<boolean> {
   const file = path.join(dir, "map/tasks", `${task}.json`);
   if (!fs.existsSync(file)) return false;
   const known = JSON.parse(fs.readFileSync(file, "utf8")) as { steps?: { id: string }[] };
-  if (!known.steps?.some((s) => s.id === step)) return false;
+  if (step !== CLOSED && !known.steps?.some((s) => s.id === step)) return false;
 
   const mark = path.join(dir, MARKS, `${task}.json`);
   const now = fs.existsSync(mark)
