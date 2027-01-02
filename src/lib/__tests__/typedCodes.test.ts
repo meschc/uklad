@@ -26,8 +26,22 @@ describe("код, набранный руками", () => {
   });
 
   test("бейдж не пишется, у кода маркировки остаётся номер товара", () => {
-    noteTyped("uk-stf-secret", 0);
-    expect(takeTyped(1)).toEqual({});
+    // Секрет бейджа — 22 знака base64url, внутри бывают «-» и «_».
+    for (const badge of [
+      "uk-stf-secret",
+      "УК-СТФ-1",
+      "ГЛ-ЫЕА-1",
+      "UKSTF-1",
+      "UK-SFT-aB3_dE6-gH9jK2mN5pQ8rT",
+      "aB3_dE6-gH9jK2mN5pQ8rT",
+    ]) {
+      noteTyped(badge, 0);
+      expect(takeTyped(1), badge).toEqual({});
+    }
+    // Свои коды, номер заказа и штрихкод под правило не попадают.
+    const own = ["UK-OUT-7KQ2ZD12", "12345678-0001-1", "4600051002198", "УК-1001"];
+    for (const code of own) noteTyped(code, 0);
+    expect(takeTyped(1)).toEqual({ typed: own });
     noteTyped("010460123456789021abcDEF", 0);
     expect(takeTyped(1)).toEqual({ typed: ["0104601234567890"] });
   });

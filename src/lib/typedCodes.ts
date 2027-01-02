@@ -1,5 +1,3 @@
-import { BADGE_PREFIX } from "./workstation";
-
 /**
  * Коды, набранные руками вместо скана (Кирилл 01.01.2027): журнал показывает
  * их у действия вместе с набранным текстом. Так видно, где сканер не читает
@@ -33,14 +31,21 @@ export function typedByHand(strokes: readonly number[]): boolean {
 }
 
 /**
+ * Похоже на бейдж: приставка в любой раскладке или сам секрет — 22 знака
+ * base64url, где бывают «-» и «_» (то же правило в `deskOps.js`).
+ */
+const BADGE_LIKE = /^.{2}-?(?:STF|СТФ|ЫЕА)|(?=[\d_-]*\p{L})[\p{L}\d_-]{20,}/iu;
+
+/**
  * Что из набранного можно хранить: бейдж — это секрет входа, в журнал он не
  * попадает; у кода маркировки остаётся только номер товара (GTIN).
  */
 function safeCode(raw: string): string | null {
   const code = raw.trim();
-  if (!code || code.toUpperCase().startsWith(BADGE_PREFIX)) return null;
   const mark = /^\(?01\)?\d{14}(?=\(?21)/.exec(code);
-  return (mark ? mark[0] : code).slice(0, MAX_LENGTH);
+  if (mark) return mark[0];
+  if (!code || BADGE_LIKE.test(code.replace(/\s/g, ""))) return null;
+  return code.slice(0, MAX_LENGTH);
 }
 
 let codes: { code: string; at: number }[] = [];

@@ -181,8 +181,13 @@ const SKEW_MS = 2 * 60 * 1000;
 /** Сколько операция может пролежать в очереди устройства. */
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_AHEAD_MS = 5 * 60 * 1000;
-/** Как `BADGE_PREFIX` в `deskBadges.js`. */
-const BADGE_PREFIX = "UK-STF-";
+/**
+ * Похоже на бейдж (`deskBadges.js`): приставка в любой раскладке или сам
+ * секрет — 22 знака base64url, где бывают «-» и «_». Берём от 20 с буквой:
+ * ловится и опечатка в приставке, и недобранный знак. Одни цифры — штрихкод.
+ * То же правило на столе — `src/lib/typedCodes.ts`.
+ */
+const BADGE_LIKE = /^.{2}-?(?:STF|СТФ|ЫЕА)|(?=[\d_-]*\p{L})[\p{L}\d_-]{20,}/iu;
 const KEY_RE = /^[A-Za-z0-9_-]{8,100}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,100}$/;
 
@@ -421,9 +426,10 @@ function typedCodes(v) {
   if (!Array.isArray(v)) return [];
   return v
     .filter((x) => typeof x === "string")
-    .map((x) => x.trim())
-    .filter((x) => x && !x.toUpperCase().startsWith(BADGE_PREFIX))
-    .map((x) => (/^\(?01\)?\d{14}(?=\(?21)/.exec(x)?.[0] ?? x).split("\u001d")[0].slice(0, 64))
+    .map((x) => x.split("\u001d")[0].replace(/\s+/g, " ").trim())
+    .map((x) => /^\(?01\)?\d{14}(?=\(?21)/.exec(x)?.[0] ?? x)
+    .filter((x) => x && !BADGE_LIKE.test(x.replace(/ /g, "")))
+    .map((x) => x.slice(0, 64))
     .slice(-5);
 }
 
