@@ -93,13 +93,11 @@ export function ScanField({
           <ScanLine
             className={cn(
               "pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 transition-colors",
-              shown === "ok"
-                ? "text-success"
-                : shown === "error"
-                  ? "text-destructive"
-                  : shown === "warn"
-                    ? "text-warning"
-                    : "text-muted-foreground",
+              shown === "error"
+                ? "text-destructive"
+                : shown === "warn"
+                  ? "text-warning"
+                  : "text-muted-foreground",
             )}
           />
           {/* Роль textbox не лишняя: у type="search" своя роль, searchbox. */}
@@ -147,11 +145,10 @@ export function ScanField({
               "disabled:cursor-not-allowed disabled:opacity-50",
               // Цвет рамки при фокусе — тот же, что у статуса: синяя поверх
               // красной читалась как две ошибки.
-              shown === "ok"
-                ? "border-success ring-2 ring-success/30 focus-visible:ring-success/30"
-                : shown === "error"
-                  ? "border-destructive ring-2 ring-destructive/30 focus-visible:ring-destructive/30"
-                  : "border-input",
+              // Удачный скан поле не красит (Кирилл 02.01).
+              shown === "error"
+                ? "border-destructive ring-2 ring-destructive/30 focus-visible:ring-destructive/30"
+                : "border-input",
             )}
           />
         </div>

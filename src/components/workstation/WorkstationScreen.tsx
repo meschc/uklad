@@ -139,12 +139,11 @@ export function WorkstationScreen() {
         "flex h-full flex-col bg-shell transition-colors duration-150",
         // Сигнал скана заливает всё поле вокруг окна (Кирилл 13.11): цвет
         // читается краем глаза с любого места у стола.
-        signalLevel === "ok" && "bg-success",
         signalLevel === "warn" && "bg-[hsl(var(--tag-market))]",
         signalLevel === "error" && "bg-destructive",
-        // Подписи шапки и нижней панели на цветном поле: на зелёном и красном
+        // Подписи шапки и нижней панели на цветном поле: на красном
         // белые, на жёлтом тёмные — серый и зелёный текст там не читается.
-        (signalLevel === "ok" || signalLevel === "error") && ON_COLOR_LIGHT,
+        signalLevel === "error" && ON_COLOR_LIGHT,
         signalLevel === "warn" && ON_COLOR_DARK,
         tint && (tint.darkInk ? ON_COLOR_DARK : ON_COLOR_LIGHT),
       )}
@@ -271,9 +270,9 @@ export function WorkstationScreen() {
       </header>
 
       <NetworkBanner />
-      {/* Рамка рабочей области — сигнал скана (`scanSignal`): зелёная вспышка —
-          принято, жёлтая держится, пока дело не доделано, красная — до верного
-          скана: цветом заливается поле вокруг окна (см. корень экрана). */}
+      {/* Рамка рабочей области — сигнал скана (`scanSignal`): принятый скан
+          её не красит, жёлтая держится, пока дело не доделано, красная — до
+          верного скана: цветом заливается поле вокруг окна (см. корень экрана). */}
       <main
         className={cn(
           "mx-2 mb-2 min-h-0 flex-1 overflow-y-auto rounded-2xl border border-border bg-background",

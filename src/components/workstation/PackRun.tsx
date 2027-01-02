@@ -275,8 +275,8 @@ export function PackRun({
           </Button>
         </div>
 
-        {/* Результат скана читается краем глаза: зелёное — принято, красное —
-            стоп. Текст дублирует цвет для тех, кто всё же смотрит. */}
+        {/* Результат скана читается краем глаза: красное — стоп, жёлтое —
+            не то. Принятое цветом не красим: звук, галочка и текст. */}
         <div
           role={isError ? "alert" : "status"}
           className={cn(
@@ -286,7 +286,7 @@ export function PackRun({
                 ? "bg-warning text-black"
                 : "bg-destructive text-destructive-foreground"
               : okText
-                ? "bg-success text-white"
+                ? "bg-muted text-foreground"
                 : "bg-muted text-muted-foreground",
           )}
         >

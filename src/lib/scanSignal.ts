@@ -4,15 +4,16 @@ import { beep, beepNotes } from "./beep";
 /**
  * Сигнал скана рамкой рабочего места: три уровня, у каждого свой смысл.
  *
- * - зелёный — короткая вспышка: принято, работайте дальше;
+ * - принято — звук, а рамка без цвета (Кирилл 02.01: зелёный отвлекает и
+ *   ничего не говорит); прошлый жёлтый или красный гаснет;
  * - жёлтый — с товаром всё в порядке, отсканировано не то: тара вместо
  *   товара, не та или пустая тара, не тот порядок (сначала этикетка),
  *   лишняя штука;
  * - красный — с товаром что-то не так: его нет в таре, код чужой, короб не
  *   того назначения, повтор на погрузке.
  *
- * Жёлтый и красный держатся до зелёного скана (Кирилл 27.11: «до зелёного
- * пика держится»): исправил — рамка зелёная. Сами по времени не гаснут.
+ * Жёлтый и красный держатся до удачного скана (Кирилл 27.11): исправил —
+ * рамка гаснет. Сами по времени не гаснут.
  * `holdSignal` — долгий жёлтый для незаконченного дела.
  *
  * Звук идёт вместе с цветом: упаковщик смотрит на товар, а не на экран.
@@ -20,6 +21,8 @@ import { beep, beepNotes } from "./beep";
  * глубоко в шаге, а рамка — в оболочке рабочего места.
  */
 export type SignalLevel = "ok" | "warn" | "error";
+/** Чем горит рамка: удачный скан её не красит. */
+type FrameLevel = Exclude<SignalLevel, "ok">;
 
 /**
  * Ошибки «жёлтого» класса: человек ничего не испортил, нужен следующий шаг.
@@ -64,38 +67,27 @@ const WARN_KEYS = new Set<string>([
 ]);
 
 /** Уровень ошибки по ключу сообщения. */
-export function levelFor(key: string): Exclude<SignalLevel, "ok"> {
+export function levelFor(key: string): FrameLevel {
   return WARN_KEYS.has(key) ? "warn" : "error";
 }
 
-/** Сколько горит зелёная вспышка. */
-export const OK_MS = 700;
-
-let flashLevel: SignalLevel | null = null;
+let flashLevel: FrameLevel | null = null;
 let held: "warn" | null = null;
 let tint: FrameTint | null = null;
-let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 /** Результат скана: звук и рамка. `quiet` — звук уже сыгран (звук назначения). */
 export function signal(level: SignalLevel, opts: { quiet?: boolean } = {}): void {
   if (!opts.quiet) beep(level);
-  clearTimeout(timer);
-  flashLevel = level;
-  if (level === "ok") {
-    tint = null;
-    timer = setTimeout(() => {
-      flashLevel = null;
-      emit();
-    }, OK_MS);
-  }
+  flashLevel = level === "ok" ? null : level;
+  if (level === "ok") tint = null;
   emit();
 }
 
 /**
  * Долгий жёлтый, пока дело не доделано (заказ из нескольких штук собран не
- * весь). Горит, когда нет вспышки; `null` — снять.
+ * весь). Горит, когда нет ошибки скана; `null` — снять.
  */
 export function holdSignal(level: "warn" | null): void {
   if (held === level) return;
@@ -115,7 +107,6 @@ export interface FrameTint {
 
 /** Залить рамку цветом подсказки и сыграть её звук; ошибка скана важнее цвета. */
 export function showTint(next: FrameTint): void {
-  clearTimeout(timer);
   flashLevel = null;
   tint = next;
   beepNotes(next.notes);
@@ -124,7 +115,6 @@ export function showTint(next: FrameTint): void {
 
 /** Сбросить всё: смена шага, выход со стола. */
 export function clearSignal(): void {
-  clearTimeout(timer);
   tint = null;
   flashLevel = null;
   held = null;
@@ -137,7 +127,7 @@ function subscribe(cb: () => void) {
 }
 
 /** Что сейчас показывает рамка. */
-export function useStationSignal(): SignalLevel | null {
+export function useStationSignal(): FrameLevel | null {
   return useSyncExternalStore(
     subscribe,
     () => flashLevel ?? held,
@@ -145,7 +135,7 @@ export function useStationSignal(): SignalLevel | null {
   );
 }
 
-/** Цвет подсказки, пока нет вспышки скана. */
+/** Цвет подсказки, пока нет ошибки скана. */
 export function useStationTint(): FrameTint | null {
   return useSyncExternalStore(
     subscribe,
