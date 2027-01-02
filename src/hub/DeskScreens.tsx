@@ -22,9 +22,10 @@ export type Device = "tsd" | "desktop";
  * ноутбука, уменьшенный до ширины окна: стол внутри думает, что он 1280×800, и
  * раскладывается как на настоящем.
  */
-const FRAMES: Record<Device, { w: number; h: number; scale: number }> = {
-  tsd: { w: 360, h: 640, scale: 1 },
-  desktop: { w: 1280, h: 800, scale: 0.5625 },
+const FRAMES: Record<Device, { w: number; h: number; scale: number; small: number }> = {
+  tsd: { w: 360, h: 640, scale: 1, small: 1 },
+  // small — для «Все сразу»: на ноутбуке встают по два в ряд.
+  desktop: { w: 1280, h: 800, scale: 0.5625, small: 0.43 },
 };
 
 export function DeviceSwitch(props: { value: Device; onChange: (d: Device) => void }) {
@@ -51,7 +52,7 @@ export function Screens({ groups, device }: { groups: ShotGroup[]; device: Devic
           <p className="mt-0.5 text-sm text-muted-foreground">{g.sub}</p>
           <ol className="mt-4 flex flex-wrap gap-6">
             {g.shots.map((s, i) => (
-              <ShotCard key={s.id} group={g} shot={s} n={i + 1} device={device} />
+              <ShotCard key={s.id} group={g} shot={s} n={i + 1} device={device} small />
             ))}
           </ol>
         </section>
@@ -121,8 +122,15 @@ export function StepScreens(props: {
   );
 }
 
-function ShotCard(props: { group: ShotGroup; shot: Shot; n: number; device: Device }) {
-  const { w, h, scale } = FRAMES[props.device];
+function ShotCard(props: {
+  group: ShotGroup;
+  shot: Shot;
+  n: number;
+  device: Device;
+  small?: boolean;
+}) {
+  const { w, h, ...f } = FRAMES[props.device];
+  const scale = props.small ? f.small : f.scale;
   const size = { width: w * scale, height: h * scale };
   const { group, shot, n } = props;
   const frame = useRef<HTMLIFrameElement>(null);
