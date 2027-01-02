@@ -27,7 +27,11 @@ export const world = (n) => ({
       { id: "stf-boss", name: "Игорь", role: "Начальник склада", hourlyRate: 900 },
       { id: "stf-ivan", name: "Иван", role: "Кладовщик", hourlyRate: 300 },
     ],
-    partners: [{ id: "p1", name: "ООО Прогон", contact: "+7 900 000-00-00" }],
+    partners: [
+      { id: "p1", name: "ООО Прогон", contact: "+7 900 000-00-00" },
+      // Продавец для счёта: товара у него нет, услуги — только с ценой (`invoice`).
+      { id: "p_inv", name: "ООО Счёт прогона", contact: "", inn: "5000000001" },
+    ],
   },
   activeFloorId: "f1",
   products: [
