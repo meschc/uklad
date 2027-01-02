@@ -54,6 +54,7 @@ function warehouse() {
         products: [A, B],
         placements: {},
         notify: () => {},
+        session: {},
         warehouse: {
           id: "w1",
           staff: [

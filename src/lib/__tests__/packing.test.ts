@@ -42,6 +42,7 @@ function stand(lines: Box["lines"], requests: FulfillmentRequest[] = []) {
       ({
         ...slice(...a),
         ...disputes(...a),
+        session: {},
         warehouse: { staff: [{ id: "s1", name: "Упаковщик", role: "" }] },
         products: [
           prod("p1", "4600000000017"),

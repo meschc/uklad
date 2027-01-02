@@ -181,6 +181,8 @@ const SKEW_MS = 2 * 60 * 1000;
 /** Сколько операция может пролежать в очереди устройства. */
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_AHEAD_MS = 5 * 60 * 1000;
+/** Как `BADGE_PREFIX` в `deskBadges.js`. */
+const BADGE_PREFIX = "UK-STF-";
 const KEY_RE = /^[A-Za-z0-9_-]{8,100}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,100}$/;
 
@@ -410,6 +412,21 @@ function applyDeskOps(data, ops, who, now, received = new Map(), verify = null) 
   return { data: changed ? { ...state, staffEvents: events } : data, results, changed };
 }
 
+/**
+ * Коды, набранные руками вместо скана (`src/lib/typedCodes.ts`). Слову стола
+ * не верим: бейдж — секрет входа, в журнал не пишем; у кода маркировки
+ * остаётся только номер товара.
+ */
+function typedCodes(v) {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter((x) => typeof x === "string")
+    .map((x) => x.trim())
+    .filter((x) => x && !x.toUpperCase().startsWith(BADGE_PREFIX))
+    .map((x) => (/^\(?01\)?\d{14}(?=\(?21)/.exec(x)?.[0] ?? x).split("\u001d")[0].slice(0, 64))
+    .slice(-5);
+}
+
 /** Что из присланного хранится в журнале: только известные поля, с пределом длины. */
 function cleanBody(body) {
   const out = { at: body.at };
@@ -447,6 +464,8 @@ function cleanBody(body) {
   for (const k of ["lines", "requestIds", "shortages", "units"]) {
     if (Array.isArray(body[k])) out[k] = body[k];
   }
+  const typed = typedCodes(body.typed);
+  if (typed.length > 0) out.typed = typed;
   if (isObject(body.dispute)) out.dispute = body.dispute;
   if (isObject(body.cell)) out.cell = body.cell;
   if (typeof body.partial === "boolean") out.partial = body.partial;

@@ -63,6 +63,7 @@ export function UnbindDevice({ onDone }: { onDone: () => void }) {
           <ScanField
             label={t("ws.login.scan")}
             status={status}
+            noTrace
             placeholder="UK-STF-…"
             hint={unbind.error ? t(unbind.error) : undefined}
             actionLabel={t("ws.kiosk.unbind")}
@@ -90,6 +91,7 @@ export function UnbindDevice({ onDone }: { onDone: () => void }) {
         <ScanField
           label={t("ws.login.scan")}
           status={status}
+          noTrace
           placeholder="UK-STF-…"
           hint={unbind.error ? t(unbind.error) : undefined}
           actionLabel={t("ws.kiosk.unbind")}

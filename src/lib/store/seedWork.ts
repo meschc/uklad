@@ -215,7 +215,8 @@ export function seedWork(
             rand() < 0.5
               ? start + 20 * MIN + Math.floor(rand() * (lunch - start - 30 * MIN))
               : back + 10 * MIN + Math.floor(rand() * (end - back - 20 * MIN));
-          const productId = pick(products).id;
+          const product = pick(products);
+          const productId = product.id;
           ev(
             pack
               ? {
@@ -226,7 +227,14 @@ export function seedWork(
                   productId,
                   ms: between(25, 90) * 1000,
                 }
-              : { staffId: s.id, type: "pick_scan", at, productId },
+              : {
+                  staffId: s.id,
+                  type: "pick_scan",
+                  at,
+                  productId,
+                  // Изредка штрихкод не читается и его набирают руками.
+                  ...(i % 20 === 0 && product.barcode ? { typed: [product.barcode] } : {}),
+                },
           );
         }
       }

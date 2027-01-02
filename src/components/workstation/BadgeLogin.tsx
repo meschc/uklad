@@ -94,6 +94,7 @@ export function BadgeLogin() {
       <ScanField
         label={t("ws.login.scan")}
         status={status}
+        noTrace
         placeholder="UK-STF-…"
         hint={login.error ? t(login.error) : undefined}
         actionLabel={t("ws.act.login")}

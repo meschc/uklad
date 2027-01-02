@@ -339,6 +339,7 @@ export const FIELDS: Record<string, string> = {
   toteId: "Тара сборки",
   truckDate: "Дата машины",
   type: "Что сделал",
+  typed: "Набрано руками",
   undoes: "Что отменяет",
   updatedAt: "Изменено",
   vehicle: "Машина",

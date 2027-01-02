@@ -10,7 +10,7 @@ import { withAutoEnds } from "./shiftAutoEnd";
  */
 
 /** Префикс бейджа сотрудника. Латиницей, как и номера тары: так его читает любой сканер. */
-const BADGE_PREFIX = "UK-STF-";
+export const BADGE_PREFIX = "UK-STF-";
 
 /** Вход по бейджу живёт одну смену с запасом (узел карты «вход на ТСД по QR»). */
 export const SESSION_TTL_MS = 12 * 60 * 60 * 1000;

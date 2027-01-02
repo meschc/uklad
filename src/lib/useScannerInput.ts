@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { fixKeyboardLayout } from "./emailTyping";
+import { SCAN_CHAR_GAP_MS } from "./typedCodes";
 
 /**
  * Приём кода с HID-сканера (USB/Bluetooth «пистолет»).
@@ -18,8 +19,6 @@ import { fixKeyboardLayout } from "./emailTyping";
  *  — горячие клавиши: нажатия с Ctrl/Cmd/Alt игнорируются целиком.
  */
 
-/** Максимальный интервал между символами, при котором ввод считаем сканом, мс. */
-const SCAN_CHAR_GAP_MS = 50;
 /** Пауза, после которой недобранный буфер отдаётся сам (сканер без Enter), мс. */
 const SCAN_IDLE_MS = 120;
 /** Короче этого скан не бывает (первая тара склада — «T-1») — так отсекаем случайное «ab» из горячих клавиш. */

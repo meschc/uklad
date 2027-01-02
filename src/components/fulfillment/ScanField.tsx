@@ -3,6 +3,7 @@ import { ScanLine } from "lucide-react";
 import { useScannerInput } from "@/lib/useScannerInput";
 import { fixKeyboardLayout } from "@/lib/emailTyping";
 import { useT } from "@/lib/i18n";
+import { noteTyped, typedByHand } from "@/lib/typedCodes";
 import { SHIFT_CODE_PREFIX } from "@/lib/workstation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,7 @@ export function ScanField({
   minLength,
   disabled,
   keepLayout = false,
+  noTrace = false,
   autoFocus = true,
   actionLabel,
   onSubmit,
@@ -55,6 +57,11 @@ export function ScanField({
    * «А123ВВ777» не должен стать «F123DD777» (обход столов 15.11).
    */
   keepLayout?: boolean;
+  /**
+   * Не помнить набранное руками для журнала: бейдж — секрет входа, а «Что
+   * это?» ничего не меняет.
+   */
+  noTrace?: boolean;
   autoFocus?: boolean;
   /** Подпись кнопки: по умолчанию «Принять», у упаковки — своё действие. */
   actionLabel?: string;
@@ -67,6 +74,9 @@ export function ScanField({
   const [typing, setTyping] = useState(false);
   const shown: ScanStatus = typing ? "idle" : status;
   const inputRef = useRef<HTMLInputElement>(null);
+  // Как код попал в поле: время нажатий и вставка из буфера.
+  const strokes = useRef<number[]>([]);
+  const pasted = useRef(false);
 
   const submit = (raw: string) => {
     const code = raw.trim();
@@ -81,6 +91,15 @@ export function ScanField({
       return;
     }
     onSubmit(code);
+  };
+
+  /** Код из самого поля: набранный руками запоминаем для журнала. */
+  const submitField = () => {
+    const byHand = pasted.current || typedByHand(strokes.current);
+    strokes.current = [];
+    pasted.current = false;
+    if (byHand && !noTrace && !disabled) noteTyped(value);
+    submit(value);
   };
 
   useScannerInput({
@@ -145,14 +164,23 @@ export function ScanField({
               // буквы сразу меняются на латинские с тех же клавиш.
               setValue(keepLayout ? e.target.value : fixKeyboardLayout(e.target.value));
               setTyping(true);
+              if (!e.target.value) {
+                strokes.current = [];
+                pasted.current = false;
+              }
             }}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                submit(value);
+                submitField();
+              } else if (!e.ctrlKey && !e.metaKey && !["Shift", "Tab"].includes(e.key)) {
+                strokes.current.push(e.timeStamp);
               }
+            }}
+            onPaste={() => {
+              pasted.current = true;
             }}
             placeholder={placeholder ?? t("scan.placeholder")}
             className={cn(
@@ -178,7 +206,7 @@ export function ScanField({
           variant="outline"
           className="hidden h-11 shrink-0 md:inline-flex"
           disabled={disabled || !value.trim()}
-          onClick={() => submit(value)}
+          onClick={submitField}
         >
           {actionLabel ?? t("scan.apply")}
         </Button>
