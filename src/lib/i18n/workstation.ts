@@ -128,7 +128,8 @@ export const ru = {
   "ws.count.bad": "Числа не годятся: нужны целые от 0 до 100 000",
   "ws.count.unknown_product": "Такого товара нет в каталоге склада",
   "ws.count.scanBox": "Отсканируйте ячейку или тару на полке",
-  "ws.count.scanBoxHint": "Код UK-BOX с ярлыка. Сколько должно быть по учёту, экран не покажет",
+  "ws.count.scanBoxHint":
+    "Номер вида T-12 с ярлыка. Сколько должно быть по учёту, экран не покажет",
   "ws.count.boxUnknown": "Не нашли такую тару на полке. Проверьте ярлык",
   "ws.count.busy":
     "По учёту в ячейке уже есть паллета или тара — пересчитайте тару или позовите старшего",
@@ -913,7 +914,8 @@ export const en: Record<keyof typeof ru, string> = {
   "ws.count.bad": "Those numbers don't work: whole numbers from 0 to 100,000",
   "ws.count.unknown_product": "This product is not in the warehouse catalog",
   "ws.count.scanBox": "Scan a cell or a box on the shelf",
-  "ws.count.scanBoxHint": "The UK-BOX code from the label. The screen won't show the book quantity",
+  "ws.count.scanBoxHint":
+    "A number like T-12 from the label. The screen won't show the book quantity",
   "ws.count.boxUnknown": "No such box on a shelf. Check the label",
   "ws.count.busy":
     "This cell already holds a pallet or box on record — count the box or call a senior",

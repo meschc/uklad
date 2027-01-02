@@ -14,7 +14,8 @@ import { formatBarcode } from "@/lib/barcodeFormat";
  *
  * Геометрия считается в `lib/labelLayout.ts` (там же правила, что и когда
  * скрывается). Здесь только вёрстка: код во всю короткую сторону, номер
- * крупно, мелкий префикс «UK-BOX», служебные строки разнесены по краям.
+ * крупно, служебные строки разнесены по краям. На таре и паллете — только код
+ * и номер (Кирилл 01.01.2027: «Больше ничего не надо на нём писать»).
  *
  * Размеры — в миллиметрах, как на ленте.
  */
@@ -48,10 +49,10 @@ export function LabelCard({
   className?: string;
 }) {
   const t = useT();
-  const has = (e: LabelTemplate["elements"][number]) => e === "title" || tpl.elements.includes(e);
-  const { prefix, number } = splitCode(code);
-  const title =
-    kind === "box" ? t("labels.kind.box") : kind === "pallet" ? t("labels.kind.pallet") : "";
+  const plain = kind !== "custom";
+  const has = (e: LabelTemplate["elements"][number]) =>
+    plain ? e === "code" : tpl.elements.includes(e);
+  const { prefix, number } = plain ? { prefix: "", number: code } : splitCode(code);
   const infoAll = [
     has("warehouse") ? warehouseName : null,
     ...lines,
@@ -65,6 +66,7 @@ export function LabelCard({
     codeType: tpl.codeType,
     elements: tpl.elements,
     digits: number.length,
+    plain,
     extraLines: lines.length,
     headline: !!headline,
     headlineWord: headline ? Math.max(...headline.split(/\s+/).map((w) => w.length)) : 0,
@@ -114,7 +116,6 @@ export function LabelCard({
           style={{ height: MM(plan.smallMm * 2) }}
         />
       )}
-      {has("title") && title && <span className="truncate font-bold uppercase">{title}</span>}
     </div>
   );
 
@@ -234,7 +235,10 @@ export function LabelCard({
         gap: MM(plan.gapMm),
       }}
     >
-      <div className="shrink-0" style={{ width: MM(plan.code.w), height: MM(plan.code.h) }}>
+      <div
+        className={cn("shrink-0", plain && "self-center")}
+        style={{ width: MM(plan.code.w), height: MM(plan.code.h) }}
+      >
         {tpl.codeType === "qr" ? (
           <QrSvg code={code} fit showCode={false} quiet={0} />
         ) : (
@@ -244,7 +248,10 @@ export function LabelCard({
       {/* Остаток делится «по краям»: номер вверху, служебная строка внизу,
           а не всё в одну кучу посередине. */}
       <div
-        className="flex min-h-0 min-w-0 flex-1 flex-col justify-between"
+        className={cn(
+          "flex min-h-0 min-w-0 flex-1 flex-col",
+          plain ? "justify-center text-center" : "justify-between",
+        )}
         style={{ gap: MM(plan.smallMm * 0.5) }}
       >
         {header}

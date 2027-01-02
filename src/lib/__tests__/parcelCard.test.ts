@@ -24,7 +24,7 @@ const parcel = (id: string, code: string, requestIds: string[], over: Partial<Ou
     ...over,
   }) as OutboundBox;
 const tote = (id: string, over: Partial<Box> = {}) =>
-  ({ id, barcode: `UK-BOX-${id}`, createdAt: 1, lines: [], ...over }) as Box;
+  ({ id, barcode: `T-${id.replace(/^t/, "")}`, createdAt: 1, lines: [], ...over }) as Box;
 
 const data = {
   outboundBoxes: [
@@ -60,23 +60,23 @@ describe("openParcelCheck", () => {
     tote("t3", { address: {} as Box["address"] }),
   ];
   it("вскрыть можно любую, пока не уехала, и только в пустую свободную тару", () => {
-    expect(openParcelCheck(parcelCard("UK-ORD-3", data), boxes, "UK-BOX-t1")).toEqual({
+    expect(openParcelCheck(parcelCard("UK-ORD-3", data), boxes, "T-1")).toEqual({
       ok: false,
       error: "parcel.open.gone",
     });
-    expect(openParcelCheck(null, boxes, "UK-BOX-t1")).toMatchObject({ error: "parcel.open.gone" });
-    expect(openParcelCheck(parcelCard("UK-ORD-2", data), boxes, "UK-BOX-t1").ok).toBe(true);
+    expect(openParcelCheck(null, boxes, "T-1")).toMatchObject({ error: "parcel.open.gone" });
+    expect(openParcelCheck(parcelCard("UK-ORD-2", data), boxes, "T-1").ok).toBe(true);
     const gone = parcelCard("UK-ORD-1", data);
-    expect(openParcelCheck(gone, boxes, "UK-BOX-t2")).toMatchObject({
+    expect(openParcelCheck(gone, boxes, "T-2")).toMatchObject({
       error: "parcel.open.toteBusy",
     });
-    expect(openParcelCheck(gone, boxes, "UK-BOX-t3")).toMatchObject({
+    expect(openParcelCheck(gone, boxes, "T-3")).toMatchObject({
       error: "parcel.open.badTote",
     });
-    expect(openParcelCheck(gone, boxes, "UK-BOX-nope")).toMatchObject({
+    expect(openParcelCheck(gone, boxes, "T-99")).toMatchObject({
       error: "parcel.open.badTote",
     });
-    expect(openParcelCheck(gone, boxes, "uk-box-t1")).toMatchObject({ ok: true });
+    expect(openParcelCheck(gone, boxes, "t-1")).toMatchObject({ ok: true });
   });
 });
 
@@ -111,7 +111,7 @@ describe("Вскрыть отменённую посылку в тару", () =>
   it("товар уходит в тару целиком, посылка пропадает из отгрузки, штук столько же", async () => {
     const { store, repo } = make();
     const before = units(store.getState());
-    const res = await repo.openParcel("UK-ORD-1", "UK-BOX-t1");
+    const res = await repo.openParcel("UK-ORD-1", "T-1");
     expect(res.ok).toBe(true);
     const s = store.getState();
     expect(s.boxes[0].lines).toEqual([{ productId: "p1", qty: 2 }]);
@@ -123,7 +123,7 @@ describe("Вскрыть отменённую посылку в тару", () =>
     const fbo = parcel("o5", "UK-OUT-5", []);
     const { store, repo } = make({ outboundBoxes: [fbo] });
     const requests = store.getState().requests;
-    expect((await repo.openParcel("UK-OUT-5", "UK-BOX-t1")).ok).toBe(true);
+    expect((await repo.openParcel("UK-OUT-5", "T-1")).ok).toBe(true);
     expect(store.getState().boxes[0].lines).toEqual([{ productId: "p1", qty: 2 }]);
     expect(store.getState().outboundBoxes).toEqual([]);
     expect(store.getState().requests).toBe(requests);
@@ -141,18 +141,18 @@ describe("Вскрыть отменённую посылку в тару", () =>
       boxes: [tote("t1"), tote("t2")],
       requests: [{ ...req("r2", "done"), packedAt: 5 }],
     } as Partial<EditorState>);
-    expect((await repo.openParcel("UK-ORD-2", "UK-BOX-t1")).ok).toBe(true);
+    expect((await repo.openParcel("UK-ORD-2", "T-1")).ok).toBe(true);
     expect(store.getState().requests[0]).toMatchObject({ status: "done", toteId: "t1" });
     expect(store.getState().requests[0].packedAt).toBeUndefined();
     expect(store.getState().outboundBoxes.map((b) => b.id)).toEqual(["o6", "pl"]);
-    expect((await repo.openParcel("UK-ORD-6", "UK-BOX-t2")).ok).toBe(true);
+    expect((await repo.openParcel("UK-ORD-6", "T-2")).ok).toBe(true);
     expect(store.getState().outboundBoxes).toEqual([]);
   });
 
   it("второе нажатие и вторая вкладка — отказ, товар не удваивается", async () => {
     const { store, repo } = make();
-    await repo.openParcel("UK-ORD-1", "UK-BOX-t1");
-    expect((await repo.openParcel("UK-ORD-1", "UK-BOX-t1")).ok).toBe(false);
+    await repo.openParcel("UK-ORD-1", "T-1");
+    expect((await repo.openParcel("UK-ORD-1", "T-1")).ok).toBe(false);
     expect(store.getState().boxes[0].lines).toEqual([{ productId: "p1", qty: 2 }]);
   });
 
@@ -161,7 +161,7 @@ describe("Вскрыть отменённую посылку в тару", () =>
       session: { source: "server" },
       stationSession: { staffId: "stf-olga" },
     } as unknown as Partial<EditorState>);
-    expect(await repo.openParcel("UK-ORD-1", "UK-BOX-t1")).toEqual({
+    expect(await repo.openParcel("UK-ORD-1", "T-1")).toEqual({
       ok: false,
       error: "parcel.open.cabinetOnly",
     });
@@ -183,7 +183,7 @@ describe("Вскрыть отменённую посылку в тару", () =>
       state: "cancelled",
       live: 1,
     });
-    expect((await repo.openParcel("UK-ORD-4", "UK-BOX-t1")).ok).toBe(true);
+    expect((await repo.openParcel("UK-ORD-4", "T-1")).ok).toBe(true);
     const s = store.getState();
     expect(s.outboundBoxes).toEqual([]);
     for (const r of s.requests) {

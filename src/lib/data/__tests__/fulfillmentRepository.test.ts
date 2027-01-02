@@ -249,9 +249,9 @@ describe("приёмка со стола на сервере уходит опе
     const taken = { ...cell, cellIndex: cell.cellIndex + 2 };
     const placeBox = vi.fn();
     const boxes = [
-      { id: "b1", barcode: "UK-BOX-1", lines: [{ productId: "p1", qty: 2 }], address: cell },
-      { id: "b2", barcode: "UK-BOX-2", lines: [{ productId: "p2", qty: 1 }], address: taken },
-      { id: "b3", barcode: "UK-BOX-3", lines: [] },
+      { id: "b1", barcode: "T-1", lines: [{ productId: "p1", qty: 2 }], address: cell },
+      { id: "b2", barcode: "T-2", lines: [{ productId: "p2", qty: 1 }], address: taken },
+      { id: "b3", barcode: "T-3", lines: [] },
     ] as unknown as EditorState["boxes"];
     const state = { boxes, placeBox, requests: [], disputes: [], placements: {} };
     const atDesk = createFulfillmentRepository(desk({ ...state }), q);
@@ -315,8 +315,8 @@ describe("приёмка со стола на сервере уходит опе
   it("грузовая приёмка ждёт номера мест от сервера и повторяет тем же ключом", async () => {
     const q = queue();
     const made = {
-      pallets: [{ id: "cargo_1-p0", barcode: "UK-PLT-41" }],
-      boxes: [{ id: "cargo_1-b0", barcode: "UK-BOX-90" }],
+      pallets: [{ id: "cargo_1-p0", barcode: "P-41" }],
+      boxes: [{ id: "cargo_1-b0", barcode: "T-90" }],
     };
     q.sendNow.mockResolvedValueOnce({ kind: "fail" } as never).mockResolvedValueOnce({
       kind: "ok",
@@ -362,7 +362,7 @@ describe("приёмка со стола на сервере уходит опе
 
   it("новая тара на приёмке: номер от сервера, обрыв — повтор тем же ключом, без своего номера", async () => {
     const q = queue();
-    const made = { id: "tote_1-t", barcode: "UK-BOX-91" };
+    const made = { id: "tote_1-t", barcode: "T-91" };
     q.sendNow.mockResolvedValueOnce({ kind: "fail" } as never).mockResolvedValueOnce({
       kind: "ok",
       result: { key: "x", status: "applied", made },

@@ -11,7 +11,7 @@ const { applyRecvCargo, cargoMade } = require("../src/cabinet/deskReceive");
 
 const AT = 1_800_000_000_000;
 const data = () => ({
-  pallets: [{ id: "pl0", barcode: "UK-PLT-12", boxIds: [] }],
+  pallets: [{ id: "pl0", barcode: "P-12", boxIds: [] }],
   boxes: [],
   palletSeq: 5,
   boxSeq: 0,
@@ -39,8 +39,8 @@ test("места получают номера после самого стар�
   assert.equal(r.flag, undefined);
   assert.deepEqual(cargoMade(r.data, body()), {
     pallets: [
-      { id: "cg-1-p0", barcode: "UK-PLT-13" },
-      { id: "cg-1-p1", barcode: "UK-PLT-14" },
+      { id: "cg-1-p0", barcode: "P-13" },
+      { id: "cg-1-p1", barcode: "P-14" },
     ],
     boxes: [],
   });

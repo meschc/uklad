@@ -29,8 +29,7 @@ function normalizeCode(raw) {
     .replace(/\s+/g, "")
     .replace(/^УК-/, "UK-")
     .replace(/^УK-/, "UK-")
-    .replace(/^YK-/, "UK-")
-    .replace(/^(UK-(?:BOX|PLT)-)0+(?=\d)/, "$1");
+    .replace(/^YK-/, "UK-");
 }
 
 const PACK_EVENTS = new Set([

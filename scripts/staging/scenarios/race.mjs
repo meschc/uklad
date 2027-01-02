@@ -33,19 +33,19 @@ export async function run({ fresh, check }) {
     boxes: [
       {
         id: `b-${n}`,
-        barcode: `UK-BOX-8${n}`,
+        barcode: `T-8${n}`,
         address: cellOf(n),
         lines: [{ productId: "pr1", qty: 3 }],
       },
-      { id: `t-${n}`, barcode: `UK-BOX-9${n}`, lines: [] },
-      { id: `side-${n}`, barcode: `UK-BOX-7${n}`, lines: [] },
+      { id: `t-${n}`, barcode: `T-9${n}`, lines: [] },
+      { id: `side-${n}`, barcode: `T-7${n}`, lines: [] },
     ],
     disputes: [
       {
         id: `d-${n}`,
         kind: "not_packable",
         boxId: `b-${n}`,
-        toteCode: `UK-BOX-8${n}`,
+        toteCode: `T-8${n}`,
         productId: "pr1",
         qty: 1,
         raisedBy: "stf-ivan",
@@ -61,11 +61,11 @@ export async function run({ fresh, check }) {
   let page;
   try {
     page = await openCabinet(browser);
-    await page.getByPlaceholder("Поиск").first().fill(`UK-BOX-8${n}`);
+    await page.getByPlaceholder("Поиск").first().fill(`T-8${n}`);
     await page.getByRole("button", { name: /^Переложить/ }).click();
     page.setDefaultTimeout(10_000);
     await page.locator("form").getByRole("combobox").click();
-    await page.getByRole("option", { name: `UK-BOX-7${n}` }).click();
+    await page.getByRole("option", { name: `T-7${n}` }).click();
     await page.locator("form button[type=submit]").click();
     // Запись кабинета уходит через несколько секунд — стол успевает раньше.
     const r = await ops(desk, [

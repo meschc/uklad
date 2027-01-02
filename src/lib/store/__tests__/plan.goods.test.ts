@@ -34,7 +34,7 @@ const section = (id: string) =>
   }) as unknown as PlacedModule;
 const box = (id: string, address?: CellAddress): Box => ({
   id,
-  barcode: `UK-BOX-${id}`,
+  barcode: `T-${id}`,
   createdAt: 1,
   lines: [{ productId: "p1", qty: 10 }],
   address,
@@ -87,7 +87,7 @@ describe("правка плана и тара в ячейках", () => {
   });
 
   it("стеллаж с паллетой: вопрос тоже есть", () => {
-    const pallet = { id: "pl1", barcode: "UK-PLT-1", createdAt: 1, boxIds: [] };
+    const pallet = { id: "pl1", barcode: "P-1", createdAt: 1, boxIds: [] };
     const store = stand({
       boxes: [],
       pallets: [{ ...pallet, address: at("f1", "m1") }],

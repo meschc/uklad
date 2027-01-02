@@ -301,7 +301,7 @@ test("серверная чистка не трогает коды: штрихк
     article: "123456789012",
     orderId: "9876543210",
     boxIds: ["000123456789", "000123456790"],
-    labelCode: "UK-BOX-0001234567",
+    labelCode: "T-1234567",
   };
   const { id } = await (
     await app.send(report({ snapshot: { data: { products: [codes] }, stats: {} } }))

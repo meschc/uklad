@@ -215,7 +215,7 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
     );
 
     // Код другой тары или паллеты при открытой таре — не новый товар: раньше
-    // стол предлагал завести карточку «UK-BOX-29» (обход столов 15.11).
+    // стол предлагал завести карточку «T-29» (обход столов 15.11).
     const tote = product ? null : toteByCode(boxes, pallets, raw);
     if (tote) {
       fail("recv.scan.isTote", { code: tote.barcode });

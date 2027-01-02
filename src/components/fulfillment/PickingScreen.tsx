@@ -455,7 +455,7 @@ export function PickingScreen({ autoStart = false }: { autoStart?: boolean } = {
               <ScanField
                 label={t("pick.tote.label")}
                 hint={t("pick.tote.hint")}
-                placeholder="UK-BOX-…"
+                placeholder="T-…"
                 status={scan.status}
                 minLength={3}
                 onSubmit={onScanTote}

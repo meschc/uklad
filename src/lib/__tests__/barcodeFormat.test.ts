@@ -15,7 +15,7 @@ describe("formatBarcode", () => {
     expect(formatBarcode("517123456X")).toBe("5 17123 456 X");
   });
   test("наши ярлыки, артикулы и пустое не трогаются", () => {
-    for (const s of ["UK-BOX-28", "TS-001-BLK", "", "12345", "46000510700120"]) {
+    for (const s of ["T-28", "TS-001-BLK", "", "12345", "46000510700120"]) {
       expect(formatBarcode(s)).toBe(s);
     }
   });

@@ -137,14 +137,14 @@ function cabinet() {
     boxes: [
       {
         id: "box-1",
-        barcode: "UK-BOX-1",
+        barcode: "T-1",
         createdAt: 1,
         lines: [
           { productId: "p-r", qty: 3 },
           { productId: "p-l", qty: 5 },
         ],
       },
-      { id: "box-2", barcode: "UK-BOX-2", createdAt: 1, lines: [{ productId: "p-l", qty: 2 }] },
+      { id: "box-2", barcode: "T-2", createdAt: 1, lines: [{ productId: "p-l", qty: 2 }] },
     ],
     requests: [
       { id: "req-r", productId: "p-r", qty: 1, status: "new", createdAt: 1, updatedAt: 1 },

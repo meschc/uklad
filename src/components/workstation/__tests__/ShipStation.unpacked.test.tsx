@@ -29,7 +29,7 @@ const order = (id: string, extra: object) => ({
 test("неупакованные заказы остаются на складе, экран о них говорит", async () => {
   useEditor.setState({
     products: [{ id: "p1", name: "Кружка", sku: "A" }],
-    boxes: [{ id: "t1", barcode: "UK-BOX-71", createdAt: 1, lines: [{ productId: "p1", qty: 2 }] }],
+    boxes: [{ id: "t1", barcode: "T-71", createdAt: 1, lines: [{ productId: "p1", qty: 2 }] }],
     requests: [
       order("r1", { packedAt: 5 }),
       order("r2", { toteId: "t1" }),
@@ -54,7 +54,7 @@ test("неупакованные заказы остаются на складе
     });
   };
 
-  await scan("UK-BOX-71");
+  await scan("T-71");
   expect(screen.getByText(/неупакованные заказы/)).toBeTruthy();
   await scan("UK-OUT-AB12CD");
   expect(screen.getByText(/Не упаковано заказов: 2/)).toBeTruthy();

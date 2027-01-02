@@ -26,7 +26,7 @@ export interface TareRow {
   id: string;
   kind: TareKind;
   code: string;
-  /** Номер из ярлыка для сортировки (UK-BOX-12 → 12). */
+  /** Номер из ярлыка для сортировки (T-12 → 12). */
   n: number | null;
   state: TareState;
   /** Позиций (разных товаров) и штук. У паллеты — по всем её коробкам. */

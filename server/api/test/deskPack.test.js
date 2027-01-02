@@ -19,13 +19,13 @@ const data = () => ({
   boxes: [
     {
       id: "t1",
-      barcode: "UK-BOX-1",
+      barcode: "T-1",
       lines: [
         { productId: "p1", qty: 3 },
         { productId: "p2", qty: 1 },
       ],
     },
-    { id: "t9", barcode: "UK-BOX-9", lines: [{ productId: "p9", qty: 1 }] },
+    { id: "t9", barcode: "T-9", lines: [{ productId: "p9", qty: 1 }] },
   ],
   outboundBoxes: [],
   requests: [
@@ -82,7 +82,7 @@ test("закрытие тары: упакованное в короб, оста�
     type: "pack_done",
     at: AT,
     station: "pack",
-    code: "UK-BOX-1",
+    code: "T-1",
   });
 });
 
@@ -167,7 +167,7 @@ test("недостача: спорное старшему, прирост не �
       id: "d1",
       kind: "shortage",
       boxId: "t1",
-      toteCode: "UK-BOX-1",
+      toteCode: "T-1",
       productId: "p1",
       qty: 1,
       raisedBy: "stf-ivan",

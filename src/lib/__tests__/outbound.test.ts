@@ -132,12 +132,12 @@ describe("погрузка по коробам", () => {
       box: tula,
     });
     expect(classifyLoadScan(list, ids, [], "UK-OUT-FBO001").kind).toBe("ok");
-    // Код нормализуется: «UK-PLT-0007» и «UK-PLT-7» — один ярлык и один скан.
-    expect(classifyLoadScan(list, ids, [], "UK-PLT-0007")).toEqual({
+    // Код нормализуется: «p-007» и «P-7» — один ярлык и один скан.
+    expect(classifyLoadScan(list, ids, [], "P-7")).toEqual({
       kind: "ok",
-      code: "UK-PLT-7",
+      code: "P-7",
     });
-    expect(classifyLoadScan(list, ids, ["UK-PLT-7"], "uk-plt-007").kind).toBe("dup");
+    expect(classifyLoadScan(list, ids, ["P-7"], "p-007").kind).toBe("dup");
   });
 
   it("второй скан того же короба и уехавший короб — ошибка", () => {
@@ -161,7 +161,7 @@ describe("погрузка по коробам", () => {
 
   it("рейс закрывает только погруженные короба", () => {
     // Act
-    const out = shipOutbound(list, ["UK-OUT-TULA01", "UK-PLT-0007"], "ship7", 99);
+    const out = shipOutbound(list, ["UK-OUT-TULA01", "P-7"], "ship7", 99);
 
     // Assert
     const byCode = Object.fromEntries(out.map((b) => [b.code, b]));

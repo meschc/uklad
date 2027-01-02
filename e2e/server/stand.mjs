@@ -60,7 +60,7 @@ async function buildGoodsCompany() {
   const modules = [{ id: "m1", type: "section", x: 0, y: 0, w: 2, h: 1, shelves }];
   const box = (id, n, lines, address) => ({
     id,
-    barcode: `UK-BOX-00000${n}`,
+    barcode: `T-${n}`,
     createdAt: 1,
     lines,
     ...(address ? { address } : {}),
@@ -117,7 +117,7 @@ async function buildGoodsCompany() {
         id: "g-d1",
         kind: "not_packable",
         boxId: "g-shelf",
-        toteCode: "UK-BOX-000001",
+        toteCode: "T-1",
         productId: "g1",
         qty: 1,
         raisedBy: "g-st",

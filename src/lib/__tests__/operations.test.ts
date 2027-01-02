@@ -55,9 +55,7 @@ describe("operationLog", () => {
     const base = { productId: "p-a", boxId: "b1", staffId: "s1" };
     const log = operationLog(
       facts({
-        boxes: [
-          { id: "b1", barcode: "UK-BOX-1", lines: [{ productId: "p-a", qty: 8 }], createdAt: 1 },
-        ],
+        boxes: [{ id: "b1", barcode: "T-1", lines: [{ productId: "p-a", qty: 8 }], createdAt: 1 }],
         receivingEvents: [
           { ...base, id: "e1", qty: 10, timestamp: 10 },
           { ...base, id: "u1", qty: 10, timestamp: 20, undoes: "e1" },
@@ -110,7 +108,7 @@ describe("принятые места", () => {
     const log = operationLog(
       facts({
         pallets: [{ id: "pl", barcode: "x", createdAt: 1, boxIds: ["empty"] }],
-        boxes: [{ id: "empty", barcode: "UK-BOX-1", createdAt: 1, lines: [] }],
+        boxes: [{ id: "empty", barcode: "T-1", createdAt: 1, lines: [] }],
       }),
     );
     expect(log).toEqual([]);
@@ -119,7 +117,7 @@ describe("принятые места", () => {
   it("короб считается принятым в день приёмки и за продавцом принятого, даже когда уже пуст", () => {
     const log = operationLog(
       facts({
-        boxes: [{ id: "b", barcode: "UK-BOX-2", createdAt: 1, lines: [] }],
+        boxes: [{ id: "b", barcode: "T-2", createdAt: 1, lines: [] }],
         receivingEvents: [{ id: "e", productId: "p-a", qty: 2, boxId: "b", timestamp: 500 }],
       }),
     );
@@ -268,17 +266,13 @@ describe("отгрузка местами", () => {
   it("короб и паллета поставки — местами, продавец по составу", () => {
     const log = operationLog(
       facts({
-        boxes: [
-          { id: "b1", barcode: "UK-BOX-7", createdAt: 1, lines: [{ productId: "p-b", qty: 3 }] },
-        ],
-        pallets: [{ id: "pl", barcode: "UK-PLT-2", createdAt: 1, boxIds: ["b1"] }],
+        boxes: [{ id: "b1", barcode: "T-7", createdAt: 1, lines: [{ productId: "p-b", qty: 3 }] }],
+        pallets: [{ id: "pl", barcode: "P-2", createdAt: 1, boxIds: ["b1"] }],
         requests: [
           { ...base, id: "r1", productId: "p-a", qty: 6 },
           { ...base, id: "r2", productId: "p-b", qty: 4 },
         ],
-        shipments: [
-          ship({ requestIds: ["r1", "r2"], units: ["UK-BOX-7", "uk-plt-2", "UK-BOX-99"] }),
-        ],
+        shipments: [ship({ requestIds: ["r1", "r2"], units: ["T-7", "p-2", "T-99"] })],
       }),
     );
     expect(kinds(log)).toEqual(
@@ -432,7 +426,7 @@ describe("отгрузка местами", () => {
     const log = operationLog(
       facts({
         requests: [{ ...base, id: "r1", productId: "p-a", qty: 6 }],
-        shipments: [ship({ requestIds: ["r1"], units: ["UK-BOX-5"] })],
+        shipments: [ship({ requestIds: ["r1"], units: ["T-5"] })],
       }),
     );
     expect(log.find((e) => e.kind === "loading")?.partnerId).toBeUndefined();
@@ -597,7 +591,7 @@ describe("счёт не задваивается (Сломать Уклад 24.1
   });
 
   it("тару, принятую второй раз через месяц, считает дважды", () => {
-    const boxes = [{ id: "t", barcode: "UK-BOX-9", createdAt: 1, lines: [] }];
+    const boxes = [{ id: "t", barcode: "T-9", createdAt: 1, lines: [] }];
     const base = { productId: "p-a", qty: 1, boxId: "t" };
     const log = operationLog(
       facts({
@@ -615,7 +609,7 @@ describe("счёт не задваивается (Сломать Уклад 24.1
   });
 
   it("сутки приёмки — по Москве, а не по поясу браузера", () => {
-    const boxes = [{ id: "t", barcode: "UK-BOX-9", createdAt: 1, lines: [] }];
+    const boxes = [{ id: "t", barcode: "T-9", createdAt: 1, lines: [] }];
     const base = { productId: "p-a", qty: 1, boxId: "t" };
     // 23:30 и 00:30 по UTC — по Москве это 02:30 и 03:30 одних суток.
     const late = Date.UTC(2026, 11, 1, 23, 30);
@@ -632,7 +626,7 @@ describe("счёт не задваивается (Сломать Уклад 24.1
   });
 
   it("одна поставка со сверкой в ту же тару за два дня — один короб", () => {
-    const boxes = [{ id: "t", barcode: "UK-BOX-9", createdAt: 1, lines: [] }];
+    const boxes = [{ id: "t", barcode: "T-9", createdAt: 1, lines: [] }];
     const base = { productId: "p-a", qty: 1, boxId: "t" };
     const log = operationLog(
       facts({

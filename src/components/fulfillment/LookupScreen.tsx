@@ -201,7 +201,10 @@ export function LookupScreen() {
           )}
         </>
       ) : (
-        <ResultCard result={result} t={t} />
+        <>
+          <ResultCard result={result} t={t} />
+          {printable?.sameCode && <ProductResult result={printable.sameCode} t={t} />}
+        </>
       )}
       <LookupBrowser onCode={onScan} />
     </ScreenShell>

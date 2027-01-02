@@ -51,7 +51,7 @@ test("место другого направления и переложить �
 test("уехавшая и неизвестная посылка, кривой код места — отказ", () => {
   assert.equal(applySortPlace(data(), put("UK-ORD-4", KOL)).flag, "bad");
   assert.equal(applySortPlace(data(), put("UK-ORD-9", KOL)).flag, "bad");
-  assert.equal(applySortPlace(data(), put("UK-ORD-1", "UK-PLT-A")).flag, "bad");
+  assert.equal(applySortPlace(data(), put("UK-ORD-1", "P-A")).flag, "bad");
 });
 
 test("закрытие заводит места; закрытая отгрузка новых посылок не берёт", () => {

@@ -575,8 +575,8 @@ function applyRecvCargo(data, body, staffRef) {
     return { flag: "bad" };
   }
   const at = body.at;
-  let pSeq = nextSeq(data.palletSeq, pallets, "UK-PLT-");
-  let bSeq = nextSeq(data.boxSeq, boxes, "UK-BOX-");
+  let pSeq = nextSeq(data.palletSeq, pallets, "P-");
+  let bSeq = nextSeq(data.boxSeq, boxes, "T-");
   const unit = (id, barcode, extra) => ({
     id,
     barcode,
@@ -585,8 +585,8 @@ function applyRecvCargo(data, body, staffRef) {
     sealed: true,
     shipmentId: shipment.id,
   });
-  const newPallets = pIds.map((id) => unit(id, `UK-PLT-${++pSeq}`, { boxIds: [] }));
-  const newBoxes = bIds.map((id) => unit(id, `UK-BOX-${++bSeq}`, { lines: [] }));
+  const newPallets = pIds.map((id) => unit(id, `P-${++pSeq}`, { boxIds: [] }));
+  const newBoxes = bIds.map((id) => unit(id, `T-${++bSeq}`, { lines: [] }));
   const prev = isObject(shipment.cargo) ? shipment.cargo : null;
   // Мест у поставки не больше разумного: пустые места товара не создают, но
   // раздувают снимок, и кабинет компании перестал бы сохраняться.
@@ -649,12 +649,12 @@ function applyRecvTote(data, body) {
   if (boxes.filter((b) => emptyTote(data, b)).length >= MAX_EMPTY_TOTES) {
     return { flag: "busy" };
   }
-  const seq = nextSeq(data.boxSeq, boxes, "UK-BOX-") + 1;
+  const seq = nextSeq(data.boxSeq, boxes, "T-") + 1;
   // Стол печатает ярлык сразу по ответу: «Ярлыки» не должны звать его
   // ненапечатанным.
   const tote = {
     id,
-    barcode: `UK-BOX-${seq}`,
+    barcode: `T-${seq}`,
     createdAt: body.at,
     printedAt: body.at,
     printCount: 1,

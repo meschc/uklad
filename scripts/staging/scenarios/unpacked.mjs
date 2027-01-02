@@ -5,7 +5,7 @@ import { deskWithBoss } from "./setup.mjs";
 
 export async function run({ fresh, check }) {
   const { desk, n } = await deskWithBoss(fresh, "dev-ship", (n) => ({
-    boxes: [{ id: `tu-${n}`, barcode: `UK-BOX-6${n}`, lines: [{ productId: "pr1", qty: 2 }] }],
+    boxes: [{ id: `tu-${n}`, barcode: `T-6${n}`, lines: [{ productId: "pr1", qty: 2 }] }],
     requests: [
       {
         id: `ru-${n}`,
@@ -28,7 +28,7 @@ export async function run({ fresh, check }) {
       at,
       requestIds: [`ru-${n}`],
       vehicle: "А123ВС77",
-      units: [`UK-BOX-6${n}`],
+      units: [`T-6${n}`],
     },
   });
   const r = await ops(desk, [ship(1, Date.now() - 300)]);

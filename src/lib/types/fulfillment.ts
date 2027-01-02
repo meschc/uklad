@@ -16,7 +16,7 @@ interface BoxLine {
 /** Коробка приёмки: физический короб со своим ярлыком Code128. */
 export interface Box {
   id: string;
-  barcode: string; // Code128, формат UK-BOX-123
+  barcode: string; // Code128, формат T-123
   createdAt: number;
   lines: BoxLine[];
   palletId?: string;
@@ -40,7 +40,7 @@ export interface Box {
 /** Паллета: группа коробок под одним ярлыком. */
 export interface Pallet {
   id: string;
-  barcode: string; // формат UK-PLT-45
+  barcode: string; // формат P-45
   createdAt: number;
   boxIds: string[];
   /** Принята местом на грузовой приёмке и ещё не вскрыта. */

@@ -59,6 +59,7 @@ export function LabelDesigner({
   onSaveAsNew,
   onDelete,
   dirty,
+  plain,
 }: {
   draft: LabelDraft;
   onChange: (patch: Partial<LabelDraft>) => void;
@@ -70,6 +71,8 @@ export function LabelDesigner({
   onDelete: () => void;
   /** Макет отличается от сохранённого шаблона — есть что сохранять. */
   dirty: boolean;
+  /** Тара и паллета: на наклейке только код и номер, реквизитов нет. */
+  plain: boolean;
 }) {
   const t = useT();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -220,16 +223,18 @@ export function LabelDesigner({
 
       {/* Каждый день нужны шесть реквизитов; остальное (логотип, КИЗ, своя
           строка, тип кода) меняют раз в год — они свёрнуты. */}
-      <Block title={t("labels.elements")} icon={<ListChecks />}>
-        <div className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
-          {ELEMENTS.filter((el) => !RARE.includes(el.id)).map(checkbox)}
-        </div>
-      </Block>
+      {!plain && (
+        <Block title={t("labels.elements")} icon={<ListChecks />}>
+          <div className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
+            {ELEMENTS.filter((el) => !RARE.includes(el.id)).map(checkbox)}
+          </div>
+        </Block>
+      )}
 
       <details className="group flex flex-col gap-3">
         <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
           <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
-          {t("labels.advanced")}
+          {t(plain ? "labels.codeType" : "labels.advanced")}
         </summary>
         <div className="mt-3 flex flex-col gap-4">
           <Block title={t("labels.codeType")} icon={<QrCode />}>
@@ -255,11 +260,13 @@ export function LabelDesigner({
             </p>
           </Block>
 
-          <div className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
-            {ELEMENTS.filter((el) => RARE.includes(el.id)).map(checkbox)}
-          </div>
+          {!plain && (
+            <div className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
+              {ELEMENTS.filter((el) => RARE.includes(el.id)).map(checkbox)}
+            </div>
+          )}
 
-          {draft.elements.includes("note") && (
+          {!plain && draft.elements.includes("note") && (
             <Input
               value={draft.note ?? ""}
               onChange={(e) => onChange({ note: e.target.value })}
@@ -268,7 +275,7 @@ export function LabelDesigner({
             />
           )}
 
-          {draft.elements.includes("logo") && (
+          {!plain && draft.elements.includes("logo") && (
             <div className="flex flex-wrap items-center gap-2">
               {draft.logoUrl ? (
                 <img

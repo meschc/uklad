@@ -19,8 +19,8 @@ const qtyOf = (lines, p) => lines.find((l) => l.productId === p)?.qty ?? 0;
 const pickData = (shelf, ask) => ({
   products: [{ id: "p1", partnerId: "s1" }],
   boxes: [
-    { id: "b1", barcode: "UK-BOX-1", address: CELL, lines: [{ productId: "p1", qty: shelf }] },
-    { id: "t1", barcode: "UK-BOX-7", lines: [] },
+    { id: "b1", barcode: "T-1", address: CELL, lines: [{ productId: "p1", qty: shelf }] },
+    { id: "t1", barcode: "T-7", lines: [] },
   ],
   placements: {},
   requests: [{ id: "r1", productId: "p1", qty: ask, status: "new", note: "Тула" }],
@@ -74,7 +74,7 @@ test("обрыв связи: повтор операции с тем же eventI
 
 const packData = () => ({
   products: [{ id: "p1", partnerId: "s1" }],
-  boxes: [{ id: "t1", barcode: "UK-BOX-1", lines: [{ productId: "p1", qty: 2 }] }],
+  boxes: [{ id: "t1", barcode: "T-1", lines: [{ productId: "p1", qty: 2 }] }],
   outboundBoxes: [],
   requests: [{ id: "r1", productId: "p1", qty: 2, status: "done", toteId: "t1", note: "Тула" }],
   disputes: [],
@@ -111,7 +111,7 @@ test("обрыв связи: закрытие тары повторяется с
 const recvData = () => ({
   warehouse: { floors: [{ id: "f1", modules: [{ id: "m1" }] }] },
   products: [{ id: "p1" }],
-  boxes: [{ id: "b1", barcode: "UK-BOX-1", lines: [] }],
+  boxes: [{ id: "b1", barcode: "T-1", lines: [] }],
   pallets: [],
   expectedShipments: [
     {

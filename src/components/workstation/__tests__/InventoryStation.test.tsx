@@ -30,7 +30,7 @@ function setup() {
     boxes: [
       {
         id: "b1",
-        barcode: "UK-BOX-000137",
+        barcode: "T-137",
         createdAt: 1,
         address: { floorId: "f", moduleId: "m", shelfIndex: 0, cellIndex: 0 },
         lines: [{ productId: product.id, qty: BOOK_QTY }],
@@ -53,7 +53,7 @@ describe("Инвентаризация у стола", () => {
     render(<WorkstationScreen />);
     expect(screen.queryByText(new RegExp(String(BOOK_QTY)))).toBeNull();
 
-    await userEvent.type(screen.getByRole("textbox"), "UK-BOX-000137{enter}");
+    await userEvent.type(screen.getByRole("textbox"), "T-137{enter}");
     await screen.findByText(/Сканируйте каждый товар/);
     // Товар из тары заранее не подсказывается: считают то, что видят.
     expect(screen.queryByText(product.name)).toBeNull();
@@ -84,7 +84,7 @@ describe("Инвентаризация у стола", () => {
     }));
     render(<WorkstationScreen />);
 
-    await userEvent.type(screen.getByRole("textbox"), "UK-BOX-000137{enter}");
+    await userEvent.type(screen.getByRole("textbox"), "T-137{enter}");
     await screen.findByText(/Сканируйте каждый товар/);
     await userEvent.type(screen.getAllByRole("textbox")[0], `${product.barcode}{enter}`);
     await userEvent.click(await screen.findByRole("button", { name: /Завершить пересчёт/ }));
@@ -97,7 +97,7 @@ describe("Инвентаризация у стола", () => {
   test("неизвестная тара не открывает пересчёт", async () => {
     setup();
     render(<WorkstationScreen />);
-    await userEvent.type(screen.getByRole("textbox"), "UK-BOX-999999{enter}");
+    await userEvent.type(screen.getByRole("textbox"), "T-999999{enter}");
     await screen.findByText(/Не нашли такую тару/);
   });
 
@@ -110,7 +110,7 @@ describe("Инвентаризация у стола", () => {
     const cell: CellAddress = { floorId: floor.id, moduleId: m.id, shelfIndex: 0, cellIndex: 0 };
     const label = formatAddress(w, cell);
     useEditor.setState((s) => ({
-      boxes: [...s.boxes, { id: "t1", barcode: "UK-BOX-000500", createdAt: 1, lines: [] }],
+      boxes: [...s.boxes, { id: "t1", barcode: "T-500", createdAt: 1, lines: [] }],
       placements: {},
     }));
     render(<WorkstationScreen />);
@@ -125,7 +125,7 @@ describe("Инвентаризация у стола", () => {
     await userEvent.type(screen.getAllByRole("textbox")[0], `${product.barcode}{enter}`);
     const finish = await screen.findByRole("button", { name: /Передать излишек старшему/ });
     expect((finish as HTMLButtonElement).disabled).toBe(true);
-    await userEvent.type(screen.getAllByRole("textbox").at(-1)!, "UK-BOX-000500{enter}");
+    await userEvent.type(screen.getAllByRole("textbox").at(-1)!, "T-500{enter}");
     await screen.findByText(/Найденное — в таре/);
     await userEvent.click(finish);
     await screen.findByText(/Расхождение передано старшему/);
@@ -144,7 +144,7 @@ describe("Инвентаризация у стола", () => {
     if (!m) throw new Error("в демо нет секции с полками");
     const cell: CellAddress = { floorId: floor.id, moduleId: m.id, shelfIndex: 0, cellIndex: 0 };
     useEditor.setState({
-      pallets: [{ id: "pl1", barcode: "UK-PLT-1", createdAt: 1, boxIds: [], address: cell }],
+      pallets: [{ id: "pl1", barcode: "P-1", createdAt: 1, boxIds: [], address: cell }],
     });
     render(<WorkstationScreen />);
 

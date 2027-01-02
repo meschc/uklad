@@ -4,7 +4,7 @@ import type { Box } from "../types";
 
 const box = (id: string, lines: Box["lines"], sealed = false): Box => ({
   id,
-  barcode: `UK-BOX-${id}`,
+  barcode: `T-${id}`,
   createdAt: 0,
   lines,
   sealed,
@@ -18,10 +18,10 @@ describe("whereElse", () => {
     box("4", [{ productId: "p", qty: 7 }], true),
   ];
   it("находит другие тары с товаром, большие первыми", () => {
-    expect(whereElse(boxes, "p", "1")).toEqual([{ code: "UK-BOX-2", qty: 5 }]);
+    expect(whereElse(boxes, "p", "1")).toEqual([{ code: "T-2", qty: 5 }]);
     expect(whereElse(boxes, "p")).toEqual([
-      { code: "UK-BOX-2", qty: 5 },
-      { code: "UK-BOX-1", qty: 2 },
+      { code: "T-2", qty: 5 },
+      { code: "T-1", qty: 2 },
     ]);
   });
   it("не считает вскрытое и чужой товар; без товара пусто", () => {

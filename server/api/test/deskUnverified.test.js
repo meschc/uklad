@@ -16,7 +16,7 @@ const HOUR = 3_600_000;
 const data = () => ({
   warehouse: { id: "w1", staff: [{ id: "ivan" }, { id: "olga" }] },
   products: Array.from({ length: 60 }, (_, i) => ({ id: `p${i}`, partnerId: "s1" })),
-  boxes: [{ id: "t1", barcode: "UK-BOX-7", lines: [] }],
+  boxes: [{ id: "t1", barcode: "T-7", lines: [] }],
   requests: [{ id: "r1", productId: "p1", qty: 9, status: "new" }],
   staffEvents: [],
 });
@@ -129,7 +129,7 @@ test("решённая строка не растёт: опоздавшая ра
 });
 
 test("рейс, ушедший без связи, тоже виден старшему", () => {
-  const r = applyDeskOps(data(), [op("ship_run", { units: ["UK-BOX-7", "X"] })], nobody, NOW);
+  const r = applyDeskOps(data(), [op("ship_run", { units: ["T-7", "X"] })], nobody, NOW);
   assert.deepEqual([open(r.data)[0].opKind, open(r.data)[0].qty], ["ship_run", 2]);
 });
 
@@ -153,7 +153,7 @@ test("отметки смены, мусор и выдуманные ссылки
 test("рейс из очереди отклонён, когда машина уехала, — спорное; свежий отказ — нет", () => {
   const packed = () => ({
     ...data(),
-    boxes: [{ id: "t1", barcode: "UK-BOX-7", lines: [{ productId: "p1", qty: 1 }] }],
+    boxes: [{ id: "t1", barcode: "T-7", lines: [{ productId: "p1", qty: 1 }] }],
     requests: [{ id: "r1", productId: "p1", qty: 1, pickedQty: 1, status: "done", toteId: "t1" }],
   });
   const ivan = {
@@ -165,7 +165,7 @@ test("рейс из очереди отклонён, когда машина у�
   const run = (at) =>
     applyDeskOps(
       packed(),
-      [op("ship_run", { at, units: ["UK-BOX-7"], requestIds: ["r1"], vehicle: "А123ВС" })],
+      [op("ship_run", { at, units: ["T-7"], requestIds: ["r1"], vehicle: "А123ВС" })],
       ivan,
       NOW,
     );
@@ -173,7 +173,7 @@ test("рейс из очереди отклонён, когда машина у�
   assert.equal(late.results[0].reason, "unpacked");
   assert.deepEqual(
     open(late.data).map((d) => [d.opKind, d.opReason, d.qty, d.toteCode, d.raisedBy]),
-    [["ship_run", "unpacked", 1, "UK-BOX-7", "ivan"]],
+    [["ship_run", "unpacked", 1, "T-7", "ivan"]],
   );
   const now = run(NOW - 1000);
   assert.equal(now.results[0].reason, "unpacked");
