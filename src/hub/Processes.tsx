@@ -14,7 +14,7 @@ import { dataName, fill, permOf, question, tableName, whoOf } from "./processTex
 import { Crumbs, TILES } from "./ui";
 import { ProcessSearch } from "./ProcessSearch";
 import { SCREENS, screensOf } from "./findProcess";
-import { Screens, StepScreens } from "./DeskScreens";
+import { DeviceSwitch, Screens, StepScreens, type Device } from "./DeskScreens";
 import { groupsForOps } from "./screens/shots";
 
 /**
@@ -57,6 +57,8 @@ export function Processes({
     return status ? STATUS_WORD[status] : "ещё нет";
   };
   const [id, stepId, shotId] = at.split("/");
+  // Один выбор на окно этапа и «Все сразу»: сравнивают экраны одного устройства.
+  const [device, setDevice] = useState<Device>("tsd");
   const p = PROCESSES.find((x) => x.id === id);
   const step = p?.steps.find((s) => s.id === stepId);
   const problem = error && (
@@ -83,7 +85,10 @@ export function Processes({
     return (
       <div className="flex flex-col gap-6 px-6 pb-6">
         <div className="sticky top-0 z-10 -mx-6 border-b border-border bg-background">{head}</div>
-        <Screens groups={screens} />
+        <div>
+          <DeviceSwitch value={device} onChange={setDevice} />
+        </div>
+        <Screens groups={screens} device={device} />
       </div>
     );
   return (
@@ -103,6 +108,8 @@ export function Processes({
           process={p}
           step={step}
           shot={shotId}
+          device={device}
+          onDevice={setDevice}
           facts={facts}
           status={step.node ? onMap(step) : ""}
           onClose={() => onGo(p.id)}
@@ -255,6 +262,8 @@ function StepPanel(props: {
   step: Step;
   /** Открытый экран этапа: `<схема>/<шаг>/<кадр>`. */
   shot?: string;
+  device: Device;
+  onDevice: (d: Device) => void;
   facts: CodeFacts;
   status: string;
   onClose: () => void;
@@ -272,7 +281,11 @@ function StepPanel(props: {
     ? ["Владелец", ...facts.roles.filter((r) => r.perms.includes(perm)).map((r) => r.name)]
     : [];
   return (
-    <DialogShell size="lg" scroll onClose={onClose}>
+    <DialogShell
+      size={screens.length > 0 && props.device === "desktop" ? "3xl" : "lg"}
+      scroll
+      onClose={onClose}
+    >
       <DialogHeader>
         <h2 className="text-sm font-semibold">
           {s.n ? `${s.n}. ` : ""}
@@ -288,6 +301,8 @@ function StepPanel(props: {
           <StepScreens
             groups={screens}
             at={props.shot}
+            device={props.device}
+            onDevice={props.onDevice}
             onPick={(x) => onGo(`${p.id}/${s.id}/${x}`)}
             onAll={() => onGo(`${p.id}/${SCREENS}`)}
           />

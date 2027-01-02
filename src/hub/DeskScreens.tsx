@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, RotateCcw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { eyebrow } from "@/components/ui/eyebrow";
 import { cn } from "@/lib/utils";
@@ -8,17 +9,40 @@ import type { Shot, ShotGroup } from "./screens/types";
 
 /**
  * «Экраны стола» (Кирилл 1.01.2027): каждый шаг рабочего места — настоящим
- * экраном из кода в рамке ТСД, по порядку, как идёт сотрудник. Не скриншоты:
+ * экраном из кода в рамке ТСД или компьютера, по порядку, как идёт сотрудник. Не скриншоты:
  * кадр собирается на демо-посеве при открытии (`screens/frame.tsx`), поэтому
  * правка экрана видна здесь сразу, без пересъёмки.
  */
 
-/** Рамка ТСД — та же, что у макетов рабочего места. */
-const W = 360;
-const H = 640;
+/** На чём смотрим: ТСД в руке или компьютер за столом. */
+export type Device = "tsd" | "desktop";
+
+/**
+ * Рамка ТСД — та же, что у макетов рабочего места. Компьютер — обычный экран
+ * ноутбука, уменьшенный до ширины окна: стол внутри думает, что он 1280×800, и
+ * раскладывается как на настоящем.
+ */
+const FRAMES: Record<Device, { w: number; h: number; scale: number }> = {
+  tsd: { w: 360, h: 640, scale: 1 },
+  desktop: { w: 1280, h: 800, scale: 0.5625 },
+};
+
+export function DeviceSwitch(props: { value: Device; onChange: (d: Device) => void }) {
+  return (
+    <Segmented
+      ariaLabel="На каком экране"
+      value={props.value}
+      options={[
+        { value: "tsd", label: "ТСД" },
+        { value: "desktop", label: "Компьютер" },
+      ]}
+      onChange={props.onChange}
+    />
+  );
+}
 
 /** Все экраны процесса сразу, по столам и по порядку. */
-export function Screens({ groups }: { groups: ShotGroup[] }) {
+export function Screens({ groups, device }: { groups: ShotGroup[]; device: Device }) {
   return (
     <div className="flex flex-col gap-8">
       {groups.map((g) => (
@@ -27,7 +51,7 @@ export function Screens({ groups }: { groups: ShotGroup[] }) {
           <p className="mt-0.5 text-sm text-muted-foreground">{g.sub}</p>
           <ol className="mt-4 flex flex-wrap gap-6">
             {g.shots.map((s, i) => (
-              <ShotCard key={s.id} group={g} shot={s} n={i + 1} />
+              <ShotCard key={s.id} group={g} shot={s} n={i + 1} device={device} />
             ))}
           </ol>
         </section>
@@ -42,6 +66,8 @@ export function Screens({ groups }: { groups: ShotGroup[] }) {
  */
 export function StepScreens(props: {
   groups: ShotGroup[];
+  device: Device;
+  onDevice: (d: Device) => void;
   at?: string;
   onPick: (shot: string) => void;
   /** Все экраны процесса разом. */
@@ -85,14 +111,19 @@ export function StepScreens(props: {
           Все сразу
         </Button>
       </div>
+      <div className="flex justify-center">
+        <DeviceSwitch value={props.device} onChange={props.onDevice} />
+      </div>
       <ul className="flex justify-center">
-        <ShotCard key={`${g.id}/${s.id}`} group={g} shot={s} n={i + 1} />
+        <ShotCard key={`${g.id}/${s.id}`} group={g} shot={s} n={i + 1} device={props.device} />
       </ul>
     </div>
   );
 }
 
-function ShotCard(props: { group: ShotGroup; shot: Shot; n: number }) {
+function ShotCard(props: { group: ShotGroup; shot: Shot; n: number; device: Device }) {
+  const { w, h, scale } = FRAMES[props.device];
+  const size = { width: w * scale, height: h * scale };
   const { group, shot, n } = props;
   const frame = useRef<HTMLIFrameElement>(null);
   const [run, setRun] = useState(0);
@@ -107,7 +138,7 @@ function ShotCard(props: { group: ShotGroup; shot: Shot; n: number }) {
     return () => removeEventListener("message", on);
   }, []);
   return (
-    <li className="flex flex-col gap-2" style={{ width: W }}>
+    <li className="flex flex-col gap-2" style={{ width: size.width }}>
       <div className="flex items-start gap-2">
         <span className={cn(eyebrow({ tone: "muted" }), "pt-0.5 tabular-nums")}>{n}</span>
         <div className="min-w-0 flex-1">
@@ -136,15 +167,23 @@ function ShotCard(props: { group: ShotGroup; shot: Shot; n: number }) {
           Кадр не дошёл до своего шага: {error}
         </p>
       )}
-      <iframe
-        key={run}
-        ref={frame}
-        title={shot.title}
-        src={`/screen.html?embed&g=${group.id}&s=${shot.id}`}
-        loading="lazy"
-        className="rounded-2xl border border-border bg-shell"
-        style={{ width: W, height: H }}
-      />
+      <div
+        className="overflow-hidden rounded-2xl border border-border bg-shell"
+        style={{ ...size, boxSizing: "content-box" }}
+      >
+        <iframe
+          key={`${props.device}/${run}`}
+          ref={frame}
+          title={shot.title}
+          src={`/screen.html?embed&g=${group.id}&s=${shot.id}`}
+          loading="lazy"
+          // Вход по бейджу открывает стол на весь экран: в хабе кадр закрывал
+          // собой всё, стоило перед этим нажать на этап.
+          allow="fullscreen 'none'"
+          className="origin-top-left"
+          style={{ width: w, height: h, transform: `scale(${scale})` }}
+        />
+      </div>
     </li>
   );
 }
