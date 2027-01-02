@@ -36,12 +36,15 @@ export const orderedInTote = (
  *
  * В таре заказов лежит только товар заказов: лишняя штука на упаковке стала бы
  * «недостачей». Поэтому в тару с посторонним товаром заказы не собираем.
+ *
+ * `only` — раздать одной названной заявке (приёмка с подсказкой).
  */
 export function dockQueue(
   requests: readonly FulfillmentRequest[],
   box: Box,
   productId: string,
   shipmentId?: string,
+  only?: string,
 ): { id: string; need: number }[] {
   const loose = box.lines.some((l) => l.qty > orderedInTote(requests, box.id, l.productId));
   if (box.address || box.sealed || loose) return [];
@@ -52,6 +55,7 @@ export function dockQueue(
   const out: { id: string; need: number }[] = [];
   const open = requests
     .filter((r) => r.productId === productId && (r.status === "new" || r.status === "in_progress"))
+    .filter((r) => only === undefined || r.id === only)
     .sort((a, b) => mine(a) - mine(b) || a.createdAt - b.createdAt);
   for (const r of open) {
     const need = r.qty - (r.pickedQty ?? 0);

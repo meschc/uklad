@@ -1,3 +1,4 @@
+import { seedDockOrders } from "./seedDock";
 import { nowMs, uid } from "../utils";
 import { generateBoxBarcode, generatePalletBarcode } from "../barcode";
 import { addressKey } from "../address";
@@ -418,6 +419,8 @@ export function seedHistory(
     r.pickedQty = got;
     r.toteId = tote.id;
   }
+
+  requests.push(...seedDockOrders(expectedShipments, products, now));
 
   const outboundBoxes = seedOutbound(requests, shipments, boxes, staffId(pickers));
   const docRecords = seedDocRecords(

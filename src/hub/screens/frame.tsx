@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { WorkstationScreen } from "@/components/workstation/WorkstationScreen";
+import { muteBeeps } from "@/lib/beep";
 import { findShot } from "./shots";
 import { missing, play, settle } from "./play";
 import "../../index.css";
@@ -22,6 +23,10 @@ HTMLElement.prototype.focus = function (options) {
   if (parent === window || parent.document.activeElement === window.frameElement)
     focus.call(this, { ...options, preventScroll: true });
 };
+
+// Пока кадр идёт к своему шагу, он молчит; дальше нажатия в кадре звучат.
+muteBeeps(true);
+addEventListener("pointerdown", () => muteBeeps(false));
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

@@ -80,6 +80,7 @@ export interface FulfillmentRepository {
     qty: number,
     shipmentId?: string,
     boxId?: string,
+    requestId?: string,
   ) => Promise<Result<number>>;
 }
 
@@ -285,6 +286,7 @@ export function createFulfillmentRepository(
                   lineId: input.lineId,
                   discrepancy: input.discrepancy,
                   ...(input.defect ? { defect: true } : {}),
+                  ...(input.requestId ? { requestId: input.requestId } : {}),
                   // Коды ЧЗ — только серверу (`deskMarks.js`), в стор не пишутся.
                   ...(input.marks ? { marks: input.marks } : {}),
                   ...(input.unmarked ? { unmarked: input.unmarked } : {}),
@@ -304,8 +306,8 @@ export function createFulfillmentRepository(
       }
       return ok(undefined);
     },
-    crossDock: (productId, qty, shipmentId, boxId) =>
-      attempt(() => port.get().applyCrossDock(productId, qty, shipmentId, boxId)),
+    crossDock: (productId, qty, shipmentId, boxId, requestId) =>
+      attempt(() => port.get().applyCrossDock(productId, qty, shipmentId, boxId, requestId)),
   };
 }
 

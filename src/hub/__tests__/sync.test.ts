@@ -60,6 +60,15 @@ describe("отметки задач хаба", () => {
     expect(JSON.parse(fs.readFileSync(at("mac/map/marks/rkn.json"), "utf8"))).toEqual({});
   });
 
+  it("задачу можно закрыть целиком и вернуть, шаги остаются", async () => {
+    const marks = () => JSON.parse(fs.readFileSync(at("mac/map/marks/rkn.json"), "utf8"));
+    await setMark(at("mac"), { task: "rkn", step: "a", on: true });
+    expect(await setMark(at("mac"), { task: "rkn", step: "_closed", on: true })).toBe(true);
+    expect(Object.keys(marks())).toEqual(["a", "_closed"]);
+    await setMark(at("mac"), { task: "rkn", step: "_closed", on: false });
+    expect(Object.keys(marks())).toEqual(["a"]);
+  });
+
   it("неизвестный шаг и путь наружу не пишутся", async () => {
     expect(await setMark(at("mac"), { task: "rkn", step: "zzz", on: true })).toBe(false);
     expect(await setMark(at("mac"), { task: "../tasks/rkn", step: "a", on: true })).toBe(false);

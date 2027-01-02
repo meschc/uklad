@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { useEditor } from "@/lib/store";
 import { shiftMarkCode } from "@/lib/workstation";
-import { SHIFT_SCAN_EVENT } from "@/components/fulfillment/ScanField";
+import { SHIFT_SCAN_EVENT } from "@/lib/stationScan";
 import { ShiftCodes } from "../ShiftCodes";
 
 /**

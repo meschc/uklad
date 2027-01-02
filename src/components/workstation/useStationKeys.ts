@@ -7,6 +7,13 @@ import { allowedMarks, shiftState, stationKey, type StationKey } from "@/lib/wor
 const CONFIRM_MS = 3000;
 
 /**
+ * Цифра — кнопка, только если она одна. На экране без поля ввода сканер печатает
+ * код в документ, и цифры штрихкода открывали журнал, ставили перерыв и
+ * закрывали смену. Ждём столько: за это время сканер уже пришлёт следующий знак.
+ */
+const ALONE_MS = 150;
+
+/**
  * Кнопки ТСД на рабочем месте (`stationKey`). Завершение смены — двойным
  * нажатием: одна случайная кнопка в кармане не должна закрывать человеку смену.
  */
@@ -22,12 +29,21 @@ export function useStationKeys(
 
   useEffect(() => {
     if (!staffId) return;
+    let alone: number | undefined;
+    let lastAt = -Infinity;
     const onKey = (e: KeyboardEvent) => {
+      clearTimeout(alone);
+      const inRow = performance.now() - lastAt < ALONE_MS;
+      lastAt = performance.now();
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
       const inField = !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
       const action = stationKey(e.key, inField);
       if (!action) return;
+      if (/^\d$/.test(e.key)) {
+        if (!inRow) alone = window.setTimeout(() => run(action, staffId), ALONE_MS);
+        return;
+      }
       e.preventDefault();
       run(action, staffId);
     };
@@ -56,6 +72,9 @@ export function useStationKeys(
         .notify(res?.ok ? "success" : "error", res?.ok ? `ws.ev.${type}` : "ws.markRejected");
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      clearTimeout(alone);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [staffId]);
 }
