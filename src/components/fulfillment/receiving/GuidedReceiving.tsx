@@ -424,9 +424,7 @@ export function GuidedReceiving({
   return (
     <div className="flex flex-1 flex-col gap-4">
       {toteLabel && <NewToteLabel key={toteLabel} code={toteLabel} />}
-      <div className="-my-2 flex justify-end">
-        <StepMenu items={items} />
-      </div>
+      <StepMenu items={items} />
       {!unit || !hint ? (
         <GuideHero
           above={text ?? undefined}

@@ -33,6 +33,7 @@ import { clearSignal, useStationSignal, useStationTint } from "@/lib/scanSignal"
 import { useNetwork } from "@/lib/useNetwork";
 import { Button } from "@/components/ui/button";
 import { EmbeddedShell } from "@/components/fulfillment/embeddedShell";
+import { StepMenuSlot } from "./stepMenuSlot";
 import { ReceivingScreen } from "@/components/fulfillment/ReceivingScreen";
 import { PickingScreen } from "@/components/fulfillment/PickingScreen";
 import { EmptyState } from "@/components/fulfillment/ScreenShell";
@@ -95,6 +96,7 @@ export function WorkstationScreen() {
   const openDisputes = useEditor((s) => s.disputes.filter((d) => !d.resolution).length);
   const [opened, setOpened] = useState<{ panel: Panel; owner?: string }>({ panel: null });
   const [unbinding, setUnbinding] = useState(false);
+  const [menuSlot, setMenuSlot] = useState<HTMLElement | null>(null);
   // Привязанный стол открывается и без сети; отвязанный — обычный компьютер.
   useEffect(() => (device ? enableOfflineShell() : disableOfflineShell()), [device]);
 
@@ -202,6 +204,8 @@ export function WorkstationScreen() {
               </Button>
             </h1>
           )}
+          {/* Меню шага «⋯» — на полях, а не в окне, подальше от «Выйти». */}
+          <span ref={setMenuSlot} className="contents" />
           <Equipment onPrinter={() => setPanel("printer")} canOpen={!!member} />
           <PendingOps />
         </div>
@@ -316,7 +320,9 @@ export function WorkstationScreen() {
             <ShiftGate staffId={member.id}>
               <OfflineGate>
                 {!guided && <DeskTasks staffId={member.id} />}
-                <StationTask station={station} staffId={member.id} />
+                <StepMenuSlot.Provider value={menuSlot}>
+                  <StationTask station={station} staffId={member.id} />
+                </StepMenuSlot.Provider>
               </OfflineGate>
             </ShiftGate>
             <ShiftCodes staffId={member.id} />
