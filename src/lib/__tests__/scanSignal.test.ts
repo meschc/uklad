@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import { OK_MS, clearSignal, holdSignal, levelFor, signal, useStationSignal } from "../scanSignal";
+import { clearSignal, holdSignal, levelFor, signal, useStationSignal } from "../scanSignal";
 
 vi.mock("../beep", () => ({ beep: vi.fn() }));
 
@@ -29,30 +29,27 @@ describe("levelFor", () => {
   });
 });
 
-describe("подсветка держится до зелёного скана (Кирилл 27.11)", () => {
+describe("подсветка держится до удачного скана (Кирилл 27.11)", () => {
   afterEach(() => {
     act(() => clearSignal());
     vi.useRealTimers();
   });
 
-  it.each(["warn", "error"] as const)("%s сам не гаснет, гаснет зелёным сканом", (level) => {
+  it.each(["warn", "error"] as const)("%s сам не гаснет, гаснет удачным сканом", (level) => {
     vi.useFakeTimers();
     const { result } = renderHook(() => useStationSignal());
     act(() => signal(level));
     act(() => vi.advanceTimersByTime(60_000));
     expect(result.current).toBe(level);
     act(() => signal("ok"));
-    expect(result.current).toBe("ok");
-    act(() => vi.advanceTimersByTime(OK_MS));
+    // Без зелёной вспышки (Кирилл 02.01): рамка сразу обычная.
     expect(result.current).toBeNull();
   });
 
-  it("незаконченное дело остаётся жёлтым после зелёной вспышки", () => {
-    vi.useFakeTimers();
+  it("незаконченное дело остаётся жёлтым после удачного скана", () => {
     const { result } = renderHook(() => useStationSignal());
     act(() => holdSignal("warn"));
     act(() => signal("ok"));
-    act(() => vi.advanceTimersByTime(OK_MS));
     expect(result.current).toBe("warn");
   });
 });

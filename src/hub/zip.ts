@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { deflateRawSync } from "node:zlib";
 import type { Task } from "./data";
+import { CLOSED } from "./marks";
 
 /**
  * «Экспорт» — все данные проекта одним архивом (Кирилл 28.12; Node, грузит
@@ -84,7 +85,11 @@ function tasksMd(tasks: Task[], marks: ({ id: string } & Record<string, string>)
   const lines = ["# Задачи", ""];
   for (const t of [...tasks].sort((a, b) => (a.order ?? 99) - (b.order ?? 99))) {
     const done = marks.find((m) => m.id === t.id);
-    lines.push(`## ${t.title}`, "", ...(t.note ? [t.note, ""] : []));
+    lines.push(
+      `## ${t.title}${done?.[CLOSED] ? " (закрыта)" : ""}`,
+      "",
+      ...(t.note ? [t.note, ""] : []),
+    );
     for (const s of t.steps) {
       lines.push(`- [${done?.[s.id] ? "x" : " "}] **${s.title}**${s.d ? ` ${s.d}` : ""}`);
       if (s.href) lines.push(`  ${s.href}`);

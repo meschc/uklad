@@ -188,7 +188,7 @@ function Hub() {
           />
         )}
         {map && tab === "goals" && <Goals map={map} onTask={openTask} onNode={peek} />}
-        {map && tab === "tasks" && <Tasks map={map} at={node} onGo={openTask} />}
+        {map && tab === "tasks" && <Tasks map={map} at={node} onGo={openTask} onMarked={refresh} />}
         {tab === "processes" && (
           <Processes
             map={map}

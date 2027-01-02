@@ -5,9 +5,9 @@ import { cn } from "@/lib/utils";
 export type BannerTone = "idle" | "ok" | "warn" | "error";
 
 /**
- * Результат скана одной широкой полосой: зелёное — принято, жёлтое — «не
- * всё, нужен следующий шаг», красное — стоп, серое — ждём следующий скан. Читается краем глаза; текст дублирует цвет для
- * тех, кто всё же смотрит. Одна и та же полоса на всех столах.
+ * Результат скана одной широкой полосой: с галочкой — принято, жёлтое — «не
+ * всё, нужен следующий шаг», красное — стоп, серое — ждём следующий скан. Удачный скан
+ * цветом не красим (Кирилл 02.01): хватает звука, галочки и текста. Одна и та же полоса на всех столах.
  */
 export function ScanBanner({ tone, children }: { tone: BannerTone; children: ReactNode }) {
   return (
@@ -18,7 +18,7 @@ export function ScanBanner({ tone, children }: { tone: BannerTone; children: Rea
         tone === "error"
           ? "bg-destructive text-destructive-foreground"
           : tone === "ok"
-            ? "bg-success text-white"
+            ? "bg-muted text-foreground"
             : tone === "warn"
               ? "bg-warning-fill text-warning-foreground"
               : "bg-muted text-muted-foreground",

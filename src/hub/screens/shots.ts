@@ -1,11 +1,12 @@
 import { PACK } from "./pack";
 import { PICK } from "./pick";
+import { RECEIVE } from "./receiving";
 import { SHIP } from "./ship";
 import { SORT } from "./sort";
 import type { ShotGroup } from "./types";
 
 /** Все экраны столов в порядке пути товара. Новый стол — свой файл и строка здесь. */
-export const GROUPS: ShotGroup[] = [PICK, PACK, SORT, SHIP];
+export const GROUPS: ShotGroup[] = [RECEIVE, PICK, PACK, SORT, SHIP];
 
 export function findShot(group: string, shot: string) {
   const g = GROUPS.find((x) => x.id === group);

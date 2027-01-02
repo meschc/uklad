@@ -19,7 +19,7 @@ export function ScanStatusLine({ status, msg }: { status: ScanStatus; msg?: stri
       className={cn(
         "flex items-center gap-2 rounded-lg border px-3 py-2 text-xs",
         good
-          ? "border-success/40 bg-success/10 text-success"
+          ? "border-border bg-muted text-foreground"
           : status === "warn"
             ? "border-warning-fill/70 bg-warning-fill/25 text-warning-ink"
             : "border-destructive/40 bg-destructive/10 text-destructive",

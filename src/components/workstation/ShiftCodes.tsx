@@ -5,7 +5,7 @@ import { workstationRepository } from "@/lib/data";
 import { useT, type MsgKey } from "@/lib/i18n";
 import { allowedMarks, parseShiftMarkCode, shiftMarkCode, shiftState } from "@/lib/workstation";
 import { QrSvg } from "@/components/table/QrSvg";
-import { SHIFT_SCAN_EVENT } from "@/components/fulfillment/ScanField";
+import { SHIFT_SCAN_EVENT } from "@/lib/stationScan";
 import { useNow } from "./useNow";
 
 /**

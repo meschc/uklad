@@ -377,7 +377,7 @@ export const createRequestsSlice: SliceCreator<RequestsSlice> = (set, get) => ({
    * становится тарой этих заявок. Не хватает заявок на весь скан — не
    * закрывает ничего: товар едет на полку обычным путём.
    */
-  applyCrossDock: (productId, qty, shipmentId, boxId) => {
+  applyCrossDock: (productId, qty, shipmentId, boxId, requestId) => {
     const box = get().boxes.find((b) => b.id === boxId);
     if (!box || !(qty > 0)) return 0;
     // Лишнее в карантине в заявки не уходит: ждёт решения старшего.
@@ -385,7 +385,7 @@ export const createRequestsSlice: SliceCreator<RequestsSlice> = (set, get) => ({
     // Эти штуки уже за заявками — второй раз не раздаём.
     if (toteQty(box, productId) - orderedInTote(get().requests, box.id, productId) < qty) return 0;
     const before = { ...box, lines: takeOut(box.lines, productId, qty) };
-    const queue = dockQueue(get().requests, before, productId, shipmentId);
+    const queue = dockQueue(get().requests, before, productId, shipmentId, requestId);
     if (queue.reduce((n, q) => n + q.need, 0) < qty) return 0;
     const took = new Map<string, number>();
     let left = qty;

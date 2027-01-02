@@ -7,8 +7,8 @@ import { overReceived } from "@/lib/disputes";
 import { lastReceipt } from "@/lib/recvUndo";
 import { levelFor, signal } from "@/lib/scanSignal";
 import { fulfillmentRepository, type Result } from "@/lib/data";
-import { addressKey, formatAddress, parseAddress } from "@/lib/address";
-import { buildOccupancy, occupantsAt } from "@/lib/placement";
+import { formatAddress } from "@/lib/address";
+import { buildOccupancy } from "@/lib/placement";
 import { findByCode, findProduct, codeForNewProduct, toteByCode } from "@/lib/barcode";
 import type { CellAddress, Discrepancy, ExpectedShipment, ReceivingProgress } from "@/lib/types";
 import { useT, type MsgKey } from "@/lib/i18n";
@@ -23,6 +23,8 @@ import { mayDecideGoods } from "@/lib/docFlow";
 import { DiscrepancyAlert } from "./DiscrepancyAlert";
 import { BoxStep } from "./receiving/BoxStep";
 import { CargoStep } from "./receiving/CargoStep";
+import { checkPlace } from "./receiving/checkPlace";
+import { GuidedReceiving } from "./receiving/GuidedReceiving";
 import { SealedList } from "./receiving/SealedList";
 import { PalletStep } from "./receiving/PalletStep";
 import { PlaceStep } from "./receiving/PlaceStep";
@@ -86,7 +88,9 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
   // Открытые тара и паллета держатся по id, а объекты берутся из стора: снимок
   // устаревал сразу после первой же записи товара, и плашка показывала «позиций
   // 0» у уже наполненной тары.
-  const { step, shipmentId, staffId, boxId, palletId, received } = useEditor((s) => s.receiving);
+  const { step, shipmentId, staffId, boxId, palletId, received, manual } = useEditor(
+    (s) => s.receiving,
+  );
   const setReceiving = useEditor((s) => s.setReceiving);
   const addReceived = useEditor((s) => s.addReceived);
   const receivingEvents = useEditor((s) => s.receivingEvents);
@@ -426,24 +430,13 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
   // --- закрытие тары: место -----------------------------------------------
 
   const onScanPlace = (raw: string) => {
-    const addr = parseAddress(warehouse, raw);
-    if (!addr) {
-      fail("recv.place.unknown");
+    const spot = checkPlace(warehouse, occupancy, products, box, raw);
+    if ("problem" in spot) {
+      if (spot.problem === "unknown") fail("recv.place.unknown");
+      else fail("recv.place.busy", { name: spot.name ?? t("recv.place.someone") });
       return;
     }
-    // Конфликт «занято другим» — тот же единый паттерн, что в редакторе:
-    // не запрещаем, а показываем, кто там уже лежит.
-    const inBox = new Set((box?.lines ?? []).map((l) => l.productId));
-    const others = occupantsAt(occupancy, addr).filter((id) => !inBox.has(id));
-    // Та же коробка на том же месте — не конфликт, а продолжение укладки.
-    // Сравниваем по ключу ячейки, а не по строке адреса: у строки бывает null.
-    const sameBox = !!box?.address && addressKey(box.address) === addressKey(addr);
-    if (others.length && !sameBox) {
-      const who = products.find((p) => p.id === others[0]);
-      fail("recv.place.busy", { name: who?.name ?? t("recv.place.someone") });
-      return;
-    }
-    void commit(addr);
+    void commit(spot.addr);
   };
 
   /**
@@ -471,11 +464,13 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
    * выбор поставки, не закрыв её на сервере, значило бы соврать — он ушёл бы
    * уверенный, что приёмка сдана.
    */
+  const finishShipment = async (id: string) => {
+    const res = await fulfillmentRepository.closeShipment(id);
+    if (res.ok) go({ shipmentId: null, step: "shipment" });
+    return res;
+  };
   const onCloseShipment = async () => {
-    if (!shipment) return;
-    const res = await run(() => fulfillmentRepository.closeShipment(shipment.id));
-    if (!res.ok) return;
-    go({ shipmentId: null, step: "shipment" });
+    if (shipment) await run(() => finishShipment(shipment.id));
   };
 
   /** 5.7 — следующий товар той же поставки, без лишнего клика. */
@@ -502,6 +497,21 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
   // --- рендер ----------------------------------------------------------------
 
   const shipmentDone = shipment && shipment.lines.every((l) => l.receivedQty >= l.expectedQty);
+
+  // За столом по бейджу приёмку поставки ведёт подсказка: скан товара → в какую
+  // тару. Прежний порядок шагов остаётся для приёма количеством и без поставки.
+  if (badgeStaffId && shipment && step !== "shipment" && !manual) {
+    return (
+      <GuidedReceiving
+        key={shipment.id}
+        staffId={badgeStaffId}
+        shipment={shipment}
+        onManual={() => go({ manual: true, boxId: null, step: "box" })}
+        onChangeShipment={backToShipment}
+        onFinish={() => finishShipment(shipment.id)}
+      />
+    );
+  }
 
   return (
     <ScreenShell
@@ -566,7 +576,7 @@ export function ReceivingScreen({ staffId: badgeStaffId }: { staffId?: string } 
           ) : (
             <ShipmentPicker
               canCreate={canCreateShipment}
-              onPick={(id) => go({ shipmentId: id, received: 0, step: "pallet" })}
+              onPick={(id) => go({ shipmentId: id, received: 0, step: "pallet", manual: false })}
               onFreeform={() => go({ shipmentId: null, received: 0, step: "pallet" })}
             />
           )}
