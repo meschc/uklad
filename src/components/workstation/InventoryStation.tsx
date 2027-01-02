@@ -4,6 +4,7 @@ import { useEditor } from "@/lib/store";
 import { workstationRepository } from "@/lib/data";
 import { useCommand } from "@/lib/useCommand";
 import { addressKey, formatAddress, parseAddress } from "@/lib/address";
+import { findByCode } from "@/lib/barcode";
 import { cellTaken, countCoverage, staleBoxes, type CountLine } from "@/lib/inventory";
 import type { Box, CellAddress } from "@/lib/types";
 import { useT } from "@/lib/i18n";
@@ -79,11 +80,11 @@ export function InventoryStation() {
   };
 
   const scanBox = (raw: string) => {
-    const code = raw.trim().toUpperCase();
     setTaken(false);
     // Ярлык ячейки: считаем тару, которая в ней стоит; если её несколько —
     // сотрудник выбирает, какую открыл.
-    const addr = code.startsWith("UK-") ? null : parseAddress(warehouse, raw);
+    const found = findByCode(boxes, raw);
+    const addr = found ? null : parseAddress(warehouse, raw);
     if (addr) {
       const key = addressKey(addr);
       const here = boxes.filter((b) => b.address && !b.sealed && addressKey(b.address) === key);
@@ -106,7 +107,6 @@ export function InventoryStation() {
       setChoice(here);
       return;
     }
-    const found = boxes.find((b) => b.barcode.toUpperCase() === code);
     // Считают то, что стоит на полке: у тары без места и невскрытого места
     // учёта нет, пересчитывать нечего.
     if (!found || !found.address || found.sealed) {
@@ -117,8 +117,7 @@ export function InventoryStation() {
   };
 
   const scanTote = (raw: string) => {
-    const code = raw.trim().toUpperCase();
-    const found = boxes.find((b) => b.barcode.toUpperCase() === code);
+    const found = findByCode(boxes, raw);
     if (!found) {
       setStatus("error");
       return;

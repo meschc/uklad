@@ -5,14 +5,14 @@ import { buildTareRows, tareContents } from "@/lib/tareRegistry";
 const addr = { floorId: "f1", moduleId: "m1", shelfIndex: 0, cellIndex: 0 };
 const box = (id: string, n: number, patch: Partial<Box> = {}): Box => ({
   id,
-  barcode: `UK-BOX-${n}`,
+  barcode: `T-${n}`,
   createdAt: 1,
   lines: [],
   ...patch,
 });
 const pallet = (id: string, n: number, patch: Partial<Pallet> = {}): Pallet => ({
   id,
-  barcode: `UK-PLT-${n}`,
+  barcode: `P-${n}`,
   createdAt: 1,
   boxIds: [],
   ...patch,
@@ -21,7 +21,7 @@ const pallet = (id: string, n: number, patch: Partial<Pallet> = {}): Pallet => (
 describe("реестр тары", () => {
   it("номер, выданный без печати, остаётся в реестре «не напечатан»", () => {
     const [r] = buildTareRows([box("b1", 7)], []);
-    expect(r).toMatchObject({ code: "UK-BOX-7", n: 7, state: "unprinted", units: 0 });
+    expect(r).toMatchObject({ code: "T-7", n: 7, state: "unprinted", units: 0 });
   });
 
   it("состояния коробки: пустая, с товаром, на паллете, не вскрыта", () => {

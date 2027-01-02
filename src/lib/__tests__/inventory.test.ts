@@ -18,7 +18,7 @@ const DAY = 24 * 3600 * 1000;
 const NOW = 100 * DAY;
 const box = (over: Partial<Box> = {}): Box => ({
   id: "b1",
-  barcode: "UK-BOX-1",
+  barcode: "T-1",
   createdAt: 1,
   address: ADDR,
   lines: [{ productId: "p1", qty: 10 }],
@@ -197,7 +197,7 @@ describe("pickableBoxes — куда вести сборщика", () => {
 
 describe("planCellCount — ячейка без тары на учёте", () => {
   const FREE: CellAddress = { ...ADDR, cellIndex: 1 };
-  const tote = box({ id: "t1", barcode: "UK-BOX-9", address: undefined, lines: [] });
+  const tote = box({ id: "t1", barcode: "T-9", address: undefined, lines: [] });
   const at = (boxes: Box[], extra: Partial<CellPlace> = {}): CellPlace => ({
     boxes,
     pallets: [],
@@ -252,7 +252,7 @@ describe("planCellCount — ячейка без тары на учёте", () =>
 
   it("паллета в ячейке — не пустая; короб с паллеты — не свободный", () => {
     const found = [{ productId: "p1", qty: 1 }];
-    const pallet: Pallet = { id: "pl1", barcode: "UK-PLT-1", createdAt: 0, boxIds: [] };
+    const pallet: Pallet = { id: "pl1", barcode: "P-1", createdAt: 0, boxIds: [] };
     expect(
       planCellCount(at([tote], { pallets: [{ ...pallet, address: FREE }] }), known, cellInput([])),
     ).toEqual({

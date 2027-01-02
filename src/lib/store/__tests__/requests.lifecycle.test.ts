@@ -390,12 +390,10 @@ describe("shipRequests", () => {
     });
 
     // Act
-    store
-      .getState()
-      .shipRequests(["r1"], { vehicle: "А123ВС", units: ["UK-PLT-000001", "UK-BOX-000002"] });
+    store.getState().shipRequests(["r1"], { vehicle: "А123ВС", units: ["P-1", "T-2"] });
 
     // Assert
-    expect(store.getState().shipments[0].units).toEqual(["UK-PLT-000001", "UK-BOX-000002"]);
+    expect(store.getState().shipments[0].units).toEqual(["P-1", "T-2"]);
   });
 
   it("без погрузки по кодам поле units не появляется", () => {

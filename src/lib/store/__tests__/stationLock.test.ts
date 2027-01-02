@@ -20,8 +20,8 @@ describe("Остановка стола", () => {
   });
 
   test("выход со стола остановку не снимает", async () => {
-    await workstationRepository.lockStation("ship", "UK-PLT-1");
+    await workstationRepository.lockStation("ship", "P-1");
     useEditor.getState().stationLogout();
-    expect(useEditor.getState().stationLock?.code).toBe("UK-PLT-1");
+    expect(useEditor.getState().stationLock?.code).toBe("P-1");
   });
 });

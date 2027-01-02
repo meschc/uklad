@@ -6,7 +6,7 @@ import { deskWithBoss } from "./setup.mjs";
 
 export async function run({ fresh, check }) {
   const extra = (n) => ({
-    boxes: [{ id: `ts-${n}`, barcode: `UK-BOX-5${n}`, lines: [{ productId: "pr1", qty: 2 }] }],
+    boxes: [{ id: `ts-${n}`, barcode: `T-5${n}`, lines: [{ productId: "pr1", qty: 2 }] }],
     requests: [
       { id: `rs-${n}`, productId: "pr1", qty: 2, status: "done", toteId: `ts-${n}`, note: "Тула" },
     ],

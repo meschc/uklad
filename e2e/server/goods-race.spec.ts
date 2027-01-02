@@ -82,8 +82,8 @@ test("правка руководителя во время сборки тов�
   await scan(desk, world.goods.badge);
   await desk.getByRole("button", { name: "Начать смену" }).last().click();
   await startNext(desk);
-  await scan(desk, "UK-BOX-000002");
-  await scan(desk, "UK-BOX-000001");
+  await scan(desk, "T-2");
+  await scan(desk, "T-1");
 
   // Руководитель открыл кабинет до первого скана.
   await signIn(boss);
@@ -91,7 +91,7 @@ test("правка руководителя во время сборки тов�
   await boss.getByRole("button", { name: /^Подтверждения/ }).click();
   await boss.getByRole("button", { name: /^Переложить/ }).click();
   await boss.locator("form").getByRole("combobox").click();
-  await boss.getByRole("option", { name: "UK-BOX-000003" }).click();
+  await boss.getByRole("option", { name: "T-3" }).click();
   await boss.locator("form button[type=submit]").click();
 
   // Запись уйдёт через несколько секунд, стол успевает раньше.
@@ -109,7 +109,7 @@ test("правка руководителя во время сборки тов�
   await scan(desk, "4600000000059");
   await scan(desk, "4600000000059");
   await startNext(desk);
-  await scan(desk, "UK-BOX-000001");
+  await scan(desk, "T-1");
   await expect.poll(async () => stock(await cabinet(boss))["g-tote"]).toBe(3);
   await cancelOrder(boss);
   await scan(desk, "4600000000059");
@@ -133,7 +133,7 @@ async function spoil(page: Page, times: number) {
     const body = route.request().postDataJSON();
     const side = { w: "g-wh", d: "boxes" };
     const lines = [{ productId: "g1", qty: 5 }];
-    const data = { id: "g-side", barcode: "UK-BOX-000003", createdAt: 1, lines };
+    const data = { id: "g-side", barcode: "T-3", createdAt: 1, lines };
     body.slots.push(side);
     body.upsert.push({ ...side, ref: "g-side", pos: 2, data });
     return route.continue({ postData: JSON.stringify(body) });

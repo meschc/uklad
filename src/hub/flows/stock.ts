@@ -444,7 +444,7 @@ export const parts: Process = {
       icon: Hand,
       title: "Тара",
       sub: "В чём лежит",
-      who: "Ярлык UK-BOX",
+      who: "Ярлык T-12",
       code: ["src/lib/types/fulfillment.ts#Box", "src/lib/types/fulfillment.ts#Pallet"],
       rows: [
         ["Бывает", "Короб, короб на паллете"],

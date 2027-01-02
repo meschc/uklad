@@ -24,9 +24,9 @@ const data = () => ({
     { id: "p9", partnerId: "s2" },
   ],
   boxes: [
-    { id: "b1", barcode: "UK-BOX-1", address: CELL, lines: [{ productId: "p1", qty: 2 }] },
-    { id: "t1", barcode: "UK-BOX-7", lines: [] },
-    { id: "t9", barcode: "UK-BOX-9", lines: [{ productId: "p9", qty: 1 }] },
+    { id: "b1", barcode: "T-1", address: CELL, lines: [{ productId: "p1", qty: 2 }] },
+    { id: "t1", barcode: "T-7", lines: [] },
+    { id: "t9", barcode: "T-9", lines: [{ productId: "p9", qty: 1 }] },
   ],
   placements: {},
   requests: [{ id: "r1", productId: "p1", qty: 2, status: "new", note: "Тула" }],
@@ -60,7 +60,7 @@ test("штука с полки в тару: полка −1, тара +1, зая
       at: AT,
       station: "picking",
       productId: "p1",
-      code: "UK-BOX-7",
+      code: "T-7",
       requestId: "r1",
       cell: CELL,
       boxId: "b1",
@@ -81,7 +81,7 @@ test("сверх заявки, с пустого места и в другую �
   empty.boxes[0].lines = [];
   assert.equal(applyPickUnit(empty, unit(), "stf-ivan").flag, "stock");
   const started = applyPickUnit(data(), unit(), "stf-ivan").data;
-  started.boxes.push({ id: "t2", barcode: "UK-BOX-8", lines: [] });
+  started.boxes.push({ id: "t2", barcode: "T-8", lines: [] });
   assert.equal(
     applyPickUnit(started, unit({ eventId: "ev-2", toteId: "t2" }), "stf-ivan").flag,
     "tote",

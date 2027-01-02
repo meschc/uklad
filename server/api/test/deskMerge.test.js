@@ -17,9 +17,9 @@ const data = () => ({
     { id: "p2", partnerId: "s1" },
   ],
   boxes: [
-    { id: "t1", barcode: "UK-BOX-1", lines: [{ productId: "p1", qty: 1 }] },
-    { id: "t2", barcode: "UK-BOX-2", lines: [{ productId: "p2", qty: 2 }] },
-    { id: "b1", barcode: "UK-BOX-7", address: { moduleId: "m1" }, lines: [] },
+    { id: "t1", barcode: "T-1", lines: [{ productId: "p1", qty: 1 }] },
+    { id: "t2", barcode: "T-2", lines: [{ productId: "p2", qty: 2 }] },
+    { id: "b1", barcode: "T-7", address: { moduleId: "m1" }, lines: [] },
   ],
   outboundBoxes: [],
   requests: [

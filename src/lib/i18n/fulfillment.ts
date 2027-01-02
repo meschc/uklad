@@ -472,7 +472,7 @@ export const ru = {
   "pick.noStock": "На складе этого товара сейчас нет",
   "pick.tote.label": "Отсканируйте тару",
   "pick.tote.hint":
-    "Пустой короб с ярлыком UK-BOX: в него ляжет собранное, и с ним вы пойдёте к столу упаковки.",
+    "Пустая тара с номером вида T-12: в неё ляжет собранное, и с ней вы пойдёте к столу упаковки.",
   "pick.tote.unknown": "Такой тары нет. Наклейки тары печатаются на экране «Наклейки».",
   "pick.tote.placed": "Этот короб стоит на месте хранения — возьмите пустую тару",
   "pick.tote.sealed": "Это невскрытое место с приёмки, а не тара",
@@ -1024,7 +1024,7 @@ export const en: Record<keyof typeof ru, string> = {
   "pick.noStock": "This product is not in stock right now",
   "pick.tote.label": "Scan a tote",
   "pick.tote.hint":
-    "An empty box with a UK-BOX label: the picked items go into it, and you take it to the packing desk.",
+    "An empty tote numbered like T-12: the picked items go into it, and you take it to the packing desk.",
   "pick.tote.unknown": "No such tote. Tote labels are printed on the Labels screen.",
   "pick.tote.placed": "This box sits in a storage location — take an empty tote",
   "pick.tote.sealed": "This is an unopened receiving unit, not a tote",

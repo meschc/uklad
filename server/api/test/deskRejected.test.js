@@ -18,8 +18,8 @@ const CELL = { floorId: "f1", moduleId: "m1", shelfIndex: 0, cellIndex: 0 };
 const data = (status = "cancelled") => ({
   products: [{ id: "p1", partnerId: "s1" }],
   boxes: [
-    { id: "b1", barcode: "UK-BOX-1", address: CELL, lines: [{ productId: "p1", qty: 2 }] },
-    { id: "t1", barcode: "UK-BOX-7", lines: [] },
+    { id: "b1", barcode: "T-1", address: CELL, lines: [{ productId: "p1", qty: 2 }] },
+    { id: "t1", barcode: "T-7", lines: [] },
   ],
   placements: {},
   requests: [

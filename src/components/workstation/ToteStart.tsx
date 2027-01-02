@@ -84,7 +84,7 @@ export function ToteStart() {
       {!source ? (
         <ScanField
           label={t("ws.tote.step1")}
-          placeholder="UK-BOX-…"
+          placeholder="T-…"
           status={status}
           hint={hint ?? undefined}
           actionLabel={t("ws.act.open")}

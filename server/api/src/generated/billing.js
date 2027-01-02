@@ -256,9 +256,28 @@ for (let i = 0; i < RU.length; i++) {
 }
 
 // src/lib/barcode.ts
-var PALLET_PREFIX = "UK-PLT-";
+var BOX_PREFIX = "T-";
+var PALLET_PREFIX = "P-";
+var TARE_LETTER = {
+  T: BOX_PREFIX,
+  Т: BOX_PREFIX,
+  Е: BOX_PREFIX,
+  N: BOX_PREFIX,
+  P: PALLET_PREFIX,
+  Р: PALLET_PREFIX,
+  П: PALLET_PREFIX,
+  З: PALLET_PREFIX,
+  H: PALLET_PREFIX,
+  G: PALLET_PREFIX
+};
+function tareCode(raw) {
+  const m = /^([A-ZА-Я])-0*([1-9]\d*)$/.exec(normalizeCode(raw));
+  const prefix = m && TARE_LETTER[m[1]];
+  return prefix ? prefix + m[2] : null;
+}
+var isPalletCode = (raw) => !!tareCode(raw)?.startsWith(PALLET_PREFIX);
 function normalizeCode(raw) {
-  return raw.trim().toUpperCase().replace(/\s+/g, "").replace(/^УК-/, "UK-").replace(/^УK-/, "UK-").replace(/^YK-/, "UK-").replace(/^(UK-(?:BOX|PLT)-)0+(?=\d)/, "$1");
+  return raw.trim().toUpperCase().replace(/\s+/g, "").replace(/^УК-/, "UK-").replace(/^УK-/, "UK-").replace(/^YK-/, "UK-");
 }
 
 // src/lib/servicePrices.ts
@@ -565,7 +584,7 @@ function shipmentPlaces(s, f, partnerOf, requestById) {
   for (const code of codes) {
     const id = `place:${s.id}:${code}`;
     const pallet = palletByCode.get(code);
-    if (pallet || code.startsWith(PALLET_PREFIX)) {
+    if (pallet || isPalletCode(code)) {
       const lines = (pallet?.boxIds ?? []).flatMap((b) => boxById.get(b)?.lines ?? []);
       out.push({ ...base, id, kind: "ship_pallet", qty: 1, partnerId: sellerOfLines(lines) });
       continue;

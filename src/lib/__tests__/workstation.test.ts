@@ -28,7 +28,7 @@ describe("бейдж и вход", () => {
   it("код бейджа разбирается обратно в id, чужие коды — нет", () => {
     expect(parseBadge(badgeCode("staff_42"))).toBe("staff_42");
     expect(parseBadge("uk-stf-staff_42")).toBe("staff_42");
-    expect(parseBadge("UK-BOX-0001")).toBeNull();
+    expect(parseBadge("T-1")).toBeNull();
     expect(parseBadge("UK-STF-")).toBeNull();
   });
 
@@ -148,7 +148,7 @@ describe("коды смены и пики", () => {
     const { shiftMarkCode, parseShiftMarkCode } = await import("../workstation");
     expect(parseShiftMarkCode(shiftMarkCode("break_start"))).toBe("break_start");
     expect(parseShiftMarkCode("UK-SHIFT-PACK_SCAN")).toBeNull();
-    expect(parseShiftMarkCode("UK-BOX-1")).toBeNull();
+    expect(parseShiftMarkCode("T-1")).toBeNull();
   });
 
   it("пик — упакованная штука с товаром и снятие в тару", async () => {

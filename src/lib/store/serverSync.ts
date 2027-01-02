@@ -327,7 +327,7 @@ export function blankCabinet(current: Persisted, email: string): Persisted {
     payAdjustments: [],
     stationSession: null,
     packSession: null,
-    // Номера тары и паллет — с начала: счётчик демо (UK-BOX-741) в новой
+    // Номера тары и паллет — с начала: счётчик демо (T-741) в новой
     // компании читался как чужая тара (прогон FBS 04.12, п. 18).
     boxSeq: 0,
     palletSeq: 0,

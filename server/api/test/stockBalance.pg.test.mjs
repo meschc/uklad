@@ -12,8 +12,8 @@ const line = (qty) => [{ productId: "pr1", qty }];
 test("запись кабинета: товар не стереть и не нарисовать", { skip: SKIP }, async () => {
   const { a } = await company("bal-a@sklad.ru", "10.0.6.1");
   const boxes = [
-    { id: "b1", barcode: "UK-BOX-1", lines: line(7) },
-    { id: "b2", barcode: "UK-BOX-2", lines: [] },
+    { id: "b1", barcode: "T-1", lines: line(7) },
+    { id: "b2", barcode: "T-2", lines: [] },
   ];
   const data = stocked({ ...cabinetData(), boxes });
   const full = (version, d) =>
@@ -106,7 +106,7 @@ test(
     const { a } = await company("bal-b@sklad.ru", "10.0.6.2");
     const data = stocked({
       ...cabinetData(),
-      boxes: [{ id: "b1", barcode: "UK-BOX-1", lines: line(2) }],
+      boxes: [{ id: "b1", barcode: "T-1", lines: line(2) }],
       outboundBoxes: [{ id: "o1", code: "UK-OUT-1", lines: line(3), requestIds: [] }],
     });
     const full = (version, d) =>

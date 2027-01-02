@@ -21,8 +21,8 @@ test(
     const { a, ivan } = await company("ops-unv@sklad.ru", "10.0.5.77");
     const cell = { floorId: "f1", moduleId: "m1", shelfIndex: 0, cellIndex: 0 };
     const boxes = [
-      { id: "b1", barcode: "UK-BOX-1", address: cell, lines: [{ productId: "pr1", qty: 9 }] },
-      { id: "t1", barcode: "UK-BOX-2", lines: [] },
+      { id: "b1", barcode: "T-1", address: cell, lines: [{ productId: "pr1", qty: 9 }] },
+      { id: "t1", barcode: "T-2", lines: [] },
     ];
     const data = {
       ...cabinetData(),

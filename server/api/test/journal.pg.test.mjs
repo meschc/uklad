@@ -163,12 +163,12 @@ const data = () => ({
   subscription: { plan: "start" },
   warehouse: { ...whA, partners: partners() },
   devices: [{ id: "dev-a", name: "Стол А", station: "pack", createdAt: 1 }],
-  boxes: [{ id: "t-a", barcode: "UK-BOX-1", lines: [{ productId: "pr1", qty: 3 }] }],
+  boxes: [{ id: "t-a", barcode: "T-1", lines: [{ productId: "pr1", qty: 3 }] }],
   requests: [{ id: "r-a", productId: "pr1", qty: 2, status: "done", toteId: "t-a", note: "Тула" }],
   outboundBoxes: [],
   otherWarehouses: [{ ...whB, partners: partners() }],
   warehouseData: {
-    wh_b: { devices: [], boxes: [{ id: "t-b", barcode: "UK-BOX-9", lines: [] }] },
+    wh_b: { devices: [], boxes: [{ id: "t-b", barcode: "T-9", lines: [] }] },
   },
 });
 

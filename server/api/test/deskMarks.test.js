@@ -28,7 +28,7 @@ const data = () => ({
     { id: "p1", barcode: EAN, marked: true },
     { id: "p2", barcode: "4607654321015" },
   ],
-  boxes: [{ id: "b1", barcode: "UK-BOX-1", lines: [] }],
+  boxes: [{ id: "b1", barcode: "T-1", lines: [] }],
   expectedShipments: [],
   receivingEvents: [],
   requests: [],
@@ -55,7 +55,7 @@ test("код ЧЗ: GTIN, серийник, криптохвост; без хво
     `010${EAN}21ABCDEFGHIJKL1${GS}91EE07`, // без криптохвоста
     `010460123456789021ABCDEFGHIJKL1${GS}92${"A".repeat(44)}`, // контрольная цифра
     `010${EAN}21ABCDEFGHIJKL1`, // только код идентификации
-    "UK-BOX-1",
+    "T-1",
     mark("A".repeat(21)), // серийник длиннее 20
     `010${EAN}21АБВ${GS}92xx`, // не ASCII
     null,
@@ -111,7 +111,7 @@ test("нет кода: спорное «Нет кода ЧЗ» старшему,
       id: "nom-rv-1",
       kind: "no_mark",
       boxId: "b1",
-      toteCode: "UK-BOX-1",
+      toteCode: "T-1",
       productId: "p1",
       qty: 1,
       raisedBy: "stf-ivan",

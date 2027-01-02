@@ -11,7 +11,7 @@ import { PlaceStep } from "../receiving/PlaceStep";
  */
 const t = ((key: MsgKey, vars?: Record<string, string | number>) =>
   translate("ru", key, vars)) as TFunc;
-const box = { id: "b1", barcode: "UK-BOX-1", createdAt: 1, lines: [] };
+const box = { id: "b1", barcode: "T-1", createdAt: 1, lines: [] };
 const heat = translate("ru", "heat.open");
 
 describe("шаг размещения", () => {

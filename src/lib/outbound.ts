@@ -1,4 +1,4 @@
-import { isLoadUnit, normalizeCode } from "./barcode";
+import { isLoadUnit, normalizeCode, tareCode } from "./barcode";
 import { requestTarget } from "./destination";
 import type { FulfillmentRequest, OutboundBox, Product } from "./types";
 
@@ -184,7 +184,7 @@ export function classifyLoadScan(
   raw: string,
   cancelled: ReadonlySet<string> = new Set(),
 ): LoadScan {
-  const code = normalizeCode(raw);
+  const code = tareCode(raw) ?? normalizeCode(raw);
   if (!isLoadUnit(code)) return { kind: "not_unit", code };
   if (loaded.includes(code)) return { kind: "dup", code };
   const box = openOutbound(list, code);

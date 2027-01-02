@@ -78,7 +78,7 @@ export function makeWarehouse(floors: Floor[], over: Partial<Warehouse> = {}): W
 export function makeBox(over: Partial<Box> = {}): Box {
   return {
     id: nextId("box"),
-    barcode: "UK-BOX-000001",
+    barcode: "T-1",
     createdAt: 0,
     lines: [],
     ...over,

@@ -1,5 +1,5 @@
 import { liveReceipts } from "./recvUndo";
-import { normalizeCode, PALLET_PREFIX } from "./barcode";
+import { isPalletCode, normalizeCode } from "./barcode";
 import { enabledAt, loggedUnitAt, priceAt, priceMoment } from "./servicePrices";
 import type {
   Box,
@@ -519,7 +519,7 @@ function shipmentPlaces(
   for (const code of codes) {
     const id = `place:${s.id}:${code}`;
     const pallet = palletByCode.get(code);
-    if (pallet || code.startsWith(PALLET_PREFIX)) {
+    if (pallet || isPalletCode(code)) {
       const lines = (pallet?.boxIds ?? []).flatMap((b) => boxById.get(b)?.lines ?? []);
       out.push({ ...base, id, kind: "ship_pallet", qty: 1, partnerId: sellerOfLines(lines) });
       continue;

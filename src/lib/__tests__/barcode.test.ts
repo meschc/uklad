@@ -11,6 +11,7 @@ import {
   normalizeCode,
   parseHonestSignMock,
   parseVehicle,
+  tareCode,
   toteByCode,
   vehicleCode,
 } from "../barcode";
@@ -31,30 +32,30 @@ const product = (barcode: string, sku: string) => ({ id: barcode + sku, barcode,
 describe("findByCode", () => {
   it("находит тару, набранную грязно: пробелы и нижний регистр", () => {
     // Arrange
-    const boxes = [box("UK-BOX-000001"), box("UK-BOX-000012")];
+    const boxes = [box("T-1"), box("T-12")];
 
     // Act
-    const found = findByCode(boxes, "  uk-box-000012 ");
+    const found = findByCode(boxes, "  t-000012 ");
 
     // Assert
-    expect(found?.barcode).toBe("UK-BOX-000012");
+    expect(found?.barcode).toBe("T-12");
   });
 
   it("находит паллету, набранную в русской раскладке", () => {
-    // Arrange: «УК» с клавиатуры выглядит как «UK», но это другие буквы.
-    const pallets = [box("UK-PLT-000003")];
+    // Arrange: на наклейке латинская P, с клавиатуры набрали русскую П.
+    const pallets = [box("P-3")];
 
     // Act
-    const found = findByCode(pallets, "УК-PLT-000003");
+    const found = findByCode(pallets, "П-003");
 
     // Assert
-    expect(found?.barcode).toBe("UK-PLT-000003");
+    expect(found?.barcode).toBe("P-3");
   });
 
   it("не находит ничего по пустому коду", () => {
     // Arrange: у объекта без ярлыка штрихкод тоже пустой — совпадение «ничего с
     // ничем» вернуло бы первый попавшийся объект.
-    const boxes = [box(""), box("UK-BOX-000001")];
+    const boxes = [box(""), box("T-1")];
 
     // Act
     const found = findByCode(boxes, "   ");
@@ -133,9 +134,9 @@ describe("normalizeCode", () => {
   it("чинит кириллические варианты префикса", () => {
     // Arrange · Act · Assert: «УК», «УK» и «YK» — три способа промахнуться
     // мимо латинского «UK», и все три встречаются при ручном вводе.
-    expect(normalizeCode("ук-box-1")).toBe("UK-BOX-1");
-    expect(normalizeCode("УK-BOX-1")).toBe("UK-BOX-1");
-    expect(normalizeCode("yk-box-1")).toBe("UK-BOX-1");
+    expect(normalizeCode("ук-out-1")).toBe("UK-OUT-1");
+    expect(normalizeCode("УK-OUT-1")).toBe("UK-OUT-1");
+    expect(normalizeCode("yk-out-1")).toBe("UK-OUT-1");
   });
 });
 
@@ -162,8 +163,11 @@ describe("parseVehicle", () => {
   });
 
   it("не принимает код тары и товара за машину", () => {
-    expect(parseVehicle("UK-BOX-000012")).toBeNull();
-    expect(parseVehicle("UK-PLT-000004")).toBeNull();
+    expect(parseVehicle("T-12")).toBeNull();
+    // Короткий номер тары похож на номер машины: буква и цифры.
+    expect(parseVehicle("T-1234")).toBeNull();
+    expect(parseVehicle("Р-1234")).toBeNull();
+    expect(parseVehicle("P-4")).toBeNull();
     expect(parseVehicle("4601234567890")).toBeNull();
   });
 
@@ -175,8 +179,8 @@ describe("parseVehicle", () => {
 
 describe("isLoadUnit", () => {
   it("паллета, короб и короб отгрузки грузятся", () => {
-    expect(isLoadUnit("uk-plt-000004")).toBe(true);
-    expect(isLoadUnit(" UK-BOX-000012 ")).toBe(true);
+    expect(isLoadUnit("p-000004")).toBe(true);
+    expect(isLoadUnit(" T-12 ")).toBe(true);
     expect(isLoadUnit("UK-OUT-000003")).toBe(true);
   });
 
@@ -186,29 +190,44 @@ describe("isLoadUnit", () => {
   });
 });
 
+describe("tareCode", () => {
+  it("читает номер, набранный по-русски и через перевод раскладки", () => {
+    // «Т-12» в поле скана приходит как «N-12», «П-12» — как «G-12», «Р-12» — «H-12».
+    for (const raw of ["T-12", "т-12", "N-12", " t-0012 "]) expect(tareCode(raw)).toBe("T-12");
+    for (const raw of ["P-5", "П-5", "Р-5", "G-5", "H-5"]) expect(tareCode(raw)).toBe("P-5");
+  });
+  it("артикулы, адреса и прежние номера — не номер тары", () => {
+    for (const raw of ["TS-001", "T-12-BLK", "T-0", "1-2-3", "UK-P-7KQ2ZD12", "UK-BOX-12", "A-12"])
+      expect(tareCode(raw)).toBeNull();
+  });
+  it("артикулы, похожие на номер тары, не склеиваются", () => {
+    expect(normalizeCode("T-001")).not.toBe(normalizeCode("T-1"));
+  });
+});
+
 describe("номер тары без нулей слева", () => {
-  it("пишется короче: UK-BOX-123", () => {
-    expect(generateBoxBarcode(123)).toBe("UK-BOX-123");
-    expect(generatePalletBarcode(1)).toBe("UK-PLT-1");
+  it("пишется короче: T-123", () => {
+    expect(generateBoxBarcode(123)).toBe("T-123");
+    expect(generatePalletBarcode(1)).toBe("P-1");
   });
 
-  it("старый ярлык с нулями находит новый номер и наоборот", () => {
-    expect(findByCode([box("UK-BOX-000012")], "UK-BOX-12")?.barcode).toBe("UK-BOX-000012");
-    expect(findByCode([box("UK-BOX-12")], "uk-box-000012")?.barcode).toBe("UK-BOX-12");
+  it("набранный с нулями номер находит тару", () => {
+    expect(findByCode([box("T-12")], "T-12")?.barcode).toBe("T-12");
+    expect(findByCode([box("T-12")], "t-000012")?.barcode).toBe("T-12");
   });
 
   it("не путает 12 и 120", () => {
-    expect(findByCode([box("UK-BOX-120")], "UK-BOX-12")).toBeUndefined();
+    expect(findByCode([box("T-120")], "T-12")).toBeUndefined();
   });
 });
 
 // Обход столов 15.11: скан другой тары на приёмке предлагал завести товар.
 describe("toteByCode", () => {
-  const boxes = [{ barcode: "UK-BOX-000029" }];
-  const pallets = [{ barcode: "UK-PLT-000004" }];
+  const boxes = [{ barcode: "T-29" }];
+  const pallets = [{ barcode: "P-4" }];
   it("код тары и паллеты узнаётся, регистр не важен", () => {
-    expect(toteByCode(boxes, pallets, "uk-box-000029")).toBe(boxes[0]);
-    expect(toteByCode(boxes, pallets, "UK-PLT-000004")).toBe(pallets[0]);
+    expect(toteByCode(boxes, pallets, "t-000029")).toBe(boxes[0]);
+    expect(toteByCode(boxes, pallets, "P-4")).toBe(pallets[0]);
   });
   it("код товара — не тара", () => {
     expect(toteByCode(boxes, pallets, "4600000000017")).toBeNull();

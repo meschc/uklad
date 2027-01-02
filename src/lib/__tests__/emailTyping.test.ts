@@ -34,7 +34,7 @@ describe("подсказки домена", () => {
 
 describe("fixKeyboardLayout", () => {
   it("переводит код, отсканированный в русской раскладке", () => {
-    expect(fixKeyboardLayout("ГЛ-ИЩЧ-12")).toBe("UK-BOX-12");
+    expect(fixKeyboardLayout("Е-12")).toBe("T-12");
   });
   it("латинский код не трогает", () => {
     expect(fixKeyboardLayout("UK-OUT-7")).toBe("UK-OUT-7");

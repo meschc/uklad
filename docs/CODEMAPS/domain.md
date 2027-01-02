@@ -113,9 +113,11 @@ autoNumberSections(floor) -> { assigned, keptManual }
 EAN-13 (номер товара): ean13CheckDigit, toEan13, isValidEan13, generateEan13
 Code128 B (наклейки тары): code128Modules(text) -> string|null  // null, если
                  в строке кириллица — подмножество B её не кодирует
-generateBoxBarcode(seq)    -> "UK-BOX-000123"
-generatePalletBarcode(seq) -> "UK-PLT-000045"
+generateBoxBarcode(seq)    -> "T-123"
+generatePalletBarcode(seq) -> "P-45"
 cellBarcode(warehouse, addr) -> string | null      // = formatAddress
+tareCode(raw)            -> "T-12" | "P-5" | null  // «т-0012», «П-5», «G-5»: похоже на
+                 номер тары; есть ли такая тара — findByCode по реестру
 normalizeCode(raw)       -> код в верхнем регистре, «УК-» → «UK-»
 parseHonestSignMock(raw) -> HonestSignScan { raw, gtin, serial, isMocked }
 

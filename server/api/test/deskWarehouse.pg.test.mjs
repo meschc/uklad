@@ -113,7 +113,7 @@ const partners = () => [{ id: "p1", name: "ООО Ромашка" }];
 const whA = { id: "wh_a", name: "Складской 5", staff: [{ id: "stf-a", name: "Иван" }] };
 const workA = () => ({
   devices: [{ id: "dev-a", name: "Стол А", station: "pack", createdAt: 1 }],
-  boxes: [{ id: "t-a", barcode: "UK-BOX-1", lines: [{ productId: "pr1", qty: 3 }] }],
+  boxes: [{ id: "t-a", barcode: "T-1", lines: [{ productId: "pr1", qty: 3 }] }],
   requests: [{ id: "r-a", productId: "pr1", qty: 2, status: "done", toteId: "t-a", note: "Тула" }],
   outboundBoxes: [],
 });
@@ -121,7 +121,7 @@ const workA = () => ({
 const whB = { id: "wh_b", name: "Логопарк", staff: [{ id: "stf-b", name: "Пётр" }] };
 const workB = () => ({
   devices: [{ id: "dev-b", name: "Стол Б", station: "pack", createdAt: 1 }],
-  boxes: [{ id: "t-b", barcode: "UK-BOX-9", lines: [{ productId: "pr1", qty: 7 }] }],
+  boxes: [{ id: "t-b", barcode: "T-9", lines: [{ productId: "pr1", qty: 7 }] }],
   requests: [],
   outboundBoxes: [],
 });

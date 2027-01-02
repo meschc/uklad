@@ -40,11 +40,11 @@ export const world = (n) => ({
   boxes: [
     {
       id: `b-${n}`,
-      barcode: `UK-BOX-8${n}`,
+      barcode: `T-8${n}`,
       address: cellOf(n),
       lines: [{ productId: "pr1", qty: 3 }],
     },
-    { id: `t-${n}`, barcode: `UK-BOX-9${n}`, lines: [] },
+    { id: `t-${n}`, barcode: `T-9${n}`, lines: [] },
   ],
   requests: [{ id: `r-${n}`, productId: "pr1", qty: 2, status: "new", note: "Тула" }],
   devices: [

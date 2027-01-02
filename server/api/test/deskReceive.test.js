@@ -22,11 +22,11 @@ const data = () => ({
   warehouse: { floors: [{ id: "f1", modules: [{ id: "m1" }] }] },
   products: [{ id: "p1" }, { id: "p2" }],
   boxes: [
-    { id: "b1", barcode: "UK-BOX-1", lines: [] },
-    { id: "b2", barcode: "UK-BOX-2", lines: [], sealed: true, shipmentId: "s1" },
-    { id: "t1", barcode: "UK-BOX-7", lines: [{ productId: "p1", qty: 1 }] },
+    { id: "b1", barcode: "T-1", lines: [] },
+    { id: "b2", barcode: "T-2", lines: [], sealed: true, shipmentId: "s1" },
+    { id: "t1", barcode: "T-7", lines: [{ productId: "p1", qty: 1 }] },
   ],
-  pallets: [{ id: "pl1", barcode: "UK-PLT-1", boxIds: [] }],
+  pallets: [{ id: "pl1", barcode: "P-1", boxIds: [] }],
   expectedShipments: [
     {
       id: "s1",
@@ -340,7 +340,7 @@ test("брак на приёмке: на учёт в таре, спорным «
       id: "def-rv-1",
       kind: "not_packable",
       boxId: "b1",
-      toteCode: "UK-BOX-1",
+      toteCode: "T-1",
       productId: "p1",
       qty: 3,
       raisedBy: "stf-ivan",
@@ -358,7 +358,7 @@ test("отмена своего скана приёмки: целиком из �
   const { applyRecvUndo } = require("../src/cabinet/deskReceive");
   const d = {
     products: [{ id: "p1", partnerId: "s1" }],
-    boxes: [{ id: "t1", barcode: "UK-BOX-1", lines: [{ productId: "p1", qty: 10 }] }],
+    boxes: [{ id: "t1", barcode: "T-1", lines: [{ productId: "p1", qty: 10 }] }],
     expectedShipments: [
       {
         id: "sh1",
@@ -425,7 +425,7 @@ test("отмена скана: две строки одного товара в 
     boxes: [
       {
         id: "t1",
-        barcode: "UK-BOX-1",
+        barcode: "T-1",
         lines: [
           { productId: "p1", qty: 3 },
           { productId: "p1", qty: 4 },

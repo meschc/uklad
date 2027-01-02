@@ -509,7 +509,7 @@ test(
     const b = await owner("snap-n@sklad.ru", "10.0.1.11");
     const work = (lines, outbound) => ({
       ...data("склад"),
-      boxes: [{ id: "t1", barcode: "UK-BOX-1", lines }],
+      boxes: [{ id: "t1", barcode: "T-1", lines }],
       outboundBoxes: outbound,
     });
     const save = (who, version, d) =>
@@ -1196,19 +1196,19 @@ test(
     const boxes = [
       {
         id: "bx1",
-        barcode: "UK-BOX-1",
+        barcode: "T-1",
         createdAt: 1,
         address: cell(0, 0),
         lines: [{ productId: "pr1", qty: 3 }],
       },
       {
         id: "bx2",
-        barcode: "UK-BOX-2",
+        barcode: "T-2",
         createdAt: 1,
         address: cell(1, 0),
         lines: [{ productId: "pr1", qty: 1 }],
       },
-      { id: "bx3", barcode: "UK-BOX-3", createdAt: 1, lines: [{ productId: "pr1", qty: 1 }] },
+      { id: "bx3", barcode: "T-3", createdAt: 1, lines: [{ productId: "pr1", qty: 1 }] },
     ];
     const first = await call("/api/cabinet/snapshot", {
       ...a,

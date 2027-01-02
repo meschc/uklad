@@ -27,8 +27,8 @@ function base() {
     },
     products: [{ id: "p1" }, { id: "p2" }, { id: "p3" }],
     boxes: [
-      { id: "b1", barcode: "UK-BOX-1", lines: [{ productId: "p1", qty: 5 }], address: "A" },
-      { id: "t1", barcode: "UK-BOX-2", lines: [{ productId: "p2", qty: 2 }] },
+      { id: "b1", barcode: "T-1", lines: [{ productId: "p1", qty: 5 }], address: "A" },
+      { id: "t1", barcode: "T-2", lines: [{ productId: "p2", qty: 2 }] },
     ],
     receivingEvents: [],
     requests: [{ id: "r1", productId: "p1", qty: 3, status: "in_progress", pickedQty: 0 }],
@@ -257,7 +257,7 @@ test("приёмка товара не из каталога не засчиты
   const cur = base();
   const inc = {
     ...cur,
-    boxes: [...cur.boxes, { id: "b9", barcode: "UK-BOX-9", lines: [{ productId: "px", qty: 3 }] }],
+    boxes: [...cur.boxes, { id: "b9", barcode: "T-9", lines: [{ productId: "px", qty: 3 }] }],
     receivingEvents: [
       { id: "e1", productId: "px", qty: 3, boxId: "b9", staffId: "stf-ivan", timestamp: 1 },
     ],
@@ -433,7 +433,7 @@ test("лишнее с приёмки: сервер сам заводит спо�
       id: "ovr-e1",
       kind: "receive_overage",
       boxId: "t1",
-      toteCode: "UK-BOX-2",
+      toteCode: "T-2",
       productId: "p2",
       qty: 2,
       // Сверх заявленной строки — в карантин до решения старшего.

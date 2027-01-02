@@ -29,13 +29,13 @@ const data = (over = {}) => ({
   boxes: [
     {
       id: "t1",
-      barcode: "UK-BOX-1",
+      barcode: "T-1",
       lines: [
         { productId: "p1", qty: 3 },
         { productId: "p2", qty: 1 },
       ],
     },
-    { id: "t9", barcode: "UK-BOX-9", lines: [] },
+    { id: "t9", barcode: "T-9", lines: [] },
   ],
   outboundBoxes: [],
   // Заказ А — одна лопата, заказ Б — самокат и лопата.
