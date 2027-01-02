@@ -33,7 +33,7 @@ import { clearSignal, useStationSignal, useStationTint } from "@/lib/scanSignal"
 import { useNetwork } from "@/lib/useNetwork";
 import { Button } from "@/components/ui/button";
 import { EmbeddedShell } from "@/components/fulfillment/embeddedShell";
-import { StepMenuSlot } from "./stepMenuSlot";
+import { StepBarSlot, StepMenuSlot } from "./stepMenuSlot";
 import { ReceivingScreen } from "@/components/fulfillment/ReceivingScreen";
 import { PickingScreen } from "@/components/fulfillment/PickingScreen";
 import { EmptyState } from "@/components/fulfillment/ScreenShell";
@@ -81,9 +81,9 @@ type Panel = "shift" | "log" | "printer" | "disputes" | "logout" | "process" | n
 
 /** Текст шапки и нижней панели поверх залитого сигналом поля. */
 const ON_COLOR_LIGHT =
-  "[&>header]:text-white [&>nav]:text-white [&>header_.text-muted-foreground]:text-white/85 [&>nav_.text-muted-foreground]:text-white/85 [&>header_.text-success]:text-white [&>nav_.text-success]:text-white [&>header_[data-overdue]]:bg-white/20 [&>nav_[data-overdue]]:bg-white/20";
+  "[&>footer]:text-white [&>header]:text-white [&>nav]:text-white [&>header_.text-muted-foreground]:text-white/85 [&>nav_.text-muted-foreground]:text-white/85 [&>header_.text-success]:text-white [&>nav_.text-success]:text-white [&>header_[data-overdue]]:bg-white/20 [&>nav_[data-overdue]]:bg-white/20";
 const ON_COLOR_DARK =
-  "[&>header]:text-[hsl(var(--tag-ink))] [&>nav]:text-[hsl(var(--tag-ink))] [&>header_.text-muted-foreground]:text-[hsl(var(--tag-ink)/0.75)] [&>nav_.text-muted-foreground]:text-[hsl(var(--tag-ink)/0.75)] [&>header_.text-success]:text-[hsl(var(--tag-ink))] [&>nav_.text-success]:text-[hsl(var(--tag-ink))] [&>header_[data-overdue]]:bg-black/10 [&>nav_[data-overdue]]:bg-black/10";
+  "[&>footer]:text-[hsl(var(--tag-ink))] [&>header]:text-[hsl(var(--tag-ink))] [&>nav]:text-[hsl(var(--tag-ink))] [&>header_.text-muted-foreground]:text-[hsl(var(--tag-ink)/0.75)] [&>nav_.text-muted-foreground]:text-[hsl(var(--tag-ink)/0.75)] [&>header_.text-success]:text-[hsl(var(--tag-ink))] [&>nav_.text-success]:text-[hsl(var(--tag-ink))] [&>header_[data-overdue]]:bg-black/10 [&>nav_[data-overdue]]:bg-black/10";
 
 export function WorkstationScreen() {
   const t = useT();
@@ -97,6 +97,7 @@ export function WorkstationScreen() {
   const [opened, setOpened] = useState<{ panel: Panel; owner?: string }>({ panel: null });
   const [unbinding, setUnbinding] = useState(false);
   const [menuSlot, setMenuSlot] = useState<HTMLElement | null>(null);
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
   // Привязанный стол открывается и без сети; отвязанный — обычный компьютер.
   useEffect(() => (device ? enableOfflineShell() : disableOfflineShell()), [device]);
 
@@ -334,7 +335,9 @@ export function WorkstationScreen() {
               <OfflineGate>
                 {!guided && !packing && <DeskTasks staffId={member.id} />}
                 <StepMenuSlot.Provider value={menuSlot}>
-                  <StationTask station={station} staffId={member.id} />
+                  <StepBarSlot.Provider value={barSlot}>
+                    <StationTask station={station} staffId={member.id} />
+                  </StepBarSlot.Provider>
                 </StepMenuSlot.Provider>
               </OfflineGate>
             </ShiftGate>
@@ -342,6 +345,12 @@ export function WorkstationScreen() {
           </div>
         )}
       </main>
+
+      {/* Действия шага на компьютере: пусто, если шагу добавить нечего. */}
+      <footer
+        ref={setBarSlot}
+        className="hidden shrink-0 flex-wrap items-center justify-center gap-2 px-2 pb-2 empty:hidden md:flex"
+      />
 
       {member && (
         // Нижняя панель телефона и ТСД: смена, перерыв и журнал — крупно и

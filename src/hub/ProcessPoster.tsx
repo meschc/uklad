@@ -19,6 +19,7 @@ import {
 } from "./processLayout";
 import { codeRow, fill, whoOf } from "./processText";
 import { Zoom } from "./ui";
+import { groupsForOps } from "./screens/shots";
 import { savePng } from "./savePng";
 import { dots, useCanvas, useDrag } from "./useCanvas";
 
@@ -226,6 +227,7 @@ function StepCard(props: {
   const tone = step.tone ? TONE[step.tone] : "primary";
   const isStale = foot[0] === "Схема устарела";
   const rows: [string, string][] = [["Кто", whoOf(step, facts)], ...step.rows];
+  const shots = groupsForOps(step.ops).reduce((n, g) => n + g.shots.length, 0);
   const stroke = isSelected
     ? c("primary")
     : step.tone === "bad" || step.tone === "todo"
@@ -290,6 +292,15 @@ function StepCard(props: {
       >
         {foot[1]}
       </text>
+      {/* Видно со схемы, у какого этапа есть экраны: нажатие открывает их по одному. */}
+      {shots > 0 && (
+        <g transform={`translate(18 ${CARD.h - 15})`}>
+          <rect width={112} height={30} rx={15} fill={c("primary")} />
+          <text x={56} y={20} textAnchor="middle" fontSize={13} fontWeight={600} fill="#fff">
+            Экраны: {shots}
+          </text>
+        </g>
+      )}
     </g>
   );
 }

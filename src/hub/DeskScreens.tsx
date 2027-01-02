@@ -22,11 +22,12 @@ export type Device = "tsd" | "desktop";
  * ноутбука, уменьшенный до ширины окна: стол внутри думает, что он 1280×800, и
  * раскладывается как на настоящем.
  */
-const FRAMES: Record<Device, { w: number; h: number; scale: number; small: number }> = {
-  tsd: { w: 360, h: 640, scale: 1, small: 1 },
-  // small — для «Все сразу»: на ноутбуке встают по два в ряд.
-  desktop: { w: 1280, h: 800, scale: 0.5625, small: 0.43 },
-};
+const FRAMES: Record<Device, { w: number; h: number; scale: number; small: number; page: number }> =
+  {
+    tsd: { w: 360, h: 640, scale: 1, small: 1, page: 1 },
+    // small — для «Все сразу»: на ноутбуке встают по два в ряд; page — один на всю страницу.
+    desktop: { w: 1280, h: 800, scale: 0.5625, small: 0.43, page: 0.75 },
+  };
 
 export function DeviceSwitch(props: { value: Device; onChange: (d: Device) => void }) {
   return (
@@ -52,7 +53,7 @@ export function Screens({ groups, device }: { groups: ShotGroup[]; device: Devic
           <p className="mt-0.5 text-sm text-muted-foreground">{g.sub}</p>
           <ol className="mt-4 flex flex-wrap gap-6">
             {g.shots.map((s, i) => (
-              <ShotCard key={s.id} group={g} shot={s} n={i + 1} device={device} small />
+              <ShotCard key={s.id} group={g} shot={s} n={i + 1} device={device} size="small" />
             ))}
           </ol>
         </section>
@@ -62,7 +63,7 @@ export function Screens({ groups, device }: { groups: ShotGroup[]; device: Devic
 }
 
 /**
- * Экраны одного этапа в его окне справа (Кирилл 1.01.2027): по одному, дальше
+ * Экраны по одному (Кирилл 1.01.2027): в окне этапа справа и на вкладке «Экраны», дальше
  * — стрелками или из списка. `at` — открытый кадр, без него первый.
  */
 export function StepScreens(props: {
@@ -73,11 +74,14 @@ export function StepScreens(props: {
   onPick: (shot: string) => void;
   /** Все экраны процесса разом. */
   onAll: () => void;
+  /** На всю страницу, а не в окне этапа: компьютер крупнее. */
+  page?: boolean;
 }) {
-  const all = props.groups.flatMap((g) => g.shots.map((s) => ({ g, s })));
+  const all = props.groups.flatMap((g) => g.shots.map((s) => ({ g, s, id: `${g.id}.${s.id}` })));
+  // «Не тот товар» есть у разных столов: адрес — стол и кадр; один кадр — из поиска.
   const i = Math.max(
     0,
-    all.findIndex((x) => x.s.id === props.at),
+    all.findIndex((x) => x.id === props.at || x.s.id === props.at),
   );
   const { g, s } = all[i];
   const arrow = (to: number, label: string, Icon: typeof ChevronLeft) => (
@@ -86,7 +90,7 @@ export function StepScreens(props: {
       size="icon-sm"
       aria-label={label}
       disabled={!all[to]}
-      onClick={() => props.onPick(all[to].s.id)}
+      onClick={() => props.onPick(all[to].id)}
     >
       <Icon />
     </Button>
@@ -99,24 +103,34 @@ export function StepScreens(props: {
         <Select
           className="min-w-0 flex-1"
           aria-label="Экран"
-          value={s.id}
+          value={all[i].id}
           onChange={(e) => props.onPick(e.target.value)}
         >
           {all.map((x, n) => (
-            <option key={`${x.g.id}/${x.s.id}`} value={x.s.id}>
-              {`${n + 1}. ${x.s.title}`}
+            <option key={x.id} value={x.id}>
+              {`${n + 1}. ${props.groups.length > 1 ? `${x.g.title}: ` : ""}${x.s.title}`}
             </option>
           ))}
         </Select>
+        {props.page && <DeviceSwitch value={props.device} onChange={props.onDevice} />}
         <Button size="sm" variant="outline" onClick={props.onAll}>
           Все сразу
         </Button>
       </div>
-      <div className="flex justify-center">
-        <DeviceSwitch value={props.device} onChange={props.onDevice} />
-      </div>
+      {!props.page && (
+        <div className="flex justify-center">
+          <DeviceSwitch value={props.device} onChange={props.onDevice} />
+        </div>
+      )}
       <ul className="flex justify-center">
-        <ShotCard key={`${g.id}/${s.id}`} group={g} shot={s} n={i + 1} device={props.device} />
+        <ShotCard
+          key={all[i].id}
+          group={g}
+          shot={s}
+          n={i + 1}
+          device={props.device}
+          size={props.page ? "page" : "scale"}
+        />
       </ul>
     </div>
   );
@@ -127,19 +141,26 @@ function ShotCard(props: {
   shot: Shot;
   n: number;
   device: Device;
-  small?: boolean;
+  size: "scale" | "small" | "page";
 }) {
   const { w, h, ...f } = FRAMES[props.device];
-  const scale = props.small ? f.small : f.scale;
+  // На своей странице кадр виден целиком: над ним шапка и строка выбора.
+  const scale =
+    props.size === "page"
+      ? Math.max(0.5, Math.min(f.page, (innerHeight - 315) / h, (innerWidth - 300) / w))
+      : f[props.size];
   const size = { width: w * scale, height: h * scale };
   const { group, shot, n } = props;
   const frame = useRef<HTMLIFrameElement>(null);
   const [run, setRun] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  // Кадр проходит шаги сотрудника сам: показываем его, когда он уже готов.
+  const [ready, setReady] = useState(false);
   // Кадр сам говорит, дошёл ли до своего состояния (`frame.tsx`).
   useEffect(() => {
     const on = (e: MessageEvent) => {
       if (e.source !== frame.current?.contentWindow || e.data?.type !== "uklad:shot") return;
+      setReady(true);
       setError(typeof e.data.error === "string" ? e.data.error : null);
     };
     addEventListener("message", on);
@@ -163,6 +184,7 @@ function ShotCard(props: {
           title="Повторить действия"
           onClick={() => {
             setError(null);
+            setReady(false);
             setRun((r) => r + 1);
           }}
         >
@@ -176,7 +198,7 @@ function ShotCard(props: {
         </p>
       )}
       <div
-        className="overflow-hidden rounded-2xl border border-border bg-shell"
+        className="relative overflow-hidden rounded-2xl border border-border bg-shell"
         style={{ ...size, boxSizing: "content-box" }}
       >
         <iframe
@@ -188,9 +210,14 @@ function ShotCard(props: {
           // Вход по бейджу открывает стол на весь экран: в хабе кадр закрывал
           // собой всё, стоило перед этим нажать на этап.
           allow="fullscreen 'none'"
-          className="origin-top-left"
+          className={cn("origin-top-left", !ready && "opacity-0")}
           style={{ width: w, height: h, transform: `scale(${scale})` }}
         />
+        {!ready && (
+          <p className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">
+            Готовлю экран…
+          </p>
+        )}
       </div>
     </li>
   );

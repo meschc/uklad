@@ -342,42 +342,34 @@ export function PackRun({
               : []),
           ];
 
+  // «Отменить» и «Закрыть» всегда на своих местах: кнопки под мышью не прыгают.
   const menu: StepMenuItem[] = [
+    {
+      key: "undo",
+      label: t("ws.run.undoLast"),
+      icon: <Undo2 />,
+      disabled: session.units.length === 0 || rejecting || closing,
+      onSelect: () => void undo(),
+    },
+    {
+      key: "last",
+      label: t("ws.run.last"),
+      icon: <History />,
+      onSelect: () => setShowLast((v) => !v),
+    },
     {
       key: "code",
       label: t("recv.guide.menu.code"),
       icon: <Keyboard />,
       onSelect: () => setTyping((v) => !v),
     },
-    ...(label
-      ? [
-          {
-            key: "undo",
-            label: t("ws.run.undoLast"),
-            icon: <Undo2 />,
-            onSelect: () => void undo(),
-          },
-        ]
-      : []),
     {
-      key: "last",
-      label: t(showLast ? "ws.run.lastHide" : "ws.run.last"),
-      icon: <History />,
-      onSelect: () => setShowLast((v) => !v),
+      key: "finish",
+      label: t("ws.run.finish"),
+      icon: <PackageCheck />,
+      disabled: !!label || rejecting || closing,
+      onSelect: close,
     },
-    ...(!label && !rejecting && !closing
-      ? [
-          {
-            key: "finish",
-            label:
-              summary.shortage > 0
-                ? t("ws.run.finishShort", { n: summary.shortage })
-                : t("ws.run.finish"),
-            icon: <PackageCheck />,
-            onSelect: close,
-          },
-        ]
-      : []),
   ];
 
   const big = (title: string) => (
@@ -395,10 +387,10 @@ export function PackRun({
             <PackPhoto
               key={shown.id}
               product={shown}
-              className="ws-in w-full max-w-[min(37.5rem,100dvh-11rem)] rounded-[1.25rem] max-md:max-w-56"
+              className="ws-in w-full max-w-[min(37.5rem,100dvh-13rem)] rounded-[1.25rem] max-md:max-w-56"
             />
           ) : orderLabel || closing || allDone ? (
-            <span className="grid aspect-square w-full max-w-[min(37.5rem,100dvh-11rem)] place-items-center rounded-[1.25rem] bg-muted text-muted-foreground max-md:max-w-56">
+            <span className="grid aspect-square w-full max-w-[min(37.5rem,100dvh-13rem)] place-items-center rounded-[1.25rem] bg-muted text-muted-foreground max-md:max-w-56">
               <PackageCheck className="size-1/4" strokeWidth={1.25} />
             </span>
           ) : (

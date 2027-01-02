@@ -13,7 +13,7 @@ import { ProcessPoster } from "./ProcessPoster";
 import { dataName, fill, permOf, question, tableName, whoOf } from "./processText";
 import { Crumbs, TILES } from "./ui";
 import { ProcessSearch } from "./ProcessSearch";
-import { SCREENS, screensOf } from "./findProcess";
+import { ALL, SCREENS, screensOf } from "./findProcess";
 import { DeviceSwitch, Screens, StepScreens, type Device } from "./DeskScreens";
 import { groupsForOps } from "./screens/shots";
 
@@ -77,7 +77,9 @@ export function Processes({
   const screens = screensOf(p);
   // Пока не выбрали сами — то, на чём работают: пакуют только за компьютером
   // (Кирилл 02.01.2027), остальное с ТСД в руке.
-  const shownHere = step ? groupsForOps(step.ops) : screens;
+  const shownHere = step
+    ? groupsForOps(step.ops)
+    : screens.filter((g, i) => (shotId ? shotId === ALL || shotId.startsWith(`${g.id}.`) : !i));
   const device =
     picked ?? (shownHere.length > 0 && shownHere.every((g) => g.desktop) ? "desktop" : "tsd");
   const onScreens = stepId === SCREENS && screens.length > 0;
@@ -90,10 +92,27 @@ export function Processes({
     return (
       <div className="flex flex-col gap-6 px-6 pb-6">
         <div className="sticky top-0 z-10 -mx-6 border-b border-border bg-background">{head}</div>
-        <div>
-          <DeviceSwitch value={device} onChange={setDevice} />
-        </div>
-        <Screens groups={screens} device={device} />
+        {shotId === ALL ? (
+          <>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" onClick={() => onGo(`${p.id}/${SCREENS}`)}>
+                По одному
+              </Button>
+              <DeviceSwitch value={device} onChange={setDevice} />
+            </div>
+            <Screens groups={screens} device={device} />
+          </>
+        ) : (
+          <StepScreens
+            page
+            groups={screens}
+            at={shotId}
+            device={device}
+            onDevice={setDevice}
+            onPick={(x) => onGo(`${p.id}/${SCREENS}/${x}`)}
+            onAll={() => onGo(`${p.id}/${SCREENS}/${ALL}`)}
+          />
+        )}
       </div>
     );
   return (
@@ -309,7 +328,7 @@ function StepPanel(props: {
             device={props.device}
             onDevice={props.onDevice}
             onPick={(x) => onGo(`${p.id}/${s.id}/${x}`)}
-            onAll={() => onGo(`${p.id}/${SCREENS}`)}
+            onAll={() => onGo(`${p.id}/${SCREENS}/${ALL}`)}
           />
         )}
         <div>

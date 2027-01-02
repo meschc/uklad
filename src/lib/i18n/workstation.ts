@@ -691,7 +691,6 @@ export const ru = {
   "ws.run.avg": "Среднее на штуку",
   "ws.run.sec": "{n} с",
   "ws.run.finish": "Закрыть тару",
-  "ws.run.finishShort": "Закрыть тару · недостача {n} шт.",
   "ws.done.title": "Тара закрыта",
   "ws.done.shortage": "Недостача",
   "ws.done.next": "Следующая тара",
@@ -736,7 +735,6 @@ export const ru = {
   "ws.pack.undoNothing": "Отменять нечего: в этой таре вы ещё ничего не упаковали",
   "ws.opPackLate":
     "Эту штуку уже не отменить: тару закрыли, и она в коробе. Если ошиблись — отдайте короб старшему",
-  "ws.run.lastHide": "Скрыть",
   "ws.run.lastNone": "Упакованных штук в этой таре ещё нет",
   "ws.chk.label_used":
     "Эта этикетка уже наклеена на другую штуку. Наклейте ту, что напечаталась сейчас.",
@@ -1479,7 +1477,6 @@ export const en: Record<keyof typeof ru, string> = {
   "ws.run.avg": "Average per unit",
   "ws.run.sec": "{n} s",
   "ws.run.finish": "Close tote",
-  "ws.run.finishShort": "Close tote · {n} pcs short",
   "ws.done.title": "Tote closed",
   "ws.done.shortage": "Short",
   "ws.done.next": "Next tote",
@@ -1524,7 +1521,6 @@ export const en: Record<keyof typeof ru, string> = {
   "ws.pack.undoNothing": "Nothing to undo: you have not packed anything from this tote yet",
   "ws.opPackLate":
     "This item can no longer be undone: the tote is closed and the item is in the box. If it was a mistake, hand the box to the shift lead",
-  "ws.run.lastHide": "Hide",
   "ws.run.lastNone": "No units packed from this tote yet",
   "ws.chk.label_used": "This label is already on another unit. Stick on the one just printed.",
   "ws.chk.label_other": "That's another label from this tote. Stick on the one printed last.",

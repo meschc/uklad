@@ -5,23 +5,28 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { POPOVER_PANEL, popoverStyle, useAnchoredPopover } from "@/components/ui/popover";
-import { StepMenuSlot } from "./stepMenuSlot";
+import { StepBarSlot, StepMenuSlot } from "./stepMenuSlot";
 
 export interface StepMenuItem {
   key: string;
   label: string;
   icon: ReactNode;
   onSelect: () => void;
+  /** Сейчас недоступно: на панели кнопка серая и не сдвигает соседей, в «⋯» её нет. */
+  disabled?: boolean;
 }
 
 /**
  * Меню «⋯» рабочего места: редкие действия шага (код вручную, камера, брак).
  * На экране остаётся только то, что нужно для каждой штуки (Кирилл 01.01.2027);
- * одно на все столы, кнопка — в верхней полосе (`StepMenuSlot`).
+ * одно на все столы, кнопка — в верхней полосе (`StepMenuSlot`). На компьютере
+ * меню нет: те же действия открыты кнопками внизу (`StepBarSlot`).
  */
-export function StepMenu({ items }: { items: StepMenuItem[] }) {
+export function StepMenu({ items: all }: { items: StepMenuItem[] }) {
   const t = useT();
   const slot = useContext(StepMenuSlot);
+  const bar = useContext(StepBarSlot);
+  const items = all.filter((it) => !it.disabled);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const pop = useAnchoredPopover(trigger, menu, items.length * 44 + 16);
@@ -32,7 +37,10 @@ export function StepMenu({ items }: { items: StepMenuItem[] }) {
       variant="outline"
       size="icon"
       data-solid
-      className="border-transparent text-foreground hover:bg-background/90 hover:text-foreground"
+      className={cn(
+        "border-transparent text-foreground hover:bg-background/90 hover:text-foreground",
+        bar && "md:hidden",
+      )}
       aria-label={t("ws.stepMenu")}
       aria-haspopup="menu"
       aria-expanded={pop.open}
@@ -44,6 +52,25 @@ export function StepMenu({ items }: { items: StepMenuItem[] }) {
   return (
     <>
       {slot ? createPortal(button, slot) : button}
+      {bar &&
+        createPortal(
+          all.map((it) => (
+            <Button
+              key={it.key}
+              variant="ghost"
+              disabled={it.disabled}
+              onClick={(e) => {
+                // Фокус на кнопке ловил бы пробел и Enter следующего скана.
+                e.currentTarget.blur();
+                it.onSelect();
+              }}
+            >
+              {it.icon}
+              {it.label}
+            </Button>
+          )),
+          bar,
+        )}
       {pop.place &&
         createPortal(
           <div

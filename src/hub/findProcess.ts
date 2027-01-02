@@ -11,6 +11,8 @@ export type Hit = { kind: "process" | "step" | "screen"; title: string; where: s
 
 /** Все экраны процесса — адрес `<схема>/screens`. Шага с таким id нет. */
 export const SCREENS = "screens";
+/** `<схема>/screens/all` — все сразу; без него экраны идут по одному. */
+export const ALL = "all";
 
 /** Экраны стола, которые встречаются в процессе, — по операциям его шагов. */
 export const screensOf = (p: Process): ShotGroup[] => [

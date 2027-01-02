@@ -6,6 +6,12 @@
  */
 export type BeepTone = "ok" | "warn" | "error";
 
+let muted = false;
+/** Экран хаба проигрывает действия сам, без человека: в это время молчим. */
+export function muteBeeps(on: boolean): void {
+  muted = on;
+}
+
 let ctx: AudioContext | undefined;
 
 export function beep(tone: BeepTone): void {
@@ -30,6 +36,7 @@ export function beepNotes([a, b]: readonly [number, number]): void {
 }
 
 function play(notes: { f: number; at: number; len: number }[]): void {
+  if (muted) return;
   try {
     const Ctor =
       window.AudioContext ??

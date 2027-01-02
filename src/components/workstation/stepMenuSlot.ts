@@ -6,3 +6,9 @@ import { createContext } from "react";
  * кнопку он рисует сюда порталом. Без полосы (`null`) меню остаётся на месте.
  */
 export const StepMenuSlot = createContext<HTMLElement | null>(null);
+
+/**
+ * Нижняя панель компьютера (Кирилл 02.01.2027): места хватает, поэтому те же
+ * действия стоят открытыми кнопками, а «⋯» остаётся только ТСД.
+ */
+export const StepBarSlot = createContext<HTMLElement | null>(null);
