@@ -179,6 +179,8 @@ export interface ActivityEntry {
     approvedBy?: string;
     /** Машина рейса (`ship_run`). */
     vehicle?: string;
+    /** Коды, набранные руками вместо скана (`typedCodes.ts`). */
+    typed?: string[];
   };
   /** Имена товаров, которых в кабинете уже нет: id → имя, подставляет сервер. */
   deletedNames?: Record<string, string>;
@@ -266,6 +268,7 @@ export function localJournal(
         ...(e.productId ? { productId: e.productId } : {}),
         ...(e.orderId ? { orderId: e.orderId } : {}),
         ...(e.code ? { code: e.code } : {}),
+        ...(e.typed ? { typed: e.typed } : {}),
       },
     };
     if (f.before !== undefined && e.at > f.before) continue;

@@ -368,6 +368,11 @@ function Row({ e, text }: { e: ActivityEntry; text: ReturnType<typeof useEntryTe
         </span>
         {/* Отказ сервера — не ошибка формы: строка журнала, приглушённо под действием. */}
         {e.flagged && <p className="mt-0.5 text-xs text-muted-foreground">{text.reason(e)}</p>}
+        {!!e.refs?.typed?.length && (
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {t("journal.typed", { codes: e.refs.typed.join(", ") })}
+          </p>
+        )}
       </Td>
       {/* «С чем» — длинный список кодов: ширину держим, текст переносится
           (разбор 27.11: «здесь ширину тоже ограничить надо»). */}

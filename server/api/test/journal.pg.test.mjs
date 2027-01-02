@@ -407,6 +407,37 @@ test("тип скана и «пик за товар» — правило баз�
   assert.equal(left.rows[0].n, 0);
 });
 
+test(
+  "код, набранный руками, — в журнале; бейдж и хвост маркировки — нет",
+  { skip: SKIP },
+  async () => {
+    const c = await company("journal-typed@sklad.ru", "10.0.7.31");
+    const op = packDone("key-typed-1");
+    op.body.typed = [
+      "T-12",
+      "uk-stf-secret",
+      // Русская раскладка, опечатки в приставке и секрет без неё.
+      "УК-STF-secret",
+      "ГЛ-ЫЕА-secret",
+      "UKSTF-secret",
+      "UK-SFT-aB3_dE6-secretK2mN5pQ8rT",
+      "aB3_dE6-secretK2mN5pQ8",
+      "010460123456789021abcDEF",
+      7,
+      "1".repeat(300),
+    ];
+    await ops(c.desk, [op]);
+    const r = await journal(c.boss, "?warehouse=wh_a");
+    const row = r.json.entries.find((e) => e.kind === "pack_done");
+    assert.deepEqual(row.refs.typed, ["T-12", "0104601234567890", "1".repeat(64)]);
+    const raw = await db.root.query(
+      `SELECT body::text AS b FROM uklad.desk_ops WHERE org_id = $1`,
+      [c.org],
+    );
+    assert.ok(raw.rows.every((x) => !/secret/i.test(x.b)));
+  },
+);
+
 /** Путь одной штуки по складу А, строками операций, как их пишут столы. */
 test(
   "действия руководителей: свой склад, компания — владельцу, член из сессии",

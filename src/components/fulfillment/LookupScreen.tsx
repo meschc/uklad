@@ -106,6 +106,7 @@ export function LookupScreen() {
     <ScanField
       label={t("lookup.scan")}
       placeholder={t("lookup.placeholder")}
+      noTrace
       status={status}
       onSubmit={onScan}
     />

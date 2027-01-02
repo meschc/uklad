@@ -19,6 +19,7 @@ import {
 } from "../types";
 import type { RequestsSlice, SliceCreator } from "./state";
 import { orderCount } from "../packing";
+import { takeTyped } from "../typedCodes";
 
 const MAX_EXTERNAL_ID = 64;
 
@@ -159,6 +160,8 @@ export const createRequestsSlice: SliceCreator<RequestsSlice> = (set, get) => ({
     const picked = Math.min(req.qty, (req.pickedQty ?? 0) + taken);
     const at = nowMs();
     const tote = toteId ? s.boxes.find((b) => b.id === toteId) : undefined;
+    // На сервере набранное уходит с операцией стола (`opQueue.ts`).
+    const typed = by && s.session.source !== "server" ? takeTyped() : {};
     set((st) => ({
       // Кто снял, что и в какую тару — в журнал сотрудника, до секунды.
       ...(by
@@ -173,6 +176,7 @@ export const createRequestsSlice: SliceCreator<RequestsSlice> = (set, get) => ({
                 station: "picking" as const,
                 productId,
                 ...(tote ? { code: tote.barcode } : {}),
+                ...typed,
                 // Откуда и под какую заявку: по этому отмена скана вернёт
                 // штуку в тот же короб (`pickUndo.ts`).
                 requestId: id,

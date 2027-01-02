@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { apiRequest } from "./api";
+import { takeTyped } from "../typedCodes";
 import { readLocal, writeLocal } from "../safeStorage";
 import type { MsgKey } from "../i18n";
 
@@ -136,6 +137,8 @@ export interface DeskOpBody {
   sortCode?: string;
   placeIds?: string[];
   note?: string;
+  /** Коды, набранные руками вместо скана перед этим действием (`typedCodes.ts`). */
+  typed?: string[];
   // Работа склада (`task_take`, `task_done`; сколько сделали — `qty`).
   taskId?: string;
 }
@@ -539,7 +542,7 @@ async function sayLost(n: number) {
   useEditor.getState().notify("error", "ws.opLost", { vars: { n } });
 }
 
-export const deskOps: OpQueue = createOpQueue({
+const queue = createOpQueue({
   send: sendToServer,
   read: () => readLocal(OPS_KEY),
   write: (text) => writeLocal(OPS_KEY, text),
@@ -556,6 +559,16 @@ export const deskOps: OpQueue = createOpQueue({
   now: () => Date.now(),
   newKey: randomKey,
 });
+
+/** Отметка смены — не работа с кодом: набранное ждёт следующего действия. */
+const withTyped = (kind: DeskOpKind, body: DeskOpBody): DeskOpBody =>
+  kind === "shift_mark" || kind === "shift_undo" ? body : { ...body, ...takeTyped() };
+
+export const deskOps: OpQueue = {
+  ...queue,
+  enqueue: (kind, body) => queue.enqueue(kind, withTyped(kind, body)),
+  sendNow: (key, kind, body) => queue.sendNow(key, kind, withTyped(kind, body)),
+};
 
 /** Неотправленное — для пометки на рабочем месте. */
 export function usePendingOps(): Pending {

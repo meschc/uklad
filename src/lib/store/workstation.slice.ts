@@ -32,6 +32,7 @@ import {
 import { addToOutbound, openOutbound, packTargetProblem, type PackedLine } from "../outbound";
 import type { Device, PackSession, StaffEvent } from "../types";
 import type { EditorState, SliceCreator, WorkstationSlice } from "./state";
+import { takeTyped } from "../typedCodes";
 import { applyMerge, mergeProblem, moveProblem } from "../toteMerge";
 
 /**
@@ -304,6 +305,7 @@ export const createWorkstationSlice: SliceCreator<WorkstationSlice> = (set, get)
         station: "pack",
         code,
         productId,
+        ...(s.session.source === "server" ? {} : takeTyped()),
         ...(s.stationSession?.deviceId ? { deviceId: s.stationSession.deviceId } : {}),
       });
     if (res.kind === "ok") {
